@@ -3,6 +3,35 @@
 Running log of feature work on CreatorOS, newest entries first. See `DECISIONS_LOG.md` for the
 reasoning behind non-obvious technical choices made along the way.
 
+## 2026-08-13 — First Playwright suite, wired into CI (untested — needs a local run + CI secrets)
+
+**Added `playwright.config.ts` and `e2e/smoke.spec.ts`** — the first Playwright test file this repo
+has ever had, closing the gap flagged in `v1-production-checklist.md` ("Playwright is a listed
+dependency with nothing written against it"). Deliberately scoped to what's safe to run against a
+real build with no seeded test account: route protection (`proxy.ts`'s cookie-presence gate — landing
+page, login/signup/privacy/terms/forgot-password render; `/dashboard`, `/analytics`, `/coach`,
+`/pipeline`, `/scripts`, `/ideas`, `/settings`, `/series` redirect unauthenticated visitors to
+`/login`; the public API allowlist and static-asset bypass both actually bypass), plus that the
+login/signup forms render their expected fields. No sign-up/login form is ever submitted — that needs
+a seeded test account against a real (or test) DB and Resend, which is a separate, larger effort.
+Added `test:e2e`/`test:e2e:ui` scripts to `package.json` and `/test-results/`, `/playwright-report/`,
+`/blob-report/`, `/playwright/.cache/` to `.gitignore`.
+
+**Added a guarded `e2e` job to `.github/workflows/ci.yml`**, running after the existing
+lint/typecheck/vitest `build` job: installs Chromium + WebKit, runs `pnpm build` against real env
+vars, starts the server, runs the smoke suite, uploads the HTML report as an artifact on
+failure/cancel. Gated on `secrets.DATABASE_URL != ''` so it skips cleanly instead of failing every PR
+until `DATABASE_URL` (and `BETTER_AUTH_SECRET`) are added as repo secrets — **not done yet, needs
+Ayaan to add them in GitHub Settings → Secrets and variables → Actions** before this job will
+actually run.
+
+**Status: written but not run.** This was written in a sandboxed environment that could install
+`node_modules` (already present on disk) but couldn't execute them — `vitest` itself failed with a
+native-binding architecture mismatch (macOS-built bindings on a Linux sandbox), so neither this new
+suite nor the existing unit tests were actually run here. Treat every claim above about what the
+tests check as a code-read, not a verified pass — run `pnpm test:e2e` locally (and push, so the CI
+job — once secrets are added — runs it for real) before trusting this is green.
+
 ## 2026-08-09 — Restore PostHog fix, privacy policy accuracy, and event instrumentation
 
 **Same bad merge (`489d019`) had silently discarded nearly every other file from the

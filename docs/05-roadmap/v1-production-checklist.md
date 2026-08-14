@@ -75,10 +75,14 @@ unbuilt, needs a provider decision and budget, not required to ship honestly as-
 
 ## Worth doing, not launch-blocking
 
-- **No CI, no end-to-end tests.** Vitest unit tests exist (7 files) but Playwright is a listed
-  dependency with nothing written against it, and there's no GitHub Actions (or similar) running
-  anything automatically on push — every check so far has been a manual pass. Fine at current
-  scale; worth revisiting if the pace of changes picks up or more people start touching the code.
+- **CI restored (2026-08-09); first Playwright suite added (2026-08-13), not yet verified.**
+  GitHub Actions now runs lint/typecheck/vitest on every push/PR. A `playwright.config.ts` +
+  `e2e/smoke.spec.ts` (route protection + static-page smoke tests, see `DEVELOPMENT_LOG.md`) were
+  added 2026-08-13 but written in an environment that couldn't execute them — needs a real
+  `pnpm test:e2e` run to confirm it's actually green, and `DATABASE_URL`/`BETTER_AUTH_SECRET` repo
+  secrets need adding before the new CI `e2e` job will run at all (it's gated to skip cleanly until
+  then). Still no coverage of the real sign-up/login/OAuth flows themselves — that needs a seeded
+  test account, separate effort.
 - **Real, current mailing/reply inbox for `ayaan@creatoros.onl`.** MX records point at Resend's
   bounce handler, not a mailbox, so replies to marketing email currently go nowhere. Low priority
   while copy doesn't depend on replies working.
