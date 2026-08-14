@@ -2,6 +2,17 @@
 
 Non-obvious technical decisions, newest first, with the reasoning behind them.
 
+## 2026-08-06 — `linkSocial` instead of `signIn.social` for "Connect YouTube", plus `allowDifferentEmails`
+
+**`ConnectYouTubeButton` now calls better-auth's `linkSocial` (hits `/link-social`) instead of
+`signIn.social`.** `signIn.social` starts a fresh sign-in/sign-up flow — calling it while already
+authenticated (the only time this button renders) doesn't add Google alongside the existing session,
+it can resolve to a different account entirely, which was silently dropping a user's existing Discord
+link the moment they connected YouTube. Caught by the team testing Discord login. Also set
+`accountLinking.allowDifferentEmails: true` in `auth.ts`: a creator's Discord account and their
+YouTube-owning Google account are very often under two different email addresses, and without this
+flag `/link-social` silently fails with an "email doesn't match" error for exactly this flow.
+
 ## 2026-08-06 — System font stack (SF Pro on Apple devices) instead of Space Grotesk/Manrope/JetBrains Mono
 
 **`--font-display`/`--font-body`/`--font-mono` now resolve to `-apple-system, BlinkMacSystemFont, ...`

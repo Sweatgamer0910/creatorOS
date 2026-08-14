@@ -3,6 +3,41 @@
 Running log of feature work on CreatorOS, newest entries first. See `DECISIONS_LOG.md` for the
 reasoning behind non-obvious technical choices made along the way.
 
+## 2026-08-09 — Restore PostHog fix, privacy policy accuracy, and event instrumentation
+
+**Same bad merge (`489d019`) had silently discarded nearly every other file from the
+`chore/add-ci-workflow` branch, not just the CI workflow and lint fixes fixed earlier the same day.**
+A proper three-way check (which side touched which file, whether `HEAD` still matched the pre-merge
+state) turned up three more casualties, all restored: `src/lib/posthog.ts` plus the
+`instrumentation-client.ts` wiring and `posthog-js` dependency — the actual fix for the
+Turbopack-isolation bug that made `posthog.capture()` a silent no-op in production, previously marked
+"confirmed fixed" in the Pre-Marketing Readiness Assessment and `DECISIONS_LOG.md` when it wasn't
+actually live on `main`; the privacy policy's Cookies/Third-parties sections, which had wrongly
+claimed no cross-site tracking cookies while PostHog session recording was in fact live; and nine
+small `posthog.capture()` call sites at existing action points (signup, idea/script/pipeline
+creation, script edits, account deletion, YouTube disconnect, onboarding tour, global error
+boundary).
+
+## 2026-08-09 — Restore dropped CI workflow, fix public API routes, reapply reverted lint fixes
+
+**Proxy was blocking unauthenticated public API routes.** `proxy.ts`'s public-path allowlist didn't
+cover `/api/inngest`, `/api/unsubscribe`, or `/api/og/channel-health`, so every unauthenticated
+caller — Inngest Cloud, mail clients hitting the unsubscribe link, social-card crawlers — was
+redirected to `/login` instead of reaching the route handler. Verified live with curl before and
+after: all three now return their real response, while protected pages like `/dashboard` still
+correctly redirect.
+
+**Restored `.github/workflows/ci.yml`, missing since a bad merge.** The workflow was added in an
+earlier PR but silently dropped by merge commit `489d019` (present in one merge parent, absent from
+the result, no later commit deleted it) and had been missing from `main` since. Re-added verbatim.
+
+**Reapplied two lint fixes that the same bad merge had reverted.** `useWebGLSupported` swaps
+`useState`+`useEffect` for `useSyncExternalStore` — the correct primitive for a one-time, SSR-safe
+read of an external browser capability — clearing a `react-hooks/set-state-in-effect` warning. The
+unused `chunk()` helper in `buckets.ts` was removed (dead since bucketing moved to real-calendar-unit
+grouping). `pnpm lint`/`typecheck`/`test` all pass clean (77/77 tests) after both fixes, so CI (just
+restored) runs green on the next push.
+
 ## 2026-08-06 — QA bugfix sweep + Growth Coach fade-in fix
 
 **Live QA bugfix sweep across five areas.** A full live QA pass against www.creatoros.onl surfaced
@@ -25,6 +60,41 @@ when its 0.2s transition should have finished — visible as the muted FACT/PATT
 "nearly invisible." Fix drops opacity from the animated properties entirely (starts and stays at 1);
 only the y-offset slide still animates, so a stuck transition is at worst cosmetic instead of a
 readability bug.
+
+**Landing page entrance and scroll animation pass.** Hero now does a staggered blur-to-focus
+entrance instead of appearing flat (`Hero.tsx`, new easing tokens in `design-tokens.ts`), and a new
+shared `ScrollReveal.tsx` wraps every below-the-fold landing section (FeatureGrid, ConfidenceSystem,
+HealthCheckPromo, BlogTeaser, ClosingCTA) so they fade/slide in on scroll instead of all being
+visible immediately on load.
+
+**Apple Liquid Glass material system, applied app-wide.** New `LiquidGlass.tsx` component plus glass
+tokens in `design-tokens.ts`, used for `NotchNav` and a new `Card` glass variant. Followed by a
+broader "Apple-grade" deepening pass — real elevation/shadow, bolder corner radii and type scale, and
+a consistent top-lit gradient surface shared by `Card`'s flat variant and primary/secondary buttons —
+applied across the dashboard, pipeline board, and script version-history panel. Also switched the
+type system to the native system font stack (SF Pro on Apple devices) instead of the three
+Google-hosted webfonts; see `DECISIONS_LOG.md` for the reasoning.
+
+**Bug batch: nav dot, page transitions, blog titles, view-count/account-linking.** The collapsed
+`NotchNav` dot was rendering as a ~42x68 sliver instead of a 68x68 circle; whole pages could render
+invisible after navigating because `PageTransition`'s opacity got stuck at 0; blog pages had doubled
+tab titles ("— CreatorOS — CreatorOS") and a Framer Motion stuck-at-initial bug also hit overlays and
+the nav dot; and view-count formatting had the same missing-billions-tier/no-zero-trimming bug as the
+public checker, now fixed in the shared `format.ts` (with new test coverage) rather than patched
+per-caller. Also fixed Discord-signup users losing their Discord link when connecting YouTube —
+`ConnectYouTubeButton` was calling `signIn.social` (starts a fresh sign-in) instead of `linkSocial`
+(links to the current session); see `DECISIONS_LOG.md`.
+
+**Mobile prep pass.** Added the missing `viewport` meta export, a new shared `BottomSheet.tsx`
+component, and wired it in to replace the native `<select>` on Pipeline and to host
+`VersionHistoryPanel` (with resized Teleprompter controls) on small screens. Followed by a polish pass
+fixing iOS input auto-zoom, a stuck-invisible `SignalBar`, and header wrapping across auth, channel
+health, scripts, settings, and the landing closing CTA.
+
+**In-app interaction polish.** Idea/script/pipeline cards gained a shared tap-to-arm delete
+confirmation (`ConfirmDeleteButton.tsx`) instead of an instant destructive tap; in-app entrance easing
+was unified with the landing page's `premiumOut` curve; and removing an idea, script, or pipeline card
+now animates the list-item removal instead of it just vanishing.
 
 ## 2026-08-04 — Notion tracking only (no commits)
 
