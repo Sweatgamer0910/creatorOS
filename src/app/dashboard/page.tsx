@@ -108,7 +108,7 @@ export default async function DashboardPage() {
         <QuickAccessCard
           href="/coach"
           label="Growth Coach"
-          description="Get AI-backed insights on your channel"
+          description="Get rule-based, confidence-labeled insights on your channel"
           icon={Sparkles}
         />
         <QuickAccessCard

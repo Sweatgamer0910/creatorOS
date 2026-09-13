@@ -27,6 +27,16 @@ if (typeof window !== "undefined" && posthogToken && posthogHost) {
     api_host: posthogHost,
     capture_exceptions: true,
     debug: process.env.NODE_ENV === "development",
+    // Belt-and-suspenders for the privacy policy's masking claim ("Session
+    // recordings mask all on-screen text and images"): enforce it in code
+    // rather than relying solely on the PostHog project dashboard's
+    // session-replay masking setting, which can drift independently of what
+    // the policy actually promises.
+    session_recording: {
+      maskAllInputs: true,
+      maskTextSelector: "*",
+      maskCapturedNetworkRequestFn: () => undefined,
+    },
   });
 } else if (
   typeof window !== "undefined" &&
