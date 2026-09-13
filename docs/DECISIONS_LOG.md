@@ -2,6 +2,32 @@
 
 Non-obvious technical decisions, newest first, with the reasoning behind them.
 
+## 2026-09-13 — Capacitor wraps the live site instead of a static export or a native rewrite
+
+**`capacitor.config.ts` added at the repo root, pointing `server.url` at `https://www.creatoros.onl`
+rather than bundling a static export or starting a separate React Native codebase.** CreatorOS
+leans on server actions, API routes, session auth, and a live Postgres connection on essentially
+every authenticated page — none of that survives `next export`, so a static-bundle Capacitor app
+would mean either a second backend-less build of the app or duplicating server logic into
+client-callable APIs, neither of which exists today. A from-scratch React Native app would mean
+maintaining two frontends in parallel for a two-to-three-person team. Pointing the WebView at the
+already-deployed production URL means every existing feature works inside the native shell
+immediately, with the tradeoff that the app requires network connectivity (no offline mode) and
+inherits whatever the live site's performance is — both acceptable given the alternative costs.
+
+**`appId` (`com.creatoros.app`) is a placeholder, not confirmed with Ayaan.** Apple treats an app's
+bundle identifier as effectively permanent once a listing is created in App Store Connect, so this
+needs an explicit confirm/change pass before `npx cap add ios` is ever run against a real Apple
+Developer account.
+
+**Package install and `cap add ios` were NOT run from this session.** The device bridge used to
+reach this repo runs in a sandboxed Linux VM (confirmed via `uname`), not the actual macOS host —
+no Xcode, no CocoaPods, no `xcode-select`. `pnpm` also isn't installed in that VM, and `npx
+pnpm add` failed with an `EPERM` unlinking a temp file inside the Google-Drive-synced project
+folder, which doesn't reliably support pnpm's content-addressable-store linking strategy over its
+sync layer. All of this needs to happen in a real Terminal.app session on Ayaan's Mac, not through
+the bridge — see `docs/05-roadmap/ios-capacitor-setup.md` for the exact commands.
+
 ## 2026-08-06 — `linkSocial` instead of `signIn.social` for "Connect YouTube", plus `allowDifferentEmails`
 
 **`ConnectYouTubeButton` now calls better-auth's `linkSocial` (hits `/link-social`) instead of
