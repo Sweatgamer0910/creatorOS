@@ -135,14 +135,19 @@ export default function Hero() {
           marginBottom: 40,
         }}
       >
-        CreatorOS unifies planning, production, publishing, and analytics
-        into a single premium workspace — so the next video is always
-        obvious, not overwhelming.
+        CreatorOS unifies planning, production, publishing, and analytics into a
+        single premium workspace — so the next video is always obvious, not
+        overwhelming.
       </motion.p>
 
       <motion.div
         variants={ctaReveal}
-        style={{ display: "flex", gap: 14, flexWrap: "wrap", justifyContent: "center" }}
+        style={{
+          display: "flex",
+          gap: 14,
+          flexWrap: "wrap",
+          justifyContent: "center",
+        }}
       >
         <Link
           href="/signup"
@@ -154,7 +159,8 @@ export default function Hero() {
             fontWeight: 600,
             fontSize: 15,
             borderRadius: 10,
-            boxShadow: "0 0 0 1px rgba(245,166,35,0.4), 0 8px 24px -8px rgba(245,166,35,0.55)",
+            boxShadow:
+              "0 0 0 1px rgba(245,166,35,0.4), 0 8px 24px -8px rgba(245,166,35,0.55)",
             textDecoration: "none",
           }}
         >
@@ -195,6 +201,37 @@ export default function Hero() {
         zIndex: 1,
       }}
     >
+      {/* Legibility scrim, not a design change to the 3D layer itself.
+          LandingScene's pipeline tile+rings (PipelineScene.tsx) sit at
+          world origin, dead center, at full opacity from the moment the
+          page loads — the same screen region this section's centered
+          headline/CTA copy occupies. That collision is what let the
+          play-icon tile and amber rings visually overlap the hero text
+          (caught 2026-09-14 by direct visual QA, not visible from either
+          file in isolation). Rather than reworking the 3D scene's tuned
+          camera/fade math blind, a soft radial scrim behind the copy
+          guarantees legibility regardless of what the 3D layer is doing —
+          it also happens to read as an intentional "spotlight" behind the
+          headline instead of an accident, echoing the tile's own glow
+          sprite rather than fighting it. Sized to the copy column, not
+          the viewport, so it doesn't flatten the 3D scene everywhere.
+          `pointerEvents: "none"` since it's purely decorative and sits
+          under real interactive content (the CTAs). */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: "50%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+          width: "min(1000px, 92vw)",
+          height: "min(720px, 78vh)",
+          background:
+            "radial-gradient(ellipse at center, rgba(3,3,4,0.82) 0%, rgba(3,3,4,0.62) 45%, rgba(3,3,4,0) 72%)",
+          zIndex: -1,
+          pointerEvents: "none",
+        }}
+      />
       {reducedMotion ? (
         <div style={wrapperStyle}>{heroContent}</div>
       ) : (
