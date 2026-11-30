@@ -14,14 +14,14 @@ const features = [
     // rule-based and fully explainable today, with predictive/recovery-
     // suggestion AI enhancements on the roadmap per the handbook, not yet
     // shipped — the tag says that honestly instead of implying it's here.
-    soonTag: "AI insights — coming soon",
+    soonTag: "AI layer — coming soon",
     description:
       "A rule-based, fully explainable score — every insight labeled Fact, Pattern, Recommendation, or Hypothesis.",
     path: "M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8",
   },
   {
     title: "AI Growth Coach",
-    soonTag: "AI insights — coming soon",
+    soonTag: "AI layer — coming soon",
     description:
       "Rule-based coaching today, predictable and hallucination-free while the product earns trust — deeper AI-powered insight is next.",
     path: "M13 2 3 14h7l-1 8 10-12h-7l1-8z",
@@ -91,10 +91,10 @@ export default function FeatureGrid() {
               color: "#F5F3EE",
             }}
           >
-            Built, not promised.
+            Working today. AI is next.
           </h2>
           <p style={{ color: "#9AA0AC", fontSize: 16, maxWidth: 520 }}>
-            These are the pieces already working end-to-end in CreatorOS — not a roadmap slide.
+            These pieces already work end-to-end. The AI-written insights are the part still being built.
           </p>
         </ScrollReveal>
 
