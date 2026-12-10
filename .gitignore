@@ -52,3 +52,7 @@ xcuserdata/
 # Finder folder-icon files that Google Drive sync drops into every folder.
 # The name is "Icon" plus a carriage return; the rule needs two of them.
 Icon
+
+# macOS custom folder icons and Xcode per-user state
+Icon?
+xcuserdata/
