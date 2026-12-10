@@ -43,6 +43,7 @@ const PUBLIC_API_PATHS = [
   "/api/inngest",
   "/api/unsubscribe",
   "/api/og/channel-health",
+  "/api/app-config",
 ];
 
 // Any request for a file with an extension (.glb, .svg, .png, .woff2, ...)

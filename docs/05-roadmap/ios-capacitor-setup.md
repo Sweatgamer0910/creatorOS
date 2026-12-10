@@ -6,6 +6,15 @@ bridge can reach (it runs in a sandboxed Linux VM, not your actual Mac). This is
 none of it costs money and none of it requires an Apple Developer account — that's only needed
 later, at the "run on a real device" / "submit to the App Store" step.
 
+> **Update 2026-11-11:** the shell is no longer a plain `server.url` WebView. The app bundles a small
+> boot screen (`shell/index.html`) that checks `/api/app-config` (maintenance, minimum version) and then
+> navigates to the live site, with a bundled offline screen if the check fails. This follows the
+> 2026-10-26 pre-App-Store build plan (Guideline 4.2 risk, and Capacitor says `server.url` is not for
+> production). Steps 2 to 4 below are now automated: from the repo root, run `bash scripts/ios-setup.sh`
+> in your Mac's Terminal. Bump `APP_VERSION` in `shell/index.html` to match Xcode's version for each
+> release, and set `IOS_MIN_APP_VERSION` / `APP_MAINTENANCE_MODE` on the host to use the gate.
+> The offline screen in "Known gaps" below is now done.
+
 ## 1. Confirm the bundle ID
 
 Open `capacitor.config.ts` and check `appId: "com.creatoros.app"`. This is a placeholder. Apple

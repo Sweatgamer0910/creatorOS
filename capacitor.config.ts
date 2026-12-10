@@ -1,33 +1,31 @@
-// Not typed against `@capacitor/cli`'s `CapacitorConfig` on purpose: that
-// package isn't installed yet (see docs/05-roadmap/ios-capacitor-setup.md,
-// step 2), and Next.js type-checks every .ts file in the repo during
-// `next build` - an unresolved import here fails the whole production
-// build, which is exactly what happened on the first deploy of this file.
-// Once @capacitor/cli is installed locally, this can go back to
-// `import type { CapacitorConfig } from "@capacitor/cli"` and
-// `const config: CapacitorConfig = {...}` for real editor autocomplete -
-// the object shape below is unaffected either way, since Capacitor just
-// reads the plain default export at runtime.
+// Not typed against `@capacitor/cli`'s `CapacitorConfig` on purpose: Next.js
+// type-checks every .ts file in the repo during `next build`, and an import of
+// a package that isn't installed fails the whole production build (this
+// happened on the first deploy of this file). The object shape below is
+// unaffected either way, since Capacitor just reads the default export.
 //
-// Wraps the live production Next.js app in a native iOS shell rather than
-// statically exporting the app. CreatorOS relies on server actions, API
-// routes, auth sessions, and a live Postgres connection everywhere — none
-// of that survives `next export`, so the WebView loads the real deployed
-// site instead of bundled static assets. This is the standard, low-risk
-// path for shipping an existing server-rendered web app to the App Store
-// (the same approach used by many production Capacitor apps), not a
-// half-measure: everything already live at creatoros.onl works inside the
-// shell immediately, with zero duplicated logic to maintain.
+// How the iOS app works: the binary bundles a tiny boot screen (shell/), which
+// asks the live site's /api/app-config whether the app may run (maintenance,
+// minimum version), then navigates the WebView to the real deployed app.
+// CreatorOS relies on server actions, API routes, auth sessions and a live
+// Postgres connection, none of which survive a static export, so the real
+// product stays remote. The bundled screen exists so the app always opens to
+// something real, even offline, and so a version gate can exist at all.
 //
-// appId is a placeholder (reverse-DNS, matches nothing registered yet) —
-// confirm/change it before running `cap add ios`, since Apple treats it as
-// a permanent identifier once an app is created in App Store Connect.
+// Deliberately NOT using `server.url`: Capacitor's docs say it is not intended
+// for production, and with it set the bundled screen would never run.
+//
+// appId is a placeholder (reverse-DNS, matches nothing registered yet). Decide
+// the real one before creating the app in App Store Connect: Apple treats it
+// as permanent. Run the trademark search on the name first.
 const config = {
   appId: "com.creatoros.app",
   appName: "CreatorOS",
-  webDir: "public", // unused in server mode below, but required by the CLI schema
+  webDir: "shell",
   server: {
-    url: "https://www.creatoros.onl",
+    // Hosts the WebView may navigate to in-app. Anything else (for example
+    // Google's OAuth pages) opens in Safari instead.
+    allowNavigation: ["www.creatoros.onl", "creatoros.onl"],
     cleartext: false,
   },
   ios: {
