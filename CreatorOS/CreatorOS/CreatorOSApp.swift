@@ -12,9 +12,14 @@ import SwiftUI
 
 @main
 struct CreatorOSApp: App {
+    /// The data client every native screen uses. Swap in LiveCreatorAPI here
+    /// once the /api/v1 routes exist (see CreatorAPI.swift).
+    private let api: any CreatorAPI = MockCreatorAPI.shared
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(\.creatorAPI, api)
                 // CreatorOS is dark-only, so the status bar, alerts, and
                 // Safari sheets follow suit.
                 .preferredColorScheme(.dark)
