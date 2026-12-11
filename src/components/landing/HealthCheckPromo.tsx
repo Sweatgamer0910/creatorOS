@@ -87,7 +87,7 @@ export default function HealthCheckPromo() {
               textTransform: "uppercase",
             }}
           >
-            Preview Score
+            Example score (sample channel)
           </span>
           <div
             style={{
