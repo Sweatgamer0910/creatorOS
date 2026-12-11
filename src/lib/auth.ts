@@ -103,9 +103,29 @@ export const auth = betterAuth({
     },
   },
   account: {
+    // Google access/refresh tokens are encrypted at rest with
+    // BETTER_AUTH_SECRET (AES via better-auth's symmetricEncrypt). Existing
+    // plaintext tokens still read fine (better-auth only decrypts values
+    // that look encrypted) and get encrypted the next time they're written,
+    // i.e. on the next token refresh or sign-in. Consequence: rotating
+    // BETTER_AUTH_SECRET makes stored tokens unreadable, so a rotation means
+    // users reconnect YouTube (or use better-auth's versioned secrets).
+    encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
-      trustedProviders: ["google", "discord"],
+      // Only Google is trusted to auto-link by email. Google only returns
+      // verified addresses, so "same email" really means "same person".
+      // Discord was trusted before, which let a Discord account with an
+      // UNverified email equal to a victim's address sign straight into the
+      // victim's CreatorOS account. Discord still auto-links when Discord
+      // itself reports the email as verified.
+      trustedProviders: ["google"],
+      // Never auto-link a provider into a local email/password account whose
+      // email was never verified (the "pre-hijack": an attacker registers
+      // the victim's email first, then the victim's Google sign-in would be
+      // merged into the attacker-controlled account). better-auth 1.7
+      // defaults this to true; set explicitly so it can't regress.
+      requireLocalEmailVerified: true,
       // A creator's Discord account and their YouTube-owning Google account
       // are very often registered under two different email addresses
       // (Discord in particular is rarely tied to the same inbox as

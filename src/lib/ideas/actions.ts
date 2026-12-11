@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { assertLinksInWorkspace } from "@/lib/workspace-access";
 
 async function getWorkspaceId() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -23,6 +24,7 @@ export async function createIdea(
   series?: { seriesId?: string; episodeNumber?: number },
 ) {
   const workspaceId = await getWorkspaceId();
+  await assertLinksInWorkspace(workspaceId, { seriesId: series?.seriesId });
   await prisma.idea.create({
     data: {
       title,
