@@ -1,0 +1,201 @@
+# CreatorOS iOS app: guide for coding agents
+
+Read this before changing anything in this Xcode project. It is the
+context Xcode's coding assistant needs to build CreatorOS the right way.
+
+## What CreatorOS is
+
+CreatorOS is an operating system for YouTube creators. It brings planning,
+scripting, production, publishing and analytics into one workspace, so the
+next video is always obvious. The web app is live at https://www.creatoros.onl
+(Next.js, in the parent folder `..`). This Xcode project is the native iOS
+app.
+
+Quality bar: premium, calm and fast. Think Apple, Linear, Things and Arc.
+Never trade quality for speed.
+
+## Where the app is today
+
+The app is a native SwiftUI shell around the live website:
+
+- `CreatorOSApp.swift`: the entry point. Dark-only, amber tint.
+- `ContentView.swift`: the one web view screen, plus the launch overlay,
+  progress bar and offline screen.
+- `WebShell.swift`: owns the `WKWebView` and decides what every navigation
+  does (stay in the app, open a Safari sheet, or hand off to Mail or Phone).
+- `AppConfig.swift`: URLs, allowed hosts and the old `Brand` colors. New
+  code uses `Theme` instead.
+- `ShellViews.swift`: the launch overlay, progress bar and connection error
+  view.
+
+Scaffolding that is ready for new work:
+
+- `DesignSystem/Theme.swift`: every color, spacing, radius, font and motion
+  token.
+- `DesignSystem/Components.swift`: `cardSurface()`, the `.creatorPrimary` and
+  `.creatorSecondary` button styles, `Eyebrow`, `InsightBadge` and
+  `EmptyStateView`.
+- `Models/Models.swift`: Codable mirrors of the backend data (`Idea`,
+  `Script`, `Series`, `ContentItem`, `PipelineStatus`, `CoachInsight`,
+  `HealthScore`), plus `SampleData` for previews.
+- `Services/Haptics.swift`: shared haptic feedback.
+- `Features/Gallery/DesignGalleryView.swift`: a preview-only reference
+  screen. Copy its pattern.
+
+The project uses file-system synchronized groups, so a new `.swift` file
+saved inside `CreatorOS/CreatorOS/` is added to the target automatically.
+
+## The direction: go native one screen at a time
+
+The site already works inside the shell. The goal is to keep replacing it
+with native SwiftUI, screen by screen and feature by feature, until the app
+is clearly more than "a website in a box". Apple rejects apps like that
+under App Store Guideline 4.2. Each native piece has to be genuinely better
+on a phone, not just a copy of the web page.
+
+Order of work: see `PROMPTS.md`, next to this file.
+
+## Rules for all code
+
+**Platform**
+
+- SwiftUI first, iOS 17+, Swift concurrency (`async`/`await`), and
+  `@Observable` models. Don't use `ObservableObject` in new code; the
+  existing `WebShell` is the only exception.
+- `NavigationStack` with value-based navigation, plus `.sheet` and
+  `.confirmationDialog` for modals.
+- No third-party packages unless Ayaan explicitly asks for one. Apple
+  frameworks cover everything here: Swift Charts, WidgetKit, App Intents,
+  LocalAuthentication, UserNotifications and WebKit.
+- iPhone first. iPad layouts aren't needed for version 1.
+
+**Structure**
+
+- Put each feature in its own folder: `Features/<Feature>/`, with a
+  `<Feature>View.swift` and, when it loads data, a `<Feature>Model.swift`
+  (`@Observable`, `@MainActor`).
+- Keep views small. Pull out subviews when a body passes about 80 lines.
+- Every view gets a `#Preview` that uses `SampleData` and
+  `.preferredColorScheme(.dark)`.
+
+**Design system (non-negotiable)**
+
+- Use `Theme` tokens only. No raw hex colors, point sizes, paddings, radii
+  or animation durations in feature code. If a token is missing, add it to
+  `Theme.swift`.
+- The product is dark-only: background `#0E1116`, cards `#171B22`, amber
+  `#F5A623` for primary actions, and teal `#2DD4BF` for positive trends.
+- The type is SF Pro through Dynamic Type styles, so text scales with the
+  user's settings. Use mono only for eyebrows, numbers and code.
+- Cards use `cardSurface()`: a soft gradient, a hairline border and an
+  inset top highlight. Don't add heavy shadows.
+- Motion: use `Theme.Motion.premiumOut` for content settling into place,
+  and `.snappy` for taps and toggles. Use motion to explain a state change,
+  never as decoration. Always respect `accessibilityReduceMotion`.
+- Have exactly one amber primary action per screen region. Everything else
+  is secondary or quiet.
+- Empty states teach. They never show a blank or broken screen.
+
+**Accessibility**
+
+- Tap targets are at least 44×44 pt. Every icon-only button has an
+  `accessibilityLabel`.
+- Support Dynamic Type up to the accessibility sizes, and test with
+  VoiceOver. Charts need an `accessibilityLabel` that summarizes the trend.
+
+**AI and insight honesty (product rule)**
+
+- Every insight, score or AI-generated claim is labeled with an
+  `InsightKind` (Fact, Pattern, Recommendation or Hypothesis) and an
+  `InsightConfidence` (High, Medium or Exploratory), using `InsightBadge`.
+  Never show one without its label, and never make output look more
+  certain than it is.
+- Estimates say they are estimates, for example "about 4 min read".
+- Trend charts only plot real data (`trendData`). Never draw a synthetic or
+  placeholder series as if it were real.
+
+**Money (standing rule)**
+
+- Spending is zero until the first sale. Don't add anything that needs the
+  paid Apple Developer Program ($99/yr) without saying so first: push
+  notifications (APNs), Sign in with Apple, App Store Connect and TestFlight.
+  Write code like that behind a feature flag that defaults to off. Local
+  notifications, Face ID, widgets, haptics and share sheets all work free
+  in the Simulator.
+
+## Talking to the backend
+
+This is the main technical constraint, so plan around it:
+
+- The web app reads and writes data through **Next.js server actions**,
+  which can't be called from Swift. **There is no JSON API for native
+  screens yet.**
+- The plan is for the web repo to add versioned JSON routes under
+  `/api/v1/...` (ideas, scripts, series, pipeline, dashboard, coach),
+  authenticated with a Better Auth **bearer token**. That work happens in
+  the Next.js repo, not in Xcode. Ask Ayaan to request it in the project
+  chat when a native screen needs real data.
+- Until then:
+  1. Define a protocol, `CreatorAPI`, with `async throws` methods that
+     return the types in `Models.swift`.
+  2. Add `MockCreatorAPI` (backed by `SampleData`), and build the screen
+     against it.
+  3. Later, add `LiveCreatorAPI` (`URLSession`, JSON, ISO-8601 dates,
+     `Authorization: Bearer <token>`), keeping the token in the Keychain.
+- **Sign-in:** Google blocks OAuth inside embedded web views
+  (`disallowed_useragent`). Native sign-in has to use
+  `ASWebAuthenticationSession` (system browser sheet) and return to the app
+  through a custom URL scheme. Email and password can be fully native.
+- Until native sign-in exists, the user signs in on the website inside the
+  web view, and native screens can be reached from there.
+- Never put API keys or secrets in the app. Everything secret stays on the
+  server.
+
+## Features to bring over from creatoros.onl
+
+| Web feature          | What it does                                                                                                                                | Native version                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard            | Channel snapshot: views, subscribers, recent videos                                                                                         | A native home screen with Swift Charts sparklines and pull to refresh. A WidgetKit widget later.                                                            |
+| Channel Health Score | A rule-based 0 to 100 score with a label and summary, always labeled                                                                        | A score ring card plus `InsightBadge`                                                                                                                       |
+| Growth Coach         | Rule-based insights, each one Fact, Pattern, Recommendation or Hypothesis with a confidence level; some deep-link to an action              | An insight feed with badges, "new" dots and tap-to-act                                                                                                      |
+| Idea Lab             | Create, edit and delete ideas, optionally as part of a series with an episode number                                                        | A native list with swipe actions, quick capture, and a Share Extension that saves a YouTube link or text as an idea                                         |
+| Series               | Groups ideas into episodes, with a computed stage per episode (idea only, scripted, in pipeline, published)                                 | A series detail list with stage chips                                                                                                                       |
+| Script Studio        | Hook, intro, body and outro sections; autosave; word count and estimated read time; per-section "mark complete"; focus mode; saved versions | A native editor with sections, a focus mode and version history                                                                                             |
+| Teleprompter         | A full-screen auto-scrolling script with a speed control                                                                                    | A native teleprompter. This is a showcase feature: it can mirror the text, adjust speed with gestures, keep the screen awake, and later add camera overlay. |
+| Pipeline (Kanban)    | Idea → Scripted → Filming → Editing → Published, with due dates and links to the idea or script                                             | Horizontally paged stage columns, drag between stages with haptics, and local reminders for due dates                                                       |
+| Free Health Check    | A public channel check from an @handle, no login                                                                                            | Can stay on the web. Optional native version later.                                                                                                         |
+| Settings             | Profile, YouTube connection, delete account                                                                                                 | Native settings: account, app lock, notifications, delete account (Apple requires deletion to be reachable in-app)                                          |
+
+**Leave on the web:** the marketing landing page (Three.js, GSAP and Lenis
+scroll effects), the blog and the desktop dock navigation. Native
+equivalents: a `TabView` with Home, Ideas, Scripts, Pipeline and Coach.
+
+## Native-only features that make the app worth installing
+
+These come from the October App Store plan. Pick three to five and make
+them central:
+
+1. Face ID / passcode app lock (LocalAuthentication)
+2. Local notifications for filming and publish due dates
+3. A Share Extension: "Save to CreatorOS Idea Lab" from YouTube or Safari
+4. Haptics on every meaningful state change
+5. A native tab bar and navigation chrome
+6. A home screen widget for the next video due and the health score
+7. App Intents / Siri: "Add a video idea"
+8. A branded offline screen (already done in `ShellViews.swift`)
+
+## Building and running
+
+- Open `CreatorOS.xcodeproj` in Xcode 27, pick an iPhone simulator, and
+  press Run. No Apple account is needed for the Simulator.
+- Command-line check, run from this folder:
+  `xcodebuild -scheme CreatorOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`
+- Before saying any task is done, make sure the project builds with no
+  errors and the new view's `#Preview` renders.
+
+## Git
+
+- This folder lives in the `creatorOS` repo (parent folder), on the
+  `ios-shell` branch.
+- Make small commits with clear messages.
+- Never commit `xcuserdata/`, secrets or `.env` files.

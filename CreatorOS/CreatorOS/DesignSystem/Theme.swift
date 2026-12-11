@@ -1,0 +1,117 @@
+//
+//  Theme.swift
+//  CreatorOS
+//
+//  The native design system. Every value here mirrors the web app's single
+//  source of truth (src/app/globals.css @theme and src/lib/design-tokens.ts)
+//  so native screens and the website read as one product.
+//
+//  Rule: no raw colors, font sizes, paddings, radii or animation timings in
+//  feature code. Use these tokens. If a value is missing, add a token here.
+//
+
+import SwiftUI
+
+enum Theme {
+
+    // MARK: Color (dark-only product)
+
+    enum Palette {
+        /// --color-background #0e1116
+        static let background = Color(hex: 0x0E1116)
+        /// --color-surface #171b22
+        static let surface = Color(hex: 0x171B22)
+        /// --color-surface-hover #1f242d (pressed / selected rows)
+        static let surfaceRaised = Color(hex: 0x1F242D)
+        /// --color-border #262b34
+        static let border = Color(hex: 0x262B34)
+        /// --color-accent #f5a623 (primary actions, the brand amber)
+        static let accent = Color(hex: 0xF5A623)
+        /// --color-accent-teal #2dd4bf (secondary accent, positive trends)
+        static let teal = Color(hex: 0x2DD4BF)
+        /// --color-text #e8eaed
+        static let text = Color(hex: 0xE8EAED)
+        /// --color-text-muted #8b93a1
+        static let textMuted = Color(hex: 0x8B93A1)
+        /// Text placed on the amber accent (buttons).
+        static let onAccent = Color.black
+        static let danger = Color(hex: 0xF87171)
+    }
+
+    // MARK: Spacing (design-tokens.ts `spacing`)
+
+    enum Space {
+        static let xs: CGFloat = 4
+        static let sm: CGFloat = 8
+        static let md: CGFloat = 12
+        static let base: CGFloat = 16
+        static let lg: CGFloat = 24
+        static let xl: CGFloat = 32
+        static let xxl: CGFloat = 40
+        static let xxxl: CGFloat = 48
+    }
+
+    // MARK: Radius (design-tokens.ts `radius`)
+
+    enum Radius {
+        static let sm: CGFloat = 10
+        static let md: CGFloat = 14
+        static let lg: CGFloat = 18
+        static let xl: CGFloat = 22
+        static let xxl: CGFloat = 28
+    }
+
+    // MARK: Type (design-tokens.ts `typeScale`, SF Pro like the site)
+    //
+    // Built on Dynamic Type text styles so every screen scales with the
+    // user's text size setting. Never use fixed point sizes in features.
+
+    enum Font {
+        static let display = SwiftUI.Font.system(.largeTitle, design: .default).weight(.bold)
+        static let h1 = SwiftUI.Font.system(.title, design: .default).weight(.bold)
+        static let h2 = SwiftUI.Font.system(.title2, design: .default).weight(.semibold)
+        static let h3 = SwiftUI.Font.system(.headline, design: .default)
+        static let bodyLarge = SwiftUI.Font.system(.body, design: .default)
+        static let body = SwiftUI.Font.system(.subheadline, design: .default)
+        static let caption = SwiftUI.Font.system(.footnote, design: .default)
+        static let muted = SwiftUI.Font.system(.caption, design: .default)
+        /// Eyebrow labels ("STAGE 01 — IDEA", "FREE PREVIEW"): mono, tracked.
+        static let eyebrow = SwiftUI.Font.system(.caption2, design: .monospaced).weight(.semibold)
+        static let mono = SwiftUI.Font.system(.footnote, design: .monospaced)
+    }
+
+    // MARK: Motion (design-tokens.ts `motion` + `easing`)
+
+    enum Motion {
+        static let fast: Double = 0.15
+        static let base: Double = 0.20
+        static let slow: Double = 0.25
+
+        /// premiumOut cubic-bezier(0.16, 1, 0.3, 1): content settling into place.
+        static let premiumOut = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.45)
+        /// overshoot cubic-bezier(0.34, 1.56, 0.64, 1): things that should "land". Use sparingly.
+        static let overshoot = Animation.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.5)
+        /// soft cubic-bezier(0.25, 0.1, 0.25, 1): ambient motion.
+        static let soft = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.6)
+        /// Default for taps, toggles and list changes.
+        static let snappy = Animation.snappy(duration: 0.25)
+
+        /// Respect Reduce Motion: pass the environment value in.
+        static func standard(reduceMotion: Bool) -> Animation {
+            reduceMotion ? .easeInOut(duration: fast) : premiumOut
+        }
+    }
+}
+
+extension Color {
+    /// 0xRRGGBB literal, sRGB.
+    init(hex: UInt32, opacity: Double = 1) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: opacity
+        )
+    }
+}
