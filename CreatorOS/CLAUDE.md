@@ -122,6 +122,39 @@ Order of work: see `PROMPTS.md`, next to this file.
   notifications, Face ID, widgets, haptics and share sheets all work free
   in the Simulator.
 
+## The team
+
+After the first 15 prompts, CreatorOS grows a team: six AI teammates who
+work with the creator inside one room per video. This is what makes it more
+than notes, docs and analytics side by side. Prompts 16 onward build it.
+
+- **Teammates are named by role**: the Writer, the Researcher, the Packager,
+  the Director, the Producer and the Analyst. Each has an SF Symbol and a
+  quiet Theme tint. No human names, faces or avatars, and never pretend a
+  person is there.
+- **The creator is the director.** Teammates propose; the creator accepts,
+  edits or dismisses. AI output never changes the creator's own text until
+  they accept it.
+- **Every contribution is labeled** with InsightKind and InsightConfidence
+  and says who made it. A Fact needs evidence; without it, code turns it
+  into a Hypothesis and caps confidence at Exploratory.
+- **Code computes, the model phrases.** Numbers, dates, counts and
+  comparisons come from code and real data, never from the model. Never
+  create a custom score from YouTube data (YouTube's derived-metrics policy).
+- **Tools are read-only.** A teammate can read Channel Memory, the room and
+  the script. It can't delete, publish, post or send anything.
+- **AI engine:** Apple's Foundation Models framework, on device, behind
+  `if #available(iOS 26, *)` and an availability check. No API keys, no
+  third-party AI SDKs, no paid AI services. Keep each request small (one
+  beat, one brief) because the on-device context window is about 4,000 to
+  8,000 tokens.
+- **Degrade honestly.** On a device without Apple Intelligence, everything
+  rules-based still works, and drafting shows `TeamUnavailableView` instead
+  of failing or faking it.
+- **Feel:** presence pills ("Writer is drafting…"), text that streams in
+  line by line, notes in the margin like a co-writer. No chat window as the
+  main surface. Respect Reduce Motion.
+
 ## Talking to the backend
 
 This is the main technical constraint, so plan around it:
