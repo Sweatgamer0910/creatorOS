@@ -71,6 +71,34 @@ enum Theme {
         static let launchSpinnerOffset: CGFloat = 84
         /// Max width for centered explanatory text, so lines stay readable.
         static let readableText: CGFloat = 320
+        /// Smallest tappable area for any control (Apple HIG).
+        static let minTapTarget: CGFloat = 44
+        /// Height of a sparkline chart in a card.
+        static let sparklineHeight: CGFloat = 44
+        static let sparklineStroke: CGFloat = 2
+        /// The Health Score ring: diameter and stroke width.
+        static let scoreRing: CGFloat = 96
+        static let scoreRingStroke: CGFloat = 10
+    }
+
+    // MARK: Teleprompter
+    //
+    // The one place the app uses fixed point sizes for text: the reader picks
+    // a size for reading from a distance, independent of Dynamic Type.
+
+    enum Teleprompter {
+        static let fontSizes: ClosedRange<Double> = 28...72
+        static let defaultFontSize: Double = 40
+        static let fontStep: Double = 4
+        /// Line spacing as a fraction of the font size.
+        static let lineSpacingRatio: Double = 0.25
+        /// Scroll speed in points per second.
+        static let speeds: ClosedRange<Double> = 20...180
+        static let defaultSpeed: Double = 60
+        /// Where the reading line sits, as a fraction of the screen height.
+        static let readingLine: Double = 0.3
+        /// Opacity of the controls while the script is scrolling.
+        static let playingControlsOpacity: Double = 0.35
     }
 
     // MARK: Type (design-tokens.ts `typeScale`, SF Pro like the site)
@@ -90,6 +118,10 @@ enum Theme {
         /// Eyebrow labels ("STAGE 01 — IDEA", "FREE PREVIEW"): mono, tracked.
         static let eyebrow = SwiftUI.Font.system(.caption2, design: .monospaced).weight(.semibold)
         static let mono = SwiftUI.Font.system(.footnote, design: .monospaced)
+        /// Big numbers: the health score, headline stats.
+        static let metric = SwiftUI.Font.system(.title, design: .monospaced).weight(.semibold)
+        /// Smaller numbers in rows.
+        static let metricSmall = SwiftUI.Font.system(.title3, design: .monospaced).weight(.semibold)
     }
 
     // MARK: Motion (design-tokens.ts `motion` + `easing`)
