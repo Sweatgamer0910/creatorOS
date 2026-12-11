@@ -74,3 +74,76 @@ check it, and commit before starting the next. The assistant reads
 **15. Native sign-in**
 
 > Read CLAUDE.md. Build a native sign-in screen: email and password with validation, plus "Continue with Google" through ASWebAuthenticationSession returning to a custom URL scheme. Save the bearer token in the Keychain. Add sign out and a "Delete account" entry in Settings.
+
+---
+
+# Part 2: The team
+
+Prompts 1 to 15 build the app's tools. Prompts 16 onward turn those tools
+into a team: six AI teammates (the Writer, Researcher, Packager, Director,
+Producer and Analyst) who share one memory of the channel, work inside one
+room per video, and hand work to each other. Read "The team" in CLAUDE.md
+before starting. Run these only after 1 to 15 are done.
+
+The AI is Apple's Foundation Models framework: on-device, free, private, no
+API key. It needs iOS 26 or later and an Apple Intelligence device, so every
+AI feature checks availability and falls back gracefully. The app's
+deployment target stays at iOS 17.
+
+## Phase 5: Team foundation
+
+**16. Team data layer**
+
+> Read CLAUDE.md, "The team". Add three model types to Models.swift: `VideoRoom` (id, title, stage as PipelineStatus, optional ideaID, scriptID and contentItemID, brief, titleOptions, shotList, createdAt, updatedAt), `Contribution` (id, roomID, author as a `Teammate` enum with writer, researcher, packager, director, producer, analyst; kind as InsightKind; confidence as InsightConfidence; evidence as [String]; body; target such as a script section or "brief"; status: proposed, accepted, edited or dismissed; createdAt) and `ChannelMemoryEntry` (id, category: voice, audience, format, lesson or avoid; text; source: you or a teammate; createdAt). Add list, create, update and delete methods for all three to the CreatorAPI protocol and MockCreatorAPI, with SampleData for a believable channel, and stub them in LiveCreatorAPI with a clear TODO (the backend routes come from project Claude). Give each Teammate a display name ("the Writer"), an SF Symbol and a Theme tint token. No UI yet.
+
+**17. Team engine**
+
+> Read CLAUDE.md, "The team". Create Services/Team/: a `TeamEngine` that wraps Apple's Foundation Models framework behind `if #available(iOS 26, *)` and exposes `availability` (ready, deviceNotEligible, appleIntelligenceOff, modelNotReady, unsupportedOS). Define a `TeammateRole` protocol with `instructions`, a list of read-only `Tool`s, and a typed response. Make a `@Generable` `DraftContribution` struct (kind, confidence, evidence, body) so every model answer arrives already labeled, then convert it to `Contribution` in code: cap confidence at Exploratory when evidence is empty, and turn any Fact without evidence into a Hypothesis. Add read-only tools: readChannelMemory, readRoom, readScriptSection and listPastTitles. Stream partial output so text can appear as it is written. Add `MockTeamEngine` with canned answers for previews, the Simulator without Apple Intelligence and older iPhones. Inject it through the environment like CreatorAPI.
+
+**18. Contribution card and presence**
+
+> Read CLAUDE.md, "The team". Build DesignSystem/TeamComponents.swift: a `ContributionCard` (teammate glyph and name, InsightBadge, the body, a one-line "why" from the evidence, and Accept, Edit and Dismiss actions with haptics), a `TeammatePresence` pill ("Writer is drafting the hook…" with a soft shimmer that becomes a plain fade under Reduce Motion), and `StreamingText`, which reveals streamed text line by line with a gentle ink-settle. Add a `TeamUnavailableView` that explains honestly why drafting is off and what still works. Add all of them to the Design Gallery with previews.
+
+**19. Channel Memory and onboarding interview**
+
+> Read CLAUDE.md, "The team". Build Features/ChannelMemory: a screen in Settings listing memory entries by category, each editable and deletable, with an explanation that every teammate reads this. Add a five-question onboarding interview (who your viewers are, how you talk, your format, what you never do, a video you're proud of and why), one question per screen with large type, that saves answers as entries. Offer it after sign-in and from the empty state. Nothing in memory is ever hidden from the user.
+
+**20. The Video Room**
+
+> Read CLAUDE.md, "The team". Build Features/VideoRoom: one screen per video that links its idea, script, pipeline item and team work. At the top: the title and a stage strip (Idea → Scripted → Filming → Editing → Published) you can tap to move stages. Below: sections for Brief, Script, Packaging and Shot list, each opening its existing editor or teammate, and an Activity feed of contributions and handoffs ("Researcher finished the brief and handed it to the Writer"). Add "Open room" to ideas, scripts and pipeline cards, and create a room automatically when an idea is saved. Keep the existing tabs; the room ties them together.
+
+## Phase 6: The Writer
+
+**21. The Writer in Script Studio**
+
+> Read CLAUDE.md, "The team". Add the Writer to the Script Studio editor. With the brief and Channel Memory as context it can: draft an outline of beats for each section; "draft the next beat" in the user's voice; offer three alternate hooks; tighten a selected paragraph; and leave margin notes on pacing and on whether the outro pays off the hook. Drafts stream into the margin as ContributionCards with StreamingText and never change the user's text until they tap Accept; Edit pulls the draft into the page for changes. Keep each request small (one beat or one section) so it fits the on-device context window, and count tokens before sending. Show TeamUnavailableView in place of the Writer's controls when the engine isn't ready.
+
+## Phase 7: The rest of the crew
+
+**22. The Researcher**
+
+> Read CLAUDE.md, "The team". Add the Researcher. When a room is created from an idea, it drafts a brief: the angle, the viewer's question, what the user's past videos already covered (from listPastTitles), three to five talking points, and open questions for the user. Links and text saved through the Share Extension go to the room's research notes and the Researcher summarizes them. It never browses the web. When the user accepts the brief, post a handoff to the Writer in the room's activity.
+
+**23. The Packager**
+
+> Read CLAUDE.md, "The team". Add the Packager to the room's Packaging section: five title options in the user's style, each with a one-line reason and a label; a text-only thumbnail brief (subject, emotion, at most four words of text, colors); and a thumbnail check on an image the user picks from Photos, run on device with Vision, that reports text size and contrast as plain measured Facts. No image generation and no claims about click-through rate.
+
+**24. The Director**
+
+> Read CLAUDE.md, "The team". Add the Director. From the final script it builds a shot list (A-roll, B-roll and screen recordings per beat) and a filming checklist, both editable, then offers "Start filming", which opens the Teleprompter with that script. The checklist part is rules-based and works on every device; only the shot suggestions need the engine.
+
+## Phase 8: Producer and Analyst
+
+**25. The Producer's standup**
+
+> Read CLAUDE.md, "The team". Put the Producer at the top of Home: a short daily standup with what is due, what is stuck (a room with no change in 7 days), and what the team drafted since the last visit, each row opening its room. Build the list in code; the engine only phrases it, and with no engine show the same rows without phrasing. Route due-date reminders and the widget's "next video" through the Producer.
+
+**26. The Analyst**
+
+> Read CLAUDE.md, "The team". Turn the Coach into the Analyst. For a published video, show YouTube's own numbers with an "as of" date, compared with the user's previous videos using simple math only (for example "views in the first 7 days, versus your average of the last 10"). Then let the Analyst write one to three labeled lessons the user can save to Channel Memory. Never invent a score from YouTube data, and never plot data that isn't real.
+
+## Phase 9: After the $99 account
+
+**27. Private Cloud Compute**
+
+> Read CLAUDE.md, "The team". Behind a feature flag that defaults to off, let the Writer and Researcher use `PrivateCloudComputeLanguageModel` on iOS 27+ for longer drafts, with the on-device model as fallback when offline or out of quota. Show the user's daily usage quietly in the Writer's panel using the framework's quota status. Tell me before enabling it, because it needs the paid developer account, the App Store Small Business Program and the Private Cloud Compute entitlement.
