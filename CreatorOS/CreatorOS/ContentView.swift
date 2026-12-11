@@ -17,6 +17,10 @@ struct ContentView: View {
     @State private var isShowingSettings = false
     @State private var launchPhase: LaunchPhase = .showing
     @State private var appLock = AppLock()
+    @AppStorage(FeatureFlags.nativeIdeaLabKey) private var usesNativeIdeaLab = false
+    @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
+    @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
+    @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -77,6 +81,12 @@ struct ContentView: View {
             }
         }
         .task {
+            if usesNativeHome {
+                // Native Home draws itself; there's no web page to wait for,
+                // and no reason to load /dashboard in the background.
+                finishLaunch()
+                return
+            }
             homeShell.loadIfNeeded()
             // Never hold the launch screen longer than this, even on a slow
             // connection. The page keeps loading behind it either way.
@@ -87,8 +97,17 @@ struct ContentView: View {
 
     @ViewBuilder
     private func page(for tab: AppTab) -> some View {
-        if tab == .home {
+        // Native screens are beta, each behind Settings > Labs until the API is live.
+        if tab == .home && usesNativeHome {
+            HomeView()
+        } else if tab == .home {
             WebPageView(shell: homeShell, showsProgress: launchPhase == .gone)
+        } else if tab == .ideas && usesNativeIdeaLab {
+            IdeaLabView()
+        } else if tab == .scripts && usesNativeScriptStudio {
+            ScriptStudioView()
+        } else if tab == .coach && usesNativeCoach {
+            CoachView()
         } else {
             // Each other tab creates its shell the first time it's shown.
             OwnedWebPageView(url: tab.url)

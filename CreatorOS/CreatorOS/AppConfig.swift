@@ -62,3 +62,17 @@ enum AppConfig {
         appHosts.contains(host) || host.hasSuffix(".creatoros.onl")
     }
 }
+
+/// Switches for native screens that are still in beta. Each one defaults to
+/// off, so the web version stays what people see until the native one is
+/// backed by the real API. Stored in UserDefaults (bind with @AppStorage).
+enum FeatureFlags {
+    /// Ideas tab shows the native Idea Lab instead of /ideas.
+    static let nativeIdeaLabKey = "nativeIdeaLabEnabled"
+    /// Scripts tab shows the native Script Studio instead of /scripts.
+    static let nativeScriptStudioKey = "nativeScriptStudioEnabled"
+    /// Home tab shows the native Home instead of /dashboard.
+    static let nativeHomeKey = "nativeHomeEnabled"
+    /// Coach tab shows the native Growth Coach instead of /coach.
+    static let nativeCoachKey = "nativeCoachEnabled"
+}

@@ -11,6 +11,10 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage(AppLock.enabledKey) private var isAppLockEnabled = false
+    @AppStorage(FeatureFlags.nativeIdeaLabKey) private var usesNativeIdeaLab = false
+    @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
+    @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
+    @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
     @State private var method = AppLock.currentMethod()
     @State private var isConfirmingChange = false
     @Environment(\.dismiss) private var dismiss
@@ -23,6 +27,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 securitySection
+                labsSection
                 accountSection
             }
             .scrollContentBackground(.hidden)
@@ -41,6 +46,31 @@ struct SettingsView: View {
             }
         }
         .sensoryFeedback(.selection, trigger: isAppLockEnabled)
+        .sensoryFeedback(.selection, trigger: usesNativeIdeaLab)
+        .sensoryFeedback(.selection, trigger: usesNativeScriptStudio)
+        .sensoryFeedback(.selection, trigger: usesNativeHome)
+        .sensoryFeedback(.selection, trigger: usesNativeCoach)
+    }
+
+    private var labsSection: some View {
+        Section {
+            Toggle(isOn: $usesNativeHome) {
+                Label("Native Home (beta)", systemImage: AppTab.home.systemImage)
+            }
+            Toggle(isOn: $usesNativeIdeaLab) {
+                Label("Native Idea Lab (beta)", systemImage: AppTab.ideas.systemImage)
+            }
+            Toggle(isOn: $usesNativeScriptStudio) {
+                Label("Native Script Studio (beta)", systemImage: AppTab.scripts.systemImage)
+            }
+            Toggle(isOn: $usesNativeCoach) {
+                Label("Native Coach (beta)", systemImage: AppTab.coach.systemImage)
+            }
+        } header: {
+            Text("Labs")
+        } footer: {
+            Text("Shows native screens in place of the website, tab by tab, including the native teleprompter. They use sample data on this device until the CreatorOS API is ready, so they don't show your real channel, and changes made there don't reach your account yet.")
+        }
     }
 
     private var securitySection: some View {
