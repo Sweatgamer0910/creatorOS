@@ -54,12 +54,25 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # The app talks to Upstash Redis over its REST API. Serverless Redis
+      # HTTP (SRH) is the Upstash-compatible local stand-in Upstash
+      # recommends for CI, backed by a plain Redis container.
+      redis:
+        image: redis:7
+      srh:
+        image: hiett/serverless-redis-http:latest
+        env:
+          SRH_MODE: env
+          SRH_TOKEN: ci-dummy
+          SRH_CONNECTION_STRING: redis://redis:6379
+        ports:
+          - 8079:80
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/creatoros_ci
       BETTER_AUTH_SECRET: ci-only-dummy-secret-not-used-anywhere-else-0000
       BETTER_AUTH_URL: http://127.0.0.1:3100
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
-      UPSTASH_REDIS_REST_URL: http://127.0.0.1:6380
+      UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
       UPSTASH_REDIS_REST_TOKEN: ci-dummy
     steps:
       - uses: actions/checkout@v4
