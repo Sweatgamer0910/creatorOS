@@ -9,16 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      has_db_secret: ${{ steps.secrets.outputs.has_db_secret }}
     steps:
-      # GitHub doesn't allow the `secrets` context in a job-level `if:`, which
-      # made this whole workflow invalid ("workflow file issue") and stopped
-      # every CI run since 2026-09-14. Check it in a step instead and pass the
-      # result to the e2e job as an output.
-      - id: secrets
-        run: echo "has_db_secret=${{ secrets.DATABASE_URL != '' }}" >> "$GITHUB_OUTPUT"
-
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
@@ -45,21 +36,31 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     needs: build
-    # First Playwright suite added to this repo — deliberately scoped to
-    # route-protection + static-page smoke tests (see e2e/smoke.spec.ts),
-    # so it needs a real build (hence real env) but never touches
-    # auth/email flows. Guarded on DATABASE_URL so this job cleanly skips
-    # (rather than failing every PR) until the repo secrets below are
-    # actually configured in GitHub — Settings → Secrets and variables →
-    # Actions. Required secrets: DATABASE_URL and whatever else
-    # `next build` / `prisma migrate deploy` need at build time (see .env
-    # for the full list); BETTER_AUTH_SECRET can be any fixed dummy value
-    # in CI since no real session is ever created by this suite.
-    if: ${{ needs.build.outputs.has_db_secret == 'true' }}
+    # Smoke suite (e2e/smoke.spec.ts): route protection + public pages. Runs
+    # against a throwaway Postgres service container, so it needs no repo
+    # secrets and can never touch the production database. Every value below
+    # is a dummy that only exists inside this job.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: creatoros_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/creatoros_ci
+      BETTER_AUTH_SECRET: ci-only-dummy-secret-not-used-anywhere-else-0000
+      BETTER_AUTH_URL: http://127.0.0.1:3100
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
+      UPSTASH_REDIS_REST_URL: http://127.0.0.1:6380
+      UPSTASH_REDIS_REST_TOKEN: ci-dummy
     steps:
       - uses: actions/checkout@v4
 
@@ -78,8 +79,11 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium webkit
 
-      # `pnpm build` also runs `prisma migrate deploy`, which must never run
-      # from CI against whatever database the secret points at.
+      - name: Create schema in the CI database
+        run: pnpm exec prisma migrate deploy
+
+      # `pnpm build` would also run `prisma migrate deploy`; it's done above
+      # explicitly against the CI container instead.
       - name: Build
         run: pnpm exec next build
 

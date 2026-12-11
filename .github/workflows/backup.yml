@@ -1,0 +1,77 @@
+name: Nightly database backup
+
+# Free off-site backup for the Neon database (Neon Free only restores the
+# last 6 hours). Every night: pg_dump -> gzip -> AES-256 encryption with a
+# passphrase only Ayaan holds -> stored as a workflow artifact for 30 days.
+#
+# This repo is public, so anyone signed in to GitHub can download the
+# artifact. That's why it's encrypted before upload: without the passphrase
+# the file is useless. Never upload an unencrypted dump here.
+#
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   BACKUP_DATABASE_URL  Neon's *direct* (non-pooled) connection string
+#   BACKUP_PASSPHRASE    a long random passphrase, also saved in your
+#                        password manager (you need it to restore)
+# Until both exist, the job skips cleanly.
+#
+# Restore (on your Mac):
+#   gpg --decrypt creatoros-YYYY-MM-DD.sql.gz.gpg | gunzip | psql "$TARGET_URL"
+# Restore into a NEW Neon branch first, check it, then switch over.
+
+on:
+  schedule:
+    - cron: "17 8 * * *" # daily, ~2-3 AM US Central
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check secrets are configured
+        id: check
+        run: |
+          if [ -n "$BACKUP_DATABASE_URL" ] && [ -n "$BACKUP_PASSPHRASE" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Backup secrets not set yet; skipping." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install PostgreSQL 17 client
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump, compress and encrypt
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          FILE="creatoros-$(date -u +%F).sql.gz.gpg"
+          /usr/lib/postgresql/17/bin/pg_dump --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
+            | gzip -9 \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 \
+                  --passphrase-fd 3 --output "$FILE" 3<<<"$BACKUP_PASSPHRASE"
+          # Sanity check: the encrypted file must decrypt and contain SQL.
+          gpg --batch --quiet --decrypt --passphrase-fd 3 "$FILE" 3<<<"$BACKUP_PASSPHRASE" \
+            | gunzip | head -c 2000 | grep -q "PostgreSQL database dump"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          echo "Backup $FILE: $(du -h "$FILE" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Store encrypted backup
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 30
+          if-no-files-found: error
