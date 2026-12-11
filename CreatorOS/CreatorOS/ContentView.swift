@@ -16,7 +16,9 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .home
     @State private var isShowingSettings = false
     @State private var launchPhase: LaunchPhase = .showing
+    @State private var appLock = AppLock()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     enum LaunchPhase {
         case showing, leaving, gone
@@ -40,8 +42,19 @@ struct ContentView: View {
                     .allowsHitTesting(launchPhase == .showing)
             }
         }
+        // The lock screen lives in its own window above everything
+        // (see LockShield.swift); hide what's under it from VoiceOver.
+        .accessibilityHidden(appLock.isShieldVisible)
+        .background(LockShieldInstaller(lock: appLock))
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            switch phase {
+            case .background: appLock.sceneDidEnterBackground()
+            case .active: appLock.sceneDidBecomeActive()
+            default: break
+            }
+        }
         .sheet(isPresented: $isShowingSettings) {
-            SettingsSheet()
+            SettingsView()
         }
         .onChange(of: homeShell.hasCommittedFirstPage) { _, hasCommitted in
             // The page is arriving. Give it a moment to paint (its CSS blocks
@@ -84,7 +97,7 @@ struct ContentView: View {
 
     private func finishLaunch() {
         guard launchPhase == .showing else { return }
-        let duration = reduceMotion ? 0.2 : 0.45
+        let duration = reduceMotion ? Theme.Motion.base : Theme.Motion.settle
         withAnimation(.easeOut(duration: duration)) {
             launchPhase = .leaving
         }

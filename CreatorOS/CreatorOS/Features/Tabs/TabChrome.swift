@@ -3,7 +3,7 @@
 //  CreatorOS
 //
 //  The native chrome around each tab's page: a navigation bar with the tab
-//  title and the profile button, plus the settings sheet it opens.
+//  title and the profile button that opens Settings.
 //
 
 import SwiftUI
@@ -33,29 +33,12 @@ struct ProfileButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            action()
+        } label: {
             Image(systemName: "person.crop.circle")
         }
         .accessibilityLabel("Account and settings")
-    }
-}
-
-/// The site's /settings page in a sheet, so it's reachable from every tab
-/// (including account deletion, which Apple requires in-app).
-struct SettingsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            OwnedWebPageView(url: AppConfig.settingsURL)
-                .navigationTitle("Settings")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
-        }
     }
 }
 
@@ -66,11 +49,8 @@ struct SettingsSheet: View {
             title: "Ideas",
             message: "Each tab wraps its page in this top bar."
         )
+        .frame(maxHeight: .infinity)
+        .background(Theme.Palette.background)
     }
     .preferredColorScheme(.dark)
-}
-
-#Preview("Settings sheet") {
-    SettingsSheet()
-        .preferredColorScheme(.dark)
 }
