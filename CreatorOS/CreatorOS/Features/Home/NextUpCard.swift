@@ -54,49 +54,6 @@ struct NextUpCard: View {
     }
 }
 
-/// The pipeline stage as a small capsule.
-struct StageChip: View {
-    let status: PipelineStatus
-
-    var body: some View {
-        Text(status.label.uppercased())
-            .font(Theme.Font.eyebrow)
-            .tracking(1)
-            .foregroundStyle(Theme.Palette.text)
-            .padding(.horizontal, Theme.Space.sm)
-            .padding(.vertical, Theme.Space.xs)
-            .background(Capsule().fill(Theme.Palette.surfaceRaised))
-            .overlay(Capsule().strokeBorder(Theme.Palette.border))
-            .accessibilityLabel("Stage: \(status.label)")
-    }
-}
-
-/// "Due tomorrow", "Overdue by 2 days", counted in calendar days.
-enum DueDate {
-    static func days(until date: Date, from now: Date = .now) -> Int {
-        let calendar = Calendar.current
-        return calendar.dateComponents(
-            [.day],
-            from: calendar.startOfDay(for: now),
-            to: calendar.startOfDay(for: date)
-        ).day ?? 0
-    }
-
-    static func isOverdue(_ date: Date, now: Date = .now) -> Bool {
-        days(until: date, from: now) < 0
-    }
-
-    static func relative(_ date: Date, now: Date = .now) -> String {
-        switch days(until: date, from: now) {
-        case 0: "Due today"
-        case 1: "Due tomorrow"
-        case -1: "Overdue by 1 day"
-        case let days where days < 0: "Overdue by \(-days) days"
-        case let days: "Due in \(days) days"
-        }
-    }
-}
-
 #Preview("Next up") {
     ScrollView {
         VStack(spacing: Theme.Space.base) {

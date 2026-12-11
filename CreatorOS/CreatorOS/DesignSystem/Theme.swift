@@ -79,6 +79,9 @@ enum Theme {
         /// The Health Score ring: diameter and stroke width.
         static let scoreRing: CGFloat = 96
         static let scoreRingStroke: CGFloat = 10
+        /// The smaller ring in the medium home screen widget.
+        static let scoreRingCompact: CGFloat = 64
+        static let scoreRingCompactStroke: CGFloat = 7
     }
 
     // MARK: Teleprompter

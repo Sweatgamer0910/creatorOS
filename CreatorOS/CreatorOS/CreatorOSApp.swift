@@ -8,18 +8,30 @@
 //  shell. See AppConfig.swift for how it works.
 //
 
+import AppIntents
 import SwiftUI
 
 @main
 struct CreatorOSApp: App {
-    /// The data client every native screen uses. Swap in LiveCreatorAPI here
-    /// once the /api/v1 routes exist (see CreatorAPI.swift).
-    private let api: any CreatorAPI = MockCreatorAPI.shared
+    /// Picks the data client: live with a saved token, sample data without.
+    /// Held as state so the scene re-renders when the client changes.
+    @State private var session = AuthSession.shared
+
+    init() {
+        // Receive reminder taps, including one that launches the app.
+        // This never asks for notification permission.
+        Reminders.shared.install()
+        // App Intents (Siri, Spotlight, Shortcuts) can launch the app with no
+        // UI, so they get the session here rather than from the environment,
+        // and read its current API when they run.
+        let session = AuthSession.shared
+        AppDependencyManager.shared.add(dependency: session)
+    }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environment(\.creatorAPI, api)
+                .environment(\.creatorAPI, session.api)
                 // CreatorOS is dark-only, so the status bar, alerts, and
                 // Safari sheets follow suit.
                 .preferredColorScheme(.dark)

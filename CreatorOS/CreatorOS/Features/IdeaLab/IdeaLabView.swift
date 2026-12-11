@@ -55,6 +55,10 @@ private struct IdeaList: View {
         .background(Theme.Palette.background)
         .refreshable { await model.load() }
         .task { await model.loadIfNeeded() }
+        .onChange(of: IdeaImporter.shared.importCount) {
+            // Ideas arrived from the share sheet; show them.
+            Task { await model.load() }
+        }
         .animation(reduceMotion ? nil : Theme.Motion.snappy, value: model.ideas)
         .sheet(item: $editing) { idea in
             IdeaEditorSheet(

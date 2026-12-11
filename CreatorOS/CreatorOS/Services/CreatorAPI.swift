@@ -6,10 +6,9 @@
 //  client from the environment (`@Environment(\.creatorAPI)`) and never know
 //  which implementation they're talking to.
 //
-//  Today the app injects `MockCreatorAPI` (in-memory SampleData). Once the
-//  web repo ships its versioned JSON routes (/api/v1/..., Better Auth bearer
-//  token; see "Talking to the backend" in CLAUDE.md), a `LiveCreatorAPI`
-//  conforms to this same protocol and replaces the mock in CreatorOSApp.
+//  AuthSession picks the implementation: `LiveCreatorAPI` (/api/v1, bearer
+//  token) when a token is in the Keychain, otherwise `MockCreatorAPI`
+//  (in-memory SampleData).
 //
 
 import SwiftUI
@@ -43,14 +42,24 @@ protocol CreatorAPI: Sendable {
     func healthScore() async throws -> HealthScore
 }
 
-enum CreatorAPIError: LocalizedError, Equatable {
+nonisolated enum CreatorAPIError: LocalizedError, Equatable {
     case notFound
     case invalid(String)
+    /// No token, or the server rejected it (401). AuthSession signs out.
+    case signedOut
+    case offline
+    case server(status: Int)
+    /// The server answered with something the app couldn't read.
+    case unexpectedResponse
 
     var errorDescription: String? {
         switch self {
         case .notFound: "That item no longer exists. It may have been deleted on another device."
         case .invalid(let reason): reason
+        case .signedOut: "You've been signed out of CreatorOS. Sign in again to see your account."
+        case .offline: "You're offline. Check your connection and try again."
+        case .server: "CreatorOS is having trouble right now. Try again in a moment."
+        case .unexpectedResponse: "Something went wrong talking to CreatorOS. Try again."
         }
     }
 }

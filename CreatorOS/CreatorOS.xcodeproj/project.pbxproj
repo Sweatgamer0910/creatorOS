@@ -6,11 +6,100 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		800DB6AA30CBC1F000528892 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 800DB6A030CBC1F000528892 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		800DB89430CBC57700528892 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 800DB89330CBC57700528892 /* WidgetKit.framework */; };
+		800DB89630CBC57700528892 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 800DB89530CBC57700528892 /* SwiftUI.framework */; };
+		800DB8A130CBC57900528892 /* CreatorOSWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 800DB89130CBC57700528892 /* CreatorOSWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		800DB6A830CBC1F000528892 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D3760F1630BFB9EC006395CF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 800DB69F30CBC1F000528892;
+			remoteInfo = ShareExtension;
+		};
+		800DB89F30CBC57900528892 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D3760F1630BFB9EC006395CF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 800DB89030CBC57700528892;
+			remoteInfo = CreatorOSWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		800DB6AF30CBC1F000528892 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				800DB6AA30CBC1F000528892 /* ShareExtension.appex in Embed Foundation Extensions */,
+				800DB8A130CBC57900528892 /* CreatorOSWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		800DB6A030CBC1F000528892 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		800DB89130CBC57700528892 /* CreatorOSWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CreatorOSWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		800DB89330CBC57700528892 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = /System/Library/Frameworks/WidgetKit.framework; sourceTree = "<absolute>"; };
+		800DB89530CBC57700528892 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = /System/Library/Frameworks/SwiftUI.framework; sourceTree = "<absolute>"; };
 		D3760F1E30BFB9EC006395CF /* CreatorOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CreatorOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		800DB6AE30CBC1F000528892 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 800DB69F30CBC1F000528892 /* ShareExtension */;
+		};
+		800DB6B030CBC1F000528892 /* Exceptions for "CreatorOS" folder in "ShareExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				DesignSystem/Theme.swift,
+				Services/AppGroup.swift,
+				Services/IdeaInbox.swift,
+			);
+			target = 800DB69F30CBC1F000528892 /* ShareExtension */;
+		};
+		800DB6B130CBC1F000528892 /* Exceptions for "ShareExtension" folder in "CreatorOS" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				SaveIdeaModel.swift,
+				SaveIdeaView.swift,
+				SharedContent.swift,
+			);
+			target = D3760F1D30BFB9EC006395CF /* CreatorOS */;
+		};
+		800DB8A530CBC57900528892 /* Exceptions for "CreatorOSWidget" folder in "CreatorOSWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 800DB89030CBC57700528892 /* CreatorOSWidgetExtension */;
+		};
+		800DB8B030CBC57900528892 /* Exceptions for "CreatorOS" folder in "CreatorOSWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				DesignSystem/Components.swift,
+				DesignSystem/ScoreRing.swift,
+				DesignSystem/StageChip.swift,
+				DesignSystem/Theme.swift,
+				Models/DueDate.swift,
+				Models/Models.swift,
+				Services/AppGroup.swift,
+				Services/WidgetSnapshot.swift,
+			);
+			target = 800DB89030CBC57700528892 /* CreatorOSWidgetExtension */;
+		};
 		D3760F2C30BFB9EE006395CF /* Exceptions for "CreatorOS" folder in "CreatorOS" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -22,10 +111,29 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		800DB6A130CBC1F000528892 /* ShareExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				800DB6B130CBC1F000528892 /* Exceptions for "ShareExtension" folder in "CreatorOS" target */,
+				800DB6AE30CBC1F000528892 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		800DB89730CBC57700528892 /* CreatorOSWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				800DB8A530CBC57900528892 /* Exceptions for "CreatorOSWidget" folder in "CreatorOSWidgetExtension" target */,
+			);
+			path = CreatorOSWidget;
+			sourceTree = "<group>";
+		};
 		D3760F2030BFB9EC006395CF /* CreatorOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				D3760F2C30BFB9EE006395CF /* Exceptions for "CreatorOS" folder in "CreatorOS" target */,
+				800DB6B030CBC1F000528892 /* Exceptions for "CreatorOS" folder in "ShareExtension" target */,
+				800DB8B030CBC57900528892 /* Exceptions for "CreatorOS" folder in "CreatorOSWidgetExtension" target */,
 			);
 			path = CreatorOS;
 			sourceTree = "<group>";
@@ -33,6 +141,22 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		800DB69D30CBC1F000528892 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		800DB88E30CBC57700528892 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				800DB89630CBC57700528892 /* SwiftUI.framework in Frameworks */,
+				800DB89430CBC57700528892 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D3760F1B30BFB9EC006395CF /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -43,10 +167,22 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		800DB89230CBC57700528892 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				800DB89330CBC57700528892 /* WidgetKit.framework */,
+				800DB89530CBC57700528892 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		D3760F1530BFB9EC006395CF = {
 			isa = PBXGroup;
 			children = (
 				D3760F2030BFB9EC006395CF /* CreatorOS */,
+				800DB6A130CBC1F000528892 /* ShareExtension */,
+				800DB89730CBC57700528892 /* CreatorOSWidget */,
+				800DB89230CBC57700528892 /* Frameworks */,
 				D3760F1F30BFB9EC006395CF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -55,6 +191,8 @@
 			isa = PBXGroup;
 			children = (
 				D3760F1E30BFB9EC006395CF /* CreatorOS.app */,
+				800DB6A030CBC1F000528892 /* ShareExtension.appex */,
+				800DB89130CBC57700528892 /* CreatorOSWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -62,6 +200,50 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		800DB69F30CBC1F000528892 /* ShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 800DB6AB30CBC1F000528892 /* Build configuration list for PBXNativeTarget "ShareExtension" */;
+			buildPhases = (
+				800DB69C30CBC1F000528892 /* Sources */,
+				800DB69D30CBC1F000528892 /* Frameworks */,
+				800DB69E30CBC1F000528892 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				800DB6A130CBC1F000528892 /* ShareExtension */,
+			);
+			name = ShareExtension;
+			packageProductDependencies = (
+			);
+			productName = ShareExtension;
+			productReference = 800DB6A030CBC1F000528892 /* ShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		800DB89030CBC57700528892 /* CreatorOSWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 800DB8A430CBC57900528892 /* Build configuration list for PBXNativeTarget "CreatorOSWidgetExtension" */;
+			buildPhases = (
+				800DB88D30CBC57700528892 /* Sources */,
+				800DB88E30CBC57700528892 /* Frameworks */,
+				800DB88F30CBC57700528892 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				800DB89730CBC57700528892 /* CreatorOSWidget */,
+			);
+			name = CreatorOSWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = CreatorOSWidgetExtension;
+			productReference = 800DB89130CBC57700528892 /* CreatorOSWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		D3760F1D30BFB9EC006395CF /* CreatorOS */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = D3760F2930BFB9EE006395CF /* Build configuration list for PBXNativeTarget "CreatorOS" */;
@@ -69,10 +251,13 @@
 				D3760F1A30BFB9EC006395CF /* Sources */,
 				D3760F1B30BFB9EC006395CF /* Frameworks */,
 				D3760F1C30BFB9EC006395CF /* Resources */,
+				800DB6AF30CBC1F000528892 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				800DB6A930CBC1F000528892 /* PBXTargetDependency */,
+				800DB8A030CBC57900528892 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				D3760F2030BFB9EC006395CF /* CreatorOS */,
@@ -91,9 +276,15 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2650;
+				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2650;
 				TargetAttributes = {
+					800DB69F30CBC1F000528892 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					800DB89030CBC57700528892 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					D3760F1D30BFB9EC006395CF = {
 						CreatedOnToolsVersion = 26.5;
 					};
@@ -114,11 +305,27 @@
 			projectRoot = "";
 			targets = (
 				D3760F1D30BFB9EC006395CF /* CreatorOS */,
+				800DB69F30CBC1F000528892 /* ShareExtension */,
+				800DB89030CBC57700528892 /* CreatorOSWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		800DB69E30CBC1F000528892 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		800DB88F30CBC57700528892 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D3760F1C30BFB9EC006395CF /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -129,6 +336,20 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		800DB69C30CBC1F000528892 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		800DB88D30CBC57700528892 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D3760F1A30BFB9EC006395CF /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -138,7 +359,148 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		800DB6A930CBC1F000528892 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 800DB69F30CBC1F000528892 /* ShareExtension */;
+			targetProxy = 800DB6A830CBC1F000528892 /* PBXContainerItemProxy */;
+		};
+		800DB8A030CBC57900528892 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 800DB89030CBC57700528892 /* CreatorOSWidgetExtension */;
+			targetProxy = 800DB89F30CBC57900528892 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		800DB6AC30CBC1F000528892 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = ShareExtension/ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X9CZ37GCD8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Save to CreatorOS";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ayaan.kumar.CreatorOS.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		800DB6AD30CBC1F000528892 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = ShareExtension/ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X9CZ37GCD8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Save to CreatorOS";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ayaan.kumar.CreatorOS.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		800DB8A230CBC57900528892 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = CreatorOSWidget/CreatorOSWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X9CZ37GCD8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CreatorOSWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CreatorOS;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ayaan.kumar.CreatorOS.CreatorOSWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		800DB8A330CBC57900528892 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = CreatorOSWidget/CreatorOSWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X9CZ37GCD8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CreatorOSWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CreatorOS;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ayaan.kumar.CreatorOS.CreatorOSWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 		D3760F2730BFB9EE006395CF /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -263,6 +625,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = CreatorOS/CreatorOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = X9CZ37GCD8;
@@ -297,6 +660,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = CreatorOS/CreatorOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = X9CZ37GCD8;
@@ -329,6 +693,24 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		800DB6AB30CBC1F000528892 /* Build configuration list for PBXNativeTarget "ShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				800DB6AC30CBC1F000528892 /* Debug */,
+				800DB6AD30CBC1F000528892 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		800DB8A430CBC57900528892 /* Build configuration list for PBXNativeTarget "CreatorOSWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				800DB8A230CBC57900528892 /* Debug */,
+				800DB8A330CBC57900528892 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		D3760F1930BFB9EC006395CF /* Build configuration list for PBXProject "CreatorOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

@@ -3,7 +3,8 @@
 //  CreatorOS
 //
 //  Native settings, opened from the profile button on every tab. App Lock
-//  lives here; profile, YouTube connection, sign-out and account deletion
+//  and native sign-in, sign-out and account deletion live here (see
+//  AccountSection.swift); profile and YouTube connection
 //  are still the website's /settings page, one tap in.
 //
 
@@ -15,20 +16,30 @@ struct SettingsView: View {
     @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
     @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
     @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
+    @AppStorage(Reminders.enabledKey) private var usesReminders = false
     @State private var method = AppLock.currentMethod()
     @State private var isConfirmingChange = false
+    @State private var isChangingReminders = false
+    @State private var isShowingRemindersDenied = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.creatorAPI) private var api
+    private let reminders = Reminders.shared
+    private let session = AuthSession.shared
+
+    @State private var path: [Route] = []
 
     private enum Route: Hashable {
         case account
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 securitySection
+                notificationsSection
                 labsSection
-                accountSection
+                AccountSection(showWebAccount: { path.append(Route.account) })
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Palette.background)
@@ -44,8 +55,20 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
+            .task { await reminders.refreshAuthorization() }
+            .alert("Notifications are off", isPresented: $isShowingRemindersDenied) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("To get due-date reminders, allow notifications for CreatorOS in the iPhone Settings app.")
+            }
         }
         .sensoryFeedback(.selection, trigger: isAppLockEnabled)
+        .sensoryFeedback(.selection, trigger: usesReminders)
         .sensoryFeedback(.selection, trigger: usesNativeIdeaLab)
         .sensoryFeedback(.selection, trigger: usesNativeScriptStudio)
         .sensoryFeedback(.selection, trigger: usesNativeHome)
@@ -69,7 +92,11 @@ struct SettingsView: View {
         } header: {
             Text("Labs")
         } footer: {
-            Text("Shows native screens in place of the website, tab by tab, including the native teleprompter. They use sample data on this device until the CreatorOS API is ready, so they don't show your real channel, and changes made there don't reach your account yet.")
+            Text(
+                session.isSignedIn
+                    ? "Shows native screens in place of the website, tab by tab, including the native teleprompter. They read and save your CreatorOS account."
+                    : "Shows native screens in place of the website, tab by tab, including the native teleprompter. Until you sign in natively they use sample data on this device, so they don't show your real channel, and changes made there don't reach your account."
+            )
         }
     }
 
@@ -90,17 +117,56 @@ struct SettingsView: View {
         }
     }
 
-    private var accountSection: some View {
+    private var notificationsSection: some View {
         Section {
-            NavigationLink(value: Route.account) {
-                Label("Profile and account", systemImage: "person.crop.circle")
+            Toggle(isOn: remindersBinding) {
+                Label("Due-date reminders", systemImage: "bell.badge")
             }
+            .disabled(isChangingReminders)
         } header: {
-            Text("Account")
+            Text("Notifications")
         } footer: {
-            Text("Your profile, YouTube connection, sign-out and account deletion.")
+            Text(remindersFooter)
         }
     }
+
+    private var remindersFooter: String {
+        if usesReminders && reminders.authorization == .denied {
+            return "Notifications are turned off for CreatorOS in the iPhone Settings app, so reminders can't appear."
+        }
+        if session.isSignedIn {
+            return "A reminder at 9 AM on the day a Pipeline video is due, sent from this iPhone."
+        }
+        return "A reminder at 9 AM on the day a Pipeline video is due, sent from this iPhone. Until you sign in natively, reminders come from the sample pipeline, not your account."
+    }
+
+    /// Turning reminders on asks for permission the first time only (the
+    /// app never asks at launch). If it was refused before, explain where
+    /// to change it instead.
+    private var remindersBinding: Binding<Bool> {
+        Binding(
+            get: { usesReminders },
+            set: { newValue in
+                isChangingReminders = true
+                Task {
+                    if newValue {
+                        switch await reminders.requestPermission() {
+                        case .enabled:
+                            usesReminders = true
+                            await reminders.reschedule(using: api)
+                        case .denied:
+                            isShowingRemindersDenied = true
+                        }
+                    } else {
+                        usesReminders = false
+                        await reminders.removeAll()
+                    }
+                    isChangingReminders = false
+                }
+            }
+        )
+    }
+
 
     /// Turning the lock on or off asks for Face ID or the passcode first, so
     /// someone holding an unlocked phone can't quietly switch it off, and

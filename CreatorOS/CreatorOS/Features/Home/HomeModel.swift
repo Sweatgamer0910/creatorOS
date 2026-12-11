@@ -45,6 +45,7 @@ final class HomeModel {
             (self.health, self.dashboard, self.pipeline) = try await (health, dashboard, pipeline)
             phase = .loaded
             hasLoaded = true
+            WidgetSync.update(pipeline: self.pipeline, health: self.health, isSampleData: api is MockCreatorAPI)
         } catch is CancellationError {
             // Pull to refresh or the screen went away; keep what's shown.
         } catch {

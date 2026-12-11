@@ -12,7 +12,7 @@ import SwiftUI
 
 // MARK: - Insight vocabulary
 
-enum InsightKind: String, Codable, CaseIterable, Sendable {
+nonisolated enum InsightKind: String, Codable, CaseIterable, Sendable {
     case fact, pattern, recommendation, hypothesis
 
     var label: String {
@@ -24,7 +24,7 @@ enum InsightKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    var tint: Color {
+    @MainActor var tint: Color {
         switch self {
         case .fact: Theme.Palette.text
         case .pattern: Theme.Palette.teal
@@ -34,7 +34,7 @@ enum InsightKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
-enum InsightConfidence: String, Codable, CaseIterable, Sendable {
+nonisolated enum InsightConfidence: String, Codable, CaseIterable, Sendable {
     case high, medium, exploratory
 
     var label: String {
@@ -47,7 +47,7 @@ enum InsightConfidence: String, Codable, CaseIterable, Sendable {
 }
 
 /// CoachInsight in src/lib/growth-coach/types.ts.
-struct CoachInsight: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct CoachInsight: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let type: InsightKind
     let confidence: InsightConfidence
@@ -58,8 +58,8 @@ struct CoachInsight: Identifiable, Codable, Hashable, Sendable {
 }
 
 /// HealthScore in src/lib/health-score/types.ts.
-struct HealthScore: Codable, Hashable, Sendable {
-    enum Label: String, Codable, Sendable {
+nonisolated struct HealthScore: Codable, Hashable, Sendable {
+    nonisolated enum Label: String, Codable, Sendable {
         case excellent = "Excellent"
         case good = "Good"
         case needsAttention = "Needs Attention"
@@ -76,7 +76,7 @@ struct HealthScore: Codable, Hashable, Sendable {
 
 // MARK: - Workspace content
 
-struct Idea: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Idea: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var title: String
     var notes: String?
@@ -86,7 +86,7 @@ struct Idea: Identifiable, Codable, Hashable, Sendable {
     var updatedAt: Date
 }
 
-struct Series: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Series: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var title: String
     var description: String?
@@ -94,7 +94,7 @@ struct Series: Identifiable, Codable, Hashable, Sendable {
 }
 
 /// Script Studio's four-section script.
-struct Script: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Script: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var title: String
     var hook: String
@@ -118,7 +118,7 @@ struct Script: Identifiable, Codable, Hashable, Sendable {
 }
 
 /// src/lib/pipeline/stages.ts. Single source of truth for stage order.
-enum PipelineStatus: String, Codable, CaseIterable, Identifiable, Sendable {
+nonisolated enum PipelineStatus: String, Codable, CaseIterable, Identifiable, Sendable {
     case idea, scripted, filming, editing, published
 
     var id: String { rawValue }
@@ -135,7 +135,7 @@ enum PipelineStatus: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 /// A pipeline (Kanban) card. `ContentItem` in the schema.
-struct ContentItem: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct ContentItem: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var title: String
     var status: PipelineStatus
@@ -145,7 +145,7 @@ struct ContentItem: Identifiable, Codable, Hashable, Sendable {
 }
 
 /// Fields for a new idea. The server assigns the id and timestamps.
-struct NewIdea: Codable, Hashable, Sendable {
+nonisolated struct NewIdea: Codable, Hashable, Sendable {
     var title: String
     var notes: String?
     var seriesId: String?
@@ -155,7 +155,7 @@ struct NewIdea: Codable, Hashable, Sendable {
 // MARK: - Dashboard
 
 /// One capture of the channel's public stats. `ChannelSnapshot` in the schema.
-struct ChannelSnapshot: Codable, Hashable, Sendable {
+nonisolated struct ChannelSnapshot: Codable, Hashable, Sendable {
     let capturedAt: Date
     let subscriberCount: Int
     let viewCount: Int
@@ -164,7 +164,7 @@ struct ChannelSnapshot: Codable, Hashable, Sendable {
 }
 
 /// What the Home tab shows: the connected channel and its captured stats.
-struct DashboardSnapshot: Codable, Hashable, Sendable {
+nonisolated struct DashboardSnapshot: Codable, Hashable, Sendable {
     /// nil when no YouTube channel is connected yet.
     var channelTitle: String?
     /// Real captures, oldest first. Sparklines plot only these; with fewer

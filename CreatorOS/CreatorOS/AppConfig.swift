@@ -21,7 +21,20 @@ enum AppConfig {
     static let startURL = URL(string: "https://www.creatoros.onl/dashboard")!
 
     /// The live site's origin. Tab and sheet routes are paths under it.
-    static let siteURL = URL(string: "https://www.creatoros.onl")!
+    nonisolated static let siteURL = URL(string: "https://www.creatoros.onl")!
+
+    /// Web flows the native sign-in screen links to (they send emails).
+    static let signUpURL = siteURL.appending(path: "signup")
+    static let forgotPasswordURL = siteURL.appending(path: "forgot-password")
+
+    /// The versioned JSON API native screens use (see LiveCreatorAPI.swift).
+    nonisolated static let apiBaseURL = siteURL.appending(path: "api/v1")
+
+    /// Identifies native API calls in server logs.
+    nonisolated static var apiUserAgent: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        return "CreatorOSiOS/\(version)"
+    }
 
     /// Profile, YouTube connection and account deletion, shown in a sheet.
     static let settingsURL = siteURL.appending(path: "settings")

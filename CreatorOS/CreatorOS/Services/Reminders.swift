@@ -1,0 +1,173 @@
+//
+//  Reminders.swift
+//  CreatorOS
+//
+//  Local notifications for pipeline due dates: "Filming day: <title>" at
+//  9 AM on the day an item is due. Local only: no push, no APNs, nothing
+//  that needs the paid developer program.
+//
+//  Permission is asked for only when the user turns reminders on in
+//  Settings, never at launch. Tapping a reminder opens the Pipeline tab.
+//
+
+import SwiftUI
+import UserNotifications
+
+@Observable
+@MainActor
+final class Reminders: NSObject {
+
+    static let shared = Reminders()
+
+    /// On/off, bound with @AppStorage in Settings. Off by default.
+    static let enabledKey = "pipelineRemindersEnabled"
+    /// Hour of the due date the reminder fires at, in the user's time zone.
+    static let reminderHour = 9
+    /// iOS keeps at most 64 pending local notifications per app; leave
+    /// headroom for anything else the app schedules later.
+    static let maxScheduled = 60
+
+    /// Prefix for every request this service owns, so rescheduling never
+    /// touches other notifications.
+    nonisolated static let identifierPrefix = "pipeline-due-"
+    nonisolated static let tabKey = "tab"
+
+    /// Set when the user taps a reminder; ContentView switches tabs and
+    /// clears it.
+    var requestedTab: AppTab?
+    /// The latest known system permission, for the Settings footer.
+    private(set) var authorization: UNAuthorizationStatus = .notDetermined
+
+    private var center: UNUserNotificationCenter { .current() }
+
+    var isEnabled: Bool {
+        UserDefaults.standard.bool(forKey: Self.enabledKey)
+    }
+
+    /// Call once at launch, before the first scene, so a tap that launches
+    /// the app is delivered. This does not ask for permission.
+    func install() {
+        center.delegate = self
+    }
+
+    // MARK: Permission
+
+    enum EnableResult {
+        case enabled
+        /// The user said no, now or earlier; only iPhone Settings can undo it.
+        case denied
+    }
+
+    /// Asks for permission the first time; afterwards reports what the user
+    /// already chose. Only called from the Settings toggle.
+    func requestPermission() async -> EnableResult {
+        await refreshAuthorization()
+        if authorization == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            await refreshAuthorization()
+        }
+        return canSchedule ? .enabled : .denied
+    }
+
+    func refreshAuthorization() async {
+        authorization = await center.notificationSettings().authorizationStatus
+    }
+
+    private var canSchedule: Bool {
+        switch authorization {
+        case .authorized, .provisional, .ephemeral: true
+        default: false
+        }
+    }
+
+    // MARK: Scheduling
+
+    /// Replaces every pending pipeline reminder with one per item that's
+    /// still due. Never asks for permission; does nothing without it.
+    func reschedule(using api: any CreatorAPI) async {
+        await refreshAuthorization()
+        guard isEnabled, canSchedule else { return }
+        guard let items = try? await api.listPipeline() else { return }
+        await removeAll()
+        for plan in Self.plans(for: items) {
+            try? await center.add(plan.request)
+        }
+    }
+
+    func removeAll() async {
+        let ids = await center.pendingNotificationRequests()
+            .map(\.identifier)
+            .filter { $0.hasPrefix(Self.identifierPrefix) }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
+    /// One planned reminder. Pure data, so the date logic can be checked
+    /// without the notification center.
+    struct Plan: Equatable {
+        let id: String
+        let title: String
+        let fireDate: DateComponents
+
+        var request: UNNotificationRequest {
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = "Due today in your Pipeline."
+            content.sound = .default
+            content.userInfo = [Reminders.tabKey: AppTab.pipeline.rawValue]
+            return UNNotificationRequest(
+                identifier: id,
+                content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: fireDate, repeats: false)
+            )
+        }
+    }
+
+    /// Unpublished items with a due date whose 9 AM hasn't passed, soonest
+    /// first. The due date is read as a calendar day in the user's time zone.
+    static func plans(
+        for items: [ContentItem],
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> [Plan] {
+        items
+            .compactMap { item -> (Date, Plan)? in
+                guard item.status != .published, let due = item.dueDate else { return nil }
+                var components = calendar.dateComponents([.year, .month, .day], from: due)
+                components.hour = reminderHour
+                components.minute = 0
+                guard let fireAt = calendar.date(from: components), fireAt > now else { return nil }
+                let plan = Plan(
+                    id: identifierPrefix + item.id,
+                    title: "Filming day: \(item.title)",
+                    fireDate: components
+                )
+                return (fireAt, plan)
+            }
+            .sorted { $0.0 < $1.0 }
+            .prefix(maxScheduled)
+            .map(\.1)
+    }
+}
+
+// MARK: - Delivery and taps
+
+extension Reminders: UNUserNotificationCenterDelegate {
+    /// Show the banner even when CreatorOS is open.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let info = response.notification.request.content.userInfo
+        guard let raw = info[Self.tabKey] as? String else { return }
+        await MainActor.run {
+            requestedTab = AppTab(rawValue: raw)
+        }
+    }
+}

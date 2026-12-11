@@ -49,44 +49,6 @@ struct HealthScoreCard: View {
     }
 }
 
-/// A progress ring with the score in the middle.
-struct ScoreRing: View {
-    /// nil draws an empty ring with a dash.
-    let score: Int?
-    let tint: Color
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(Theme.Palette.border, lineWidth: Theme.Size.scoreRingStroke)
-            Circle()
-                .trim(from: 0, to: Double(score ?? 0) / 100)
-                .stroke(tint, style: StrokeStyle(lineWidth: Theme.Size.scoreRingStroke, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text(score.map(String.init) ?? "–")
-                .font(Theme.Font.metric)
-                .foregroundStyle(Theme.Palette.text)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-                .padding(Theme.Size.scoreRingStroke)
-        }
-        .frame(width: Theme.Size.scoreRing, height: Theme.Size.scoreRing)
-        .accessibilityHidden(true)
-    }
-}
-
-extension HealthScore.Label {
-    /// Teal for healthy, amber to flag, red for risk, quiet when unknown.
-    var tint: Color {
-        switch self {
-        case .excellent, .good: Theme.Palette.teal
-        case .needsAttention: Theme.Palette.accent
-        case .atRisk: Theme.Palette.danger
-        case .insufficientData: Theme.Palette.textMuted
-        }
-    }
-}
-
 #Preview("Health score") {
     VStack(spacing: Theme.Space.base) {
         HealthScoreCard(health: SampleData.healthScore)

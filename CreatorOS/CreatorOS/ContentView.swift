@@ -15,8 +15,11 @@ struct ContentView: View {
     @StateObject private var homeShell = WebShell(startURL: AppTab.home.url)
     @State private var selectedTab: AppTab = .home
     @State private var isShowingSettings = false
+    @State private var isShowingSignIn = false
     @State private var launchPhase: LaunchPhase = .showing
     @State private var appLock = AppLock()
+    private let reminders = Reminders.shared
+    private let session = AuthSession.shared
     @AppStorage(FeatureFlags.nativeIdeaLabKey) private var usesNativeIdeaLab = false
     @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
     @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
@@ -53,12 +56,38 @@ struct ContentView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .background: appLock.sceneDidEnterBackground()
-            case .active: appLock.sceneDidBecomeActive()
+            case .active:
+                appLock.sceneDidBecomeActive()
+                syncBackgroundWork()
             default: break
             }
         }
+        .onChange(of: session.isSignedIn) {
+            // The data source just changed (sign-in, sign-out or an expired
+            // token): bring reminders, queued ideas and the widget in line.
+            syncBackgroundWork()
+        }
+        .alert("You've been signed out", isPresented: sessionExpiredBinding) {
+            Button("Sign In") {
+                isShowingSettings = false
+                isShowingSignIn = true
+            }
+            Button("Not Now", role: .cancel) {}
+        } message: {
+            Text("Your CreatorOS session ended. Native screens show sample data until you sign in again.")
+        }
+        .onChange(of: reminders.requestedTab, initial: true) { _, tab in
+            // A reminder was tapped: go straight to its tab.
+            guard let tab else { return }
+            isShowingSettings = false
+            selectedTab = tab
+            reminders.requestedTab = nil
+        }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView()
+        }
+        .sheet(isPresented: $isShowingSignIn) {
+            SignInView()
         }
         .onChange(of: homeShell.hasCommittedFirstPage) { _, hasCommitted in
             // The page is arriving. Give it a moment to paint (its CSS blocks
@@ -97,21 +126,40 @@ struct ContentView: View {
 
     @ViewBuilder
     private func page(for tab: AppTab) -> some View {
-        // Native screens are beta, each behind Settings > Labs until the API is live.
+        // Native screens are beta, each behind Settings > Labs. Each one
+        // keeps the API it was created with, so `.id` rebuilds it (with a
+        // fresh model) when the session switches between live and sample data.
         if tab == .home && usesNativeHome {
-            HomeView()
+            HomeView().id(session.isSignedIn)
         } else if tab == .home {
             WebPageView(shell: homeShell, showsProgress: launchPhase == .gone)
         } else if tab == .ideas && usesNativeIdeaLab {
-            IdeaLabView()
+            IdeaLabView().id(session.isSignedIn)
         } else if tab == .scripts && usesNativeScriptStudio {
-            ScriptStudioView()
+            ScriptStudioView().id(session.isSignedIn)
         } else if tab == .coach && usesNativeCoach {
-            CoachView()
+            CoachView().id(session.isSignedIn)
         } else {
             // Each other tab creates its shell the first time it's shown.
             OwnedWebPageView(url: tab.url)
         }
+    }
+
+    /// Keeps reminders in step with due dates that changed, brings in ideas
+    /// saved from the share sheet, and refreshes the widget's snapshot.
+    /// Reminders are a no-op unless they're on and allowed.
+    private func syncBackgroundWork() {
+        let api = session.api
+        Task { await reminders.reschedule(using: api) }
+        Task { await IdeaImporter.shared.importPending(using: api) }
+        Task { await WidgetSync.refresh(using: api) }
+    }
+
+    private var sessionExpiredBinding: Binding<Bool> {
+        Binding(
+            get: { session.sessionExpired },
+            set: { session.sessionExpired = $0 }
+        )
     }
 
     private func finishLaunch() {
