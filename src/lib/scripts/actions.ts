@@ -4,6 +4,28 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { assertLinksInWorkspace } from "@/lib/workspace-access";
+import { z } from "zod";
+
+// Whitelist for updateScript. `fields` arrives from the client, and server
+// actions accept any JSON by direct POST, so passing it straight to Prisma
+// would let a caller set columns like workspaceId (moving the script into
+// someone else's workspace). .strict() rejects any key not listed here.
+const scriptUpdateSchema = z
+  .object({
+    title: z.string().max(300),
+    hook: z.string().max(100_000),
+    intro: z.string().max(100_000),
+    body: z.string().max(200_000),
+    outro: z.string().max(100_000),
+    hookComplete: z.boolean(),
+    introComplete: z.boolean(),
+    bodyComplete: z.boolean(),
+    outroComplete: z.boolean(),
+    ideaId: z.string().nullable(),
+  })
+  .partial()
+  .strict();
 
 async function getWorkspaceId() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -19,6 +41,7 @@ async function getWorkspaceId() {
 
 export async function createScript(title: string, ideaId?: string) {
   const workspaceId = await getWorkspaceId();
+  await assertLinksInWorkspace(workspaceId, { ideaId });
   const script = await prisma.script.create({
     data: { title, workspaceId, ideaId },
   });
@@ -41,14 +64,16 @@ export async function updateScript(
     ideaId: string | null;
   }>,
 ) {
+  const data = scriptUpdateSchema.parse(fields);
   const workspaceId = await getWorkspaceId();
+  await assertLinksInWorkspace(workspaceId, { ideaId: data.ideaId });
   // updateMany (not update) so ownership can be part of the where clause —
   // otherwise any authenticated user could edit any other workspace's
   // script by id, since script ids are otherwise unauthenticated-readable
   // strings, not a secret.
   const { count } = await prisma.script.updateMany({
     where: { id, workspaceId },
-    data: fields,
+    data,
   });
   if (count === 0) throw new Error("Not found");
   revalidatePath("/scripts");
