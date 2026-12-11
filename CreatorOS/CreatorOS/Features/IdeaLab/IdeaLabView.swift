@@ -1,0 +1,181 @@
+//
+//  IdeaLabView.swift
+//  CreatorOS
+//
+//  The native Idea Lab: capture an idea in one line, browse, edit and
+//  delete. Shown in the Ideas tab when Settings > Labs > Native Idea Lab is
+//  on; otherwise the tab shows the website's /ideas page.
+//
+
+import SwiftUI
+
+struct IdeaLabView: View {
+    @Environment(\.creatorAPI) private var api
+    @State private var model: IdeaLabModel?
+
+    var body: some View {
+        Group {
+            if let model {
+                IdeaList(model: model)
+            } else {
+                Theme.Palette.background.ignoresSafeArea()
+            }
+        }
+        .task {
+            // Created here, not in init, because the API comes from the
+            // environment and init would rebuild the model on every render.
+            if model == nil {
+                model = IdeaLabModel(api: api)
+            }
+        }
+    }
+}
+
+private struct IdeaList: View {
+    @Bindable var model: IdeaLabModel
+
+    @State private var editing: Idea?
+    @State private var pendingDelete: Idea?
+    @FocusState private var isCaptureFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        List {
+            Section {
+                QuickCaptureField(
+                    text: $model.draftTitle,
+                    isSaving: model.isCapturing,
+                    isFocused: $isCaptureFocused,
+                    onSubmit: capture
+                )
+            }
+            content
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.Palette.background)
+        .refreshable { await model.load() }
+        .task { await model.loadIfNeeded() }
+        .animation(reduceMotion ? nil : Theme.Motion.snappy, value: model.ideas)
+        .sheet(item: $editing) { idea in
+            IdeaEditorSheet(
+                idea: idea,
+                series: model.series,
+                nextEpisode: { model.nextEpisode(in: $0, excluding: idea.id) },
+                onSave: { try await model.save($0) }
+            )
+        }
+        .confirmationDialog(
+            "Delete this idea?",
+            isPresented: isConfirmingDelete,
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { idea in
+            Button("Delete Idea", role: .destructive) {
+                Task { await model.delete(idea) }
+            }
+        } message: { idea in
+            Text("“\(idea.title)” will be removed. This can't be undone.")
+        }
+        .alert("Something went wrong", isPresented: isShowingError, presenting: model.errorMessage) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { message in
+            Text(message)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+                .accessibilityLabel("Loading ideas")
+        case .failed(let message):
+            EmptyStateView(
+                systemImage: "wifi.exclamationmark",
+                title: "Couldn't load your ideas",
+                message: message,
+                actionTitle: "Try Again",
+                action: { Task { await model.load() } }
+            )
+            .listRowBackground(Color.clear)
+        case .loaded where model.ideas.isEmpty:
+            EmptyStateView(
+                systemImage: "lightbulb",
+                title: "Your next video starts here",
+                message: "Type an idea above and press Return to save it. Tap an idea to add notes or put it in a series, and swipe left to delete."
+            )
+            .listRowBackground(Color.clear)
+        case .loaded:
+            ideaSection
+        }
+    }
+
+    private var ideaSection: some View {
+        Section {
+            ForEach(model.ideas) { idea in
+                Button {
+                    editing = idea
+                } label: {
+                    IdeaRow(idea: idea, seriesLabel: model.seriesLabel(for: idea))
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    // No destructive role: that would animate the row away
+                    // before the user has confirmed.
+                    Button {
+                        pendingDelete = idea
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    .tint(Theme.Palette.danger)
+                }
+            }
+        } footer: {
+            Text("Beta: sample data on this device only. Ideas saved here don't reach your CreatorOS account yet.")
+        }
+    }
+
+    private func capture() {
+        Task {
+            if await model.capture() {
+                // Keep the keyboard up for the next idea.
+                isCaptureFocused = true
+            }
+        }
+    }
+
+    private var isConfirmingDelete: Binding<Bool> {
+        Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        )
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )
+    }
+}
+
+#Preview("Ideas") {
+    NavigationStack {
+        IdeaLabView()
+            .navigationTitle("Ideas")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Empty") {
+    NavigationStack {
+        IdeaLabView()
+            .navigationTitle("Ideas")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, ideas: []))
+    .preferredColorScheme(.dark)
+}

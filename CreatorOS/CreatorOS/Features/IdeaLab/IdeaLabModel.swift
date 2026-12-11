@@ -1,0 +1,147 @@
+//
+//  IdeaLabModel.swift
+//  CreatorOS
+//
+//  State and actions for the native Idea Lab. Talks only to CreatorAPI, so
+//  it works the same against the mock today and the live API later.
+//
+
+import Foundation
+
+@Observable
+@MainActor
+final class IdeaLabModel {
+
+    enum Phase: Equatable {
+        case loading
+        case loaded
+        case failed(String)
+    }
+
+    private(set) var ideas: [Idea] = []
+    private(set) var series: [Series] = []
+    private(set) var phase: Phase = .loading
+    private(set) var isCapturing = false
+    /// The quick-capture field's text.
+    var draftTitle = ""
+    /// A failed capture or delete, shown as an alert. Set back to nil to dismiss.
+    var errorMessage: String?
+
+    private let api: any CreatorAPI
+    private var hasLoaded = false
+
+    init(api: any CreatorAPI) {
+        self.api = api
+    }
+
+    // MARK: Loading
+
+    /// First appearance only. Switching tabs doesn't refetch; pull to refresh does.
+    func loadIfNeeded() async {
+        guard !hasLoaded else { return }
+        await load()
+    }
+
+    func load() async {
+        do {
+            async let loadedIdeas = api.listIdeas()
+            async let loadedSeries = api.listSeries()
+            (ideas, series) = try await (loadedIdeas, loadedSeries)
+            phase = .loaded
+            hasLoaded = true
+        } catch is CancellationError {
+            // The pull to refresh or the screen went away; keep what's shown.
+        } catch {
+            if hasLoaded {
+                errorMessage = Self.message(for: error)
+            } else {
+                phase = .failed(Self.message(for: error))
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    /// Saves the quick-capture text as a new idea. Returns true on success
+    /// so the view can keep the field focused for the next one.
+    @discardableResult
+    func capture() async -> Bool {
+        let title = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, !isCapturing else { return false }
+        isCapturing = true
+        defer { isCapturing = false }
+
+        do {
+            let idea = try await api.createIdea(NewIdea(title: title))
+            ideas.insert(idea, at: 0)
+            // Only clear what was saved, not anything typed while it saved.
+            if draftTitle.trimmingCharacters(in: .whitespacesAndNewlines) == title {
+                draftTitle = ""
+            }
+            Haptics.success()
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    /// Saves an edited idea. Throws so the editor sheet can show the error
+    /// itself (an alert here couldn't appear over the sheet).
+    func save(_ idea: Idea) async throws {
+        do {
+            let stored = try await api.updateIdea(idea)
+            if let index = ideas.firstIndex(where: { $0.id == stored.id }) {
+                ideas[index] = stored
+            }
+            Haptics.success()
+        } catch {
+            Haptics.error()
+            throw error
+        }
+    }
+
+    /// Removes the idea right away and puts it back if the server refuses.
+    func delete(_ idea: Idea) async {
+        guard let index = ideas.firstIndex(where: { $0.id == idea.id }) else { return }
+        ideas.remove(at: index)
+        do {
+            try await api.deleteIdea(id: idea.id)
+        } catch {
+            ideas.insert(idea, at: min(index, ideas.count))
+            report(error)
+        }
+    }
+
+    // MARK: Series
+
+    /// "30-Day Challenges · Ep 3", or nil when the idea isn't in a series.
+    func seriesLabel(for idea: Idea) -> String? {
+        guard let seriesId = idea.seriesId,
+              let title = series.first(where: { $0.id == seriesId })?.title
+        else { return nil }
+        guard let episode = idea.episodeNumber else { return title }
+        return "\(title) · Ep \(episode)"
+    }
+
+    /// The episode number after the highest one already used in a series,
+    /// ignoring the idea being edited.
+    func nextEpisode(in seriesId: Series.ID, excluding ideaId: Idea.ID) -> Int {
+        let used = ideas
+            .filter { $0.seriesId == seriesId && $0.id != ideaId }
+            .compactMap(\.episodeNumber)
+        return (used.max() ?? 0) + 1
+    }
+
+    // MARK: Errors
+
+    private func report(_ error: Error) {
+        guard !(error is CancellationError) else { return }
+        errorMessage = Self.message(for: error)
+        Haptics.error()
+    }
+
+    static func message(for error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? "Something went wrong. Try again."
+    }
+}
