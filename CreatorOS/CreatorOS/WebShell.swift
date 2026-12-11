@@ -130,8 +130,8 @@ final class WebShell: NSObject, ObservableObject {
         // Paint the brand background before the first page arrives, so there
         // is never a white flash.
         webView.isOpaque = false
-        webView.backgroundColor = Brand.backgroundUIColor
-        webView.scrollView.backgroundColor = Brand.backgroundUIColor
+        webView.backgroundColor = UIColor(Theme.Palette.background)
+        webView.scrollView.backgroundColor = UIColor(Theme.Palette.background)
 
         // The web view sits between the native navigation bar and tab bar,
         // and the site sets viewport-fit=cover and handles any remaining
@@ -140,7 +140,7 @@ final class WebShell: NSObject, ObservableObject {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
         let refreshControl = UIRefreshControl()
-        refreshControl.tintColor = UIColor(white: 1, alpha: 0.6)
+        refreshControl.tintColor = UIColor(Theme.Palette.textMuted)
         refreshControl.addTarget(self, action: #selector(handlePullToRefresh), for: .valueChanged)
         webView.scrollView.refreshControl = refreshControl
 
@@ -305,7 +305,7 @@ final class WebShell: NSObject, ObservableObject {
 
     private func presentSafari(_ url: URL) {
         let safari = SFSafariViewController(url: url)
-        safari.preferredControlTintColor = Brand.accentUIColor
+        safari.preferredControlTintColor = UIColor(Theme.Palette.accent)
         safari.dismissButtonStyle = .close
         if !present(safari) {
             UIApplication.shared.open(url)

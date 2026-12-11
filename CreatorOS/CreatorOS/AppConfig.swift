@@ -62,19 +62,3 @@ enum AppConfig {
         appHosts.contains(host) || host.hasSuffix(".creatoros.onl")
     }
 }
-
-/// Brand colors, copied from the web app's globals.css so native screens
-/// (launch, offline) match the site exactly.
-enum Brand {
-    /// --color-background #0e1116
-    static let background = Color(red: 14 / 255, green: 17 / 255, blue: 22 / 255)
-    /// --color-accent #f5a623
-    static let accent = Color(red: 245 / 255, green: 166 / 255, blue: 35 / 255)
-    /// Primary text #e8eaed
-    static let text = Color(red: 232 / 255, green: 234 / 255, blue: 237 / 255)
-    /// Muted text #8b93a1
-    static let textMuted = Color(red: 139 / 255, green: 147 / 255, blue: 161 / 255)
-
-    static let backgroundUIColor = UIColor(red: 14 / 255, green: 17 / 255, blue: 22 / 255, alpha: 1)
-    static let accentUIColor = UIColor(red: 245 / 255, green: 166 / 255, blue: 35 / 255, alpha: 1)
-}

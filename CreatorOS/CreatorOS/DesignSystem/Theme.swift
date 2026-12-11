@@ -61,6 +61,18 @@ enum Theme {
         static let xxl: CGFloat = 28
     }
 
+    // MARK: Size (fixed dimensions that aren't spacing or radius)
+
+    enum Size {
+        /// Height of the load progress bar under the navigation bar.
+        static let progressBar: CGFloat = 2.5
+        /// How far below the centered logo the launch spinner sits. The logo
+        /// is placed by the iOS launch screen, so this is measured from it.
+        static let launchSpinnerOffset: CGFloat = 84
+        /// Max width for centered explanatory text, so lines stay readable.
+        static let readableText: CGFloat = 320
+    }
+
     // MARK: Type (design-tokens.ts `typeScale`, SF Pro like the site)
     //
     // Built on Dynamic Type text styles so every screen scales with the
@@ -86,9 +98,11 @@ enum Theme {
         static let fast: Double = 0.15
         static let base: Double = 0.20
         static let slow: Double = 0.25
+        /// Larger moves: the launch screen leaving, things settling into place.
+        static let settle: Double = 0.45
 
         /// premiumOut cubic-bezier(0.16, 1, 0.3, 1): content settling into place.
-        static let premiumOut = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.45)
+        static let premiumOut = Animation.timingCurve(0.16, 1, 0.3, 1, duration: settle)
         /// overshoot cubic-bezier(0.34, 1.56, 0.64, 1): things that should "land". Use sparingly.
         static let overshoot = Animation.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.5)
         /// soft cubic-bezier(0.25, 0.1, 0.25, 1): ambient motion.

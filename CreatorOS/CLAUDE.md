@@ -23,8 +23,7 @@ The app is a native SwiftUI shell around the live website:
   progress bar and offline screen.
 - `WebShell.swift`: owns the `WKWebView` and decides what every navigation
   does (stay in the app, open a Safari sheet, or hand off to Mail or Phone).
-- `AppConfig.swift`: URLs, allowed hosts and the old `Brand` colors. New
-  code uses `Theme` instead.
+- `AppConfig.swift`: URLs and allowed hosts. All colors come from `Theme`.
 - `ShellViews.swift`: the launch overlay, progress bar and connection error
   view.
 

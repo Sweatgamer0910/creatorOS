@@ -2,8 +2,9 @@
 //  ShellViews.swift
 //  CreatorOS
 //
-//  The few native screens the app draws itself. Colors and type match the
-//  web app so the hand-off between native and web is invisible.
+//  The few native screens the app draws around the web pages. Colors and
+//  type come from Theme, which mirrors the web app, so the hand-off between
+//  native and web is invisible.
 //
 
 import SwiftUI
@@ -18,7 +19,7 @@ struct LaunchOverlay: View {
 
     var body: some View {
         ZStack {
-            Brand.background
+            Theme.Palette.background
 
             // Same image and size as the launch screen (Info.plist >
             // UILaunchScreen), centered on the full screen like it is there.
@@ -28,68 +29,71 @@ struct LaunchOverlay: View {
 
             // Only appears if loading takes a moment, so fast launches stay clean.
             ProgressView()
-                .tint(Brand.textMuted)
-                .offset(y: 84)
+                .tint(Theme.Palette.textMuted)
+                .offset(y: Theme.Size.launchSpinnerOffset)
                 .opacity(showsSpinner && !isLeaving ? 1 : 0)
+                .accessibilityLabel("Loading")
                 .accessibilityHidden(!showsSpinner)
         }
         .ignoresSafeArea()
         .opacity(isLeaving ? 0 : 1)
         .task {
             try? await Task.sleep(for: .seconds(1.5))
-            withAnimation(.easeIn(duration: 0.3)) {
+            withAnimation(.easeIn(duration: Theme.Motion.slow)) {
                 showsSpinner = true
             }
         }
     }
 }
 
-/// Full-screen state for when the site can't be loaded.
+/// Full-screen state for when the site can't be loaded. Scrolls when the
+/// text is too large to fit, and stays centered when it isn't.
 struct ConnectionErrorView: View {
     let failure: WebShell.LoadFailure
     let onRetry: @MainActor () -> Void
 
     var body: some View {
-        ZStack {
-            Brand.background
-                .ignoresSafeArea()
-
-            VStack(spacing: 14) {
-                Image(systemName: failure.isOffline ? "wifi.slash" : "exclamationmark.triangle")
-                    .font(.system(size: 38, weight: .regular))
-                    .foregroundStyle(Brand.textMuted)
-                    .padding(.bottom, 6)
-                    .accessibilityHidden(true)
-
-                Text(failure.title)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Brand.text)
-                    .multilineTextAlignment(.center)
-
-                Text(failure.message)
-                    .font(.body)
-                    .foregroundStyle(Brand.textMuted)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
-
-                Button(action: onRetry) {
-                    Text("Try Again")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Brand.background)
-                        .padding(.horizontal, 28)
-                        .frame(minHeight: 48)
-                        .background(Brand.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .padding(.top, 10)
+        GeometryReader { proxy in
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-            .padding(24)
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .background(Theme.Palette.background.ignoresSafeArea())
+    }
+
+    private var content: some View {
+        VStack(spacing: Theme.Space.md) {
+            Image(systemName: failure.isOffline ? "wifi.slash" : "exclamationmark.triangle")
+                .font(.system(.largeTitle))
+                .foregroundStyle(Theme.Palette.textMuted)
+                .padding(.bottom, Theme.Space.xs)
+                .accessibilityHidden(true)
+
+            Text(failure.title)
+                .font(Theme.Font.h2)
+                .foregroundStyle(Theme.Palette.text)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(failure.message)
+                .font(Theme.Font.bodyLarge)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: Theme.Size.readableText)
+
+            Button("Try Again", action: onRetry)
+                .buttonStyle(.creatorPrimary)
+                .padding(.top, Theme.Space.sm)
+        }
+        .padding(Theme.Space.lg)
     }
 }
 
-/// A thin accent-colored bar under the status bar while a full page load is
-/// in progress (first launch, reloads). Moving between pages inside the app
-/// doesn't trigger it, since the site handles those itself.
+/// A thin accent-colored bar under the navigation bar while a full page
+/// load is in progress (first load, reloads). Moving between pages inside
+/// the site doesn't trigger it, since the site handles those itself.
 struct LoadProgressBar: View {
     let progress: Double
     let isVisible: Bool
@@ -99,12 +103,12 @@ struct LoadProgressBar: View {
     var body: some View {
         GeometryReader { proxy in
             Capsule()
-                .fill(Brand.accent)
+                .fill(Theme.Palette.accent)
                 .frame(width: proxy.size.width * min(max(shownProgress, 0), 1))
         }
-        .frame(height: 2.5)
+        .frame(height: Theme.Size.progressBar)
         .opacity(isVisible ? 1 : 0)
-        .animation(.easeInOut(duration: isVisible ? 0.15 : 0.45), value: isVisible)
+        .animation(.easeInOut(duration: isVisible ? Theme.Motion.fast : Theme.Motion.settle), value: isVisible)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onChange(of: progress, initial: true) { oldValue, newValue in
@@ -117,10 +121,36 @@ struct LoadProgressBar: View {
                     shownProgress = newValue
                 }
             } else {
-                withAnimation(.easeOut(duration: 0.25)) {
+                withAnimation(.easeOut(duration: Theme.Motion.slow)) {
                     shownProgress = newValue
                 }
             }
         }
     }
+}
+
+#Preview("Launch overlay") {
+    LaunchOverlay(isLeaving: false, reduceMotion: false)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Offline") {
+    ConnectionErrorView(
+        failure: WebShell.LoadFailure(
+            title: "You're offline",
+            message: "CreatorOS needs an internet connection. It will reload on its own when you're back online.",
+            isOffline: true
+        ),
+        onRetry: {}
+    )
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Progress bar") {
+    VStack {
+        LoadProgressBar(progress: 0.6, isVisible: true)
+        Spacer()
+    }
+    .background(Theme.Palette.background)
+    .preferredColorScheme(.dark)
 }
