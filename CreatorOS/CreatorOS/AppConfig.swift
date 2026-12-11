@@ -20,6 +20,12 @@ enum AppConfig {
     /// site itself (src/proxy.ts), so this works for both states.
     static let startURL = URL(string: "https://www.creatoros.onl/dashboard")!
 
+    /// The live site's origin. Tab and sheet routes are paths under it.
+    static let siteURL = URL(string: "https://www.creatoros.onl")!
+
+    /// Profile, YouTube connection and account deletion, shown in a sheet.
+    static let settingsURL = siteURL.appending(path: "settings")
+
     /// Hosts that load inside the app. Any other web link opens in a Safari
     /// sheet on top of the app.
     static let appHosts: Set<String> = ["creatoros.onl", "www.creatoros.onl"]

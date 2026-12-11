@@ -2,9 +2,10 @@
 //  WebShell.swift
 //  CreatorOS
 //
-//  Owns the single WKWebView that runs the CreatorOS web app, and decides
-//  what happens on every navigation: stay in the app, open in a Safari
-//  sheet, hand off to another app (Mail, Phone), or show a native notice.
+//  Owns one WKWebView running a route of the CreatorOS web app (each tab,
+//  and the settings sheet, gets its own), and decides what happens on
+//  every navigation: stay in the app, open in a Safari sheet, hand off to
+//  another app (Mail, Phone), or show a native notice.
 //
 
 import Combine
@@ -59,18 +60,23 @@ final class WebShell: NSObject, ObservableObject {
     private var observations: [NSKeyValueObservation] = []
     private var urlToRetry: URL?
     private var reloadAfterNotice = false
+    private var hasStartedLoading = false
     private let pathMonitor = NWPathMonitor()
 
+    /// Doesn't load anything yet: call `loadIfNeeded()` when the page is
+    /// first shown.
     init(startURL: URL) {
         self.startURL = startURL
 
         let configuration = WKWebViewConfiguration()
         // The default store keeps cookies on disk, so you stay signed in
-        // between launches exactly like in Safari.
+        // between launches exactly like in Safari. Every shell uses it, so
+        // signing in on one tab signs in all of them.
         configuration.websiteDataStore = .default()
         configuration.allowsInlineMediaPlayback = true
         configuration.applicationNameForUserAgent = AppConfig.userAgentSuffix
         configuration.userContentController.addUserScript(WebShell.makeNativeFeelScript())
+        configuration.userContentController.addUserScript(WebShell.makeHideWebNavScript())
 
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
@@ -78,10 +84,17 @@ final class WebShell: NSObject, ObservableObject {
         configureWebView()
         observeWebView()
         watchConnectivity()
-        load(startURL)
     }
 
     // MARK: Actions
+
+    /// Loads the start page the first time it's shown, so tabs the user
+    /// never opens don't cost a page load at launch.
+    func loadIfNeeded() {
+        guard !hasStartedLoading else { return }
+        hasStartedLoading = true
+        load(startURL)
+    }
 
     func load(_ url: URL) {
         webView.load(URLRequest(url: url))
@@ -120,9 +133,10 @@ final class WebShell: NSObject, ObservableObject {
         webView.backgroundColor = Brand.backgroundUIColor
         webView.scrollView.backgroundColor = Brand.backgroundUIColor
 
-        // The site sets viewport-fit=cover and pads its bottom tab bar with
-        // env(safe-area-inset-bottom), so the page handles the home-indicator
-        // inset itself. Letting iOS add its own inset on top would double it.
+        // The web view sits between the native navigation bar and tab bar,
+        // and the site sets viewport-fit=cover and handles any remaining
+        // safe-area insets itself. Letting iOS add its own on top would
+        // double them.
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
         let refreshControl = UIRefreshControl()
@@ -208,6 +222,26 @@ final class WebShell: NSObject, ObservableObject {
             attributes: true,
             attributeFilter: ['content']
           });
+        })();
+        """
+        return WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+    }
+
+    /// Hides the site's own mobile bottom tab bar, because the app's native
+    /// tab bar replaces it. That bar is the narrow-viewport branch of
+    /// src/components/NotchNav.tsx: a div with the Tailwind classes
+    /// "fixed bottom-0 left-0 right-0 z-50 flex items-stretch justify-around".
+    /// It has no id or data attribute, so this matches those classes. If the
+    /// site changes them, update the selector here (better: give the bar a
+    /// stable data attribute in NotchNav.tsx and match that instead).
+    private static func makeHideWebNavScript() -> WKUserScript {
+        let source = """
+        (function () {
+          var style = document.createElement('style');
+          style.id = 'creatoros-ios-hide-web-nav';
+          style.textContent =
+            'div.fixed.bottom-0.left-0.right-0.z-50.justify-around { display: none !important; }';
+          document.head.appendChild(style);
         })();
         """
         return WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)

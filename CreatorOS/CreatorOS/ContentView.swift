@@ -2,15 +2,19 @@
 //  ContentView.swift
 //  CreatorOS
 //
-//  The whole app is one screen: the live CreatorOS site in a web view,
-//  with native pieces layered on top (launch screen, load progress,
-//  offline screen, alerts).
+//  The app's root: a native tab bar (Home, Ideas, Scripts, Pipeline,
+//  Coach), each tab showing its route of the live site in its own web
+//  view for now, with the launch overlay on top until Home is ready.
 //
 
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var shell = WebShell(startURL: AppConfig.startURL)
+    /// Home's shell lives here, not in its tab, because the launch overlay
+    /// waits on it.
+    @StateObject private var homeShell = WebShell(startURL: AppTab.home.url)
+    @State private var selectedTab: AppTab = .home
+    @State private var isShowingSettings = false
     @State private var launchPhase: LaunchPhase = .showing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -19,36 +23,27 @@ struct ContentView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            // Shows through behind the status bar, above the web page.
-            Brand.background
-                .ignoresSafeArea()
-
-            CreatorWebView(shell: shell)
-                // The site pads its own bottom tab bar for the home indicator,
-                // and the web view moves its content for the keyboard itself,
-                // so only the top (status bar) safe area applies.
-                .ignoresSafeArea(edges: .bottom)
-
-            LoadProgressBar(
-                progress: shell.progress,
-                isVisible: shell.isLoading && launchPhase == .gone
-            )
-
-            if let failure = shell.failure {
-                ConnectionErrorView(failure: failure) {
-                    shell.retry()
+        ZStack {
+            TabView(selection: $selectedTab) {
+                ForEach(AppTab.allCases) { tab in
+                    TabScreen(tab: tab, onShowProfile: { isShowingSettings = true }) {
+                        page(for: tab)
+                    }
+                    .tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                    .tag(tab)
                 }
-                .transition(.opacity)
             }
+            .sensoryFeedback(.selection, trigger: selectedTab)
 
             if launchPhase != .gone {
                 LaunchOverlay(isLeaving: launchPhase == .leaving, reduceMotion: reduceMotion)
                     .allowsHitTesting(launchPhase == .showing)
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: shell.failure)
-        .onChange(of: shell.hasCommittedFirstPage) { _, hasCommitted in
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsSheet()
+        }
+        .onChange(of: homeShell.hasCommittedFirstPage) { _, hasCommitted in
             // The page is arriving. Give it a moment to paint (its CSS blocks
             // rendering, and the web view shows the brand background until
             // then), rather than waiting for every last script and image.
@@ -58,30 +53,32 @@ struct ContentView: View {
                 finishLaunch()
             }
         }
-        .onChange(of: shell.hasLoadedFirstPage) { _, hasLoaded in
+        .onChange(of: homeShell.hasLoadedFirstPage) { _, hasLoaded in
             if hasLoaded {
                 finishLaunch()
             }
         }
-        .onChange(of: shell.failure) { _, failure in
+        .onChange(of: homeShell.failure) { _, failure in
             if failure != nil {
                 finishLaunch()
             }
         }
         .task {
+            homeShell.loadIfNeeded()
             // Never hold the launch screen longer than this, even on a slow
             // connection. The page keeps loading behind it either way.
             try? await Task.sleep(for: .seconds(10))
             finishLaunch()
         }
-        .alert(
-            shell.notice?.title ?? "",
-            isPresented: $shell.isShowingNotice,
-            presenting: shell.notice
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { notice in
-            Text(notice.message)
+    }
+
+    @ViewBuilder
+    private func page(for tab: AppTab) -> some View {
+        if tab == .home {
+            WebPageView(shell: homeShell, showsProgress: launchPhase == .gone)
+        } else {
+            // Each other tab creates its shell the first time it's shown.
+            OwnedWebPageView(url: tab.url)
         }
     }
 
@@ -100,4 +97,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+        .preferredColorScheme(.dark)
 }

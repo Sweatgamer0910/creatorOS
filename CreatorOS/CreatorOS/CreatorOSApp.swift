@@ -18,7 +18,7 @@ struct CreatorOSApp: App {
                 // CreatorOS is dark-only, so the status bar, alerts, and
                 // Safari sheets follow suit.
                 .preferredColorScheme(.dark)
-                .tint(Brand.accent)
+                .tint(Theme.Palette.accent)
         }
     }
 }
