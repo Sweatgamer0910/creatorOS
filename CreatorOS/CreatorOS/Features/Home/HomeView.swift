@@ -1,0 +1,121 @@
+//
+//  HomeView.swift
+//  CreatorOS
+//
+//  The native Home tab: health score, what's next, and the channel at a
+//  glance. Shown when Settings > Labs > Native Home is on; otherwise the
+//  tab shows /dashboard.
+//
+
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(\.creatorAPI) private var api
+    @State private var model: HomeModel?
+
+    var body: some View {
+        Group {
+            if let model {
+                HomeContent(model: model)
+            } else {
+                Theme.Palette.background.ignoresSafeArea()
+            }
+        }
+        .task {
+            // Created here because the API comes from the environment.
+            if model == nil {
+                model = HomeModel(api: api)
+            }
+        }
+    }
+}
+
+private struct HomeContent: View {
+    @Bindable var model: HomeModel
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Theme.Space.base) {
+                content
+            }
+            .padding(Theme.Space.base)
+        }
+        .background(Theme.Palette.background)
+        .refreshable { await model.load() }
+        .task { await model.loadIfNeeded() }
+        .alert("Couldn't refresh", isPresented: isShowingError, presenting: model.errorMessage) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { message in
+            Text(message)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.readableText)
+                .accessibilityLabel("Loading your channel")
+        case .failed(let message):
+            EmptyStateView(
+                systemImage: "wifi.exclamationmark",
+                title: "Couldn't load Home",
+                message: message,
+                actionTitle: "Try Again",
+                action: { Task { await model.load() } }
+            )
+        case .loaded:
+            if let health = model.health {
+                HealthScoreCard(health: health)
+            }
+            NextUpCard(item: model.nextUp)
+            if let dashboard = model.dashboard {
+                if dashboard.channelTitle == nil {
+                    ConnectChannelCard()
+                } else {
+                    ChannelStatsCard(dashboard: dashboard)
+                }
+            }
+            Text("Beta: sample data on this device only, not your real channel yet.")
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )
+    }
+}
+
+/// Shown instead of stats until a YouTube channel is connected.
+private struct ConnectChannelCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            Eyebrow(text: "Your channel")
+            Text("Connect YouTube to see your stats")
+                .font(Theme.Font.h3)
+                .foregroundStyle(Theme.Palette.text)
+            Text("Open Settings › Profile and account and connect your channel. Subscribers, views and trends appear here after the first capture.")
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .cardSurface()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#Preview("Home") {
+    NavigationStack {
+        HomeView()
+            .navigationTitle("Home")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
