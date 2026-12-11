@@ -25,7 +25,7 @@ export async function createIdea(
 ) {
   const workspaceId = await getWorkspaceId();
   await assertLinksInWorkspace(workspaceId, { seriesId: series?.seriesId });
-  await prisma.idea.create({
+  const idea = await prisma.idea.create({
     data: {
       title,
       notes,
@@ -35,6 +35,7 @@ export async function createIdea(
     },
   });
   revalidatePath("/ideas");
+  return idea;
 }
 
 export async function updateIdea(id: string, title: string, notes: string) {

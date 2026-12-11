@@ -33,7 +33,7 @@ export async function createContentItem(
     ideaId: source?.ideaId,
     scriptId: source?.scriptId,
   });
-  await prisma.contentItem.create({
+  const item = await prisma.contentItem.create({
     data: {
       title,
       workspaceId,
@@ -48,6 +48,7 @@ export async function createContentItem(
     },
   });
   revalidatePath("/pipeline");
+  return item;
 }
 
 export async function updateContentItemStatus(
