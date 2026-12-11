@@ -43,21 +43,21 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install PostgreSQL 17 client
+      - name: Install PostgreSQL client (match or exceed Neon's server version)
         if: steps.check.outputs.ready == 'true'
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-17
+          sudo apt-get install -y -qq postgresql-client-18
 
       - name: Dump, compress and encrypt
         if: steps.check.outputs.ready == 'true'
         run: |
           set -euo pipefail
           FILE="creatoros-$(date -u +%F).sql.gz.gpg"
-          /usr/lib/postgresql/17/bin/pg_dump --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
+          /usr/lib/postgresql/18/bin/pg_dump --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
             | gzip -9 \
             | gpg --batch --yes --symmetric --cipher-algo AES256 \
                   --passphrase-fd 3 --output "$FILE" 3<<<"$BACKUP_PASSPHRASE"
