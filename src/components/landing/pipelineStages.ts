@@ -46,7 +46,7 @@ export const pipelineStages: PipelineStage[] = [
     index: "STAGE 04 — PACKAGE",
     title: "Move it with the pipeline.",
     body: "A native Kanban board tracks every video from idea through to done — drag it forward as work actually happens.",
-    confidence: "hypothesis",
+    confidence: "fact",
   },
   {
     index: "STAGE 05 — PUBLISH",

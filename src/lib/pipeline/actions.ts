@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import type { PipelineStatus } from "./stages";
+import { PIPELINE_STAGES, type PipelineStatus } from "./stages";
+import { assertLinksInWorkspace } from "@/lib/workspace-access";
 // Note: NOT re-exported from here. Next's "use server" build analysis
 // statically scans every export of this file expecting a server action,
 // and breaks even on a type-only re-export ("use server" files may only
@@ -28,6 +29,10 @@ export async function createContentItem(
   source?: { ideaId?: string; scriptId?: string },
 ) {
   const workspaceId = await getWorkspaceId();
+  await assertLinksInWorkspace(workspaceId, {
+    ideaId: source?.ideaId,
+    scriptId: source?.scriptId,
+  });
   await prisma.contentItem.create({
     data: {
       title,
@@ -49,6 +54,10 @@ export async function updateContentItemStatus(
   id: string,
   status: PipelineStatus,
 ) {
+  // The type is compile-time only; a direct POST can send any string.
+  if (!PIPELINE_STAGES.some((s) => s.status === status)) {
+    throw new Error("Invalid status");
+  }
   const workspaceId = await getWorkspaceId();
   // Scoped to the caller's own workspace via updateMany (Prisma's `update`
   // only accepts unique-field where clauses, so ownership can't be part of
@@ -67,6 +76,7 @@ export async function updateContentItemLink(
   link: { ideaId: string | null; scriptId: string | null },
 ) {
   const workspaceId = await getWorkspaceId();
+  await assertLinksInWorkspace(workspaceId, link);
   // Idea and script are independent fields on the model — a card can link
   // to both at once (e.g. a script written from an idea still wants the
   // idea link kept). Always sets both explicitly (rather than a partial

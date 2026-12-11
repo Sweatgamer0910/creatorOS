@@ -34,7 +34,9 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: "pnpm start -- -p " + PORT,
+        // `pnpm start -- -p` passes a literal "--" on pnpm 10+, which next
+        // then reads as the project directory.
+        command: "pnpm exec next start -p " + PORT,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

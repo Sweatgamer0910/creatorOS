@@ -150,7 +150,7 @@ export default function Hero() {
         }}
       >
         <Link
-          href="/signup"
+          href="/channel-health"
           className="glow-interactive"
           style={{
             padding: "14px 26px",
@@ -164,10 +164,10 @@ export default function Hero() {
             textDecoration: "none",
           }}
         >
-          Sign up
+          Check your channel free
         </Link>
         <Link
-          href="/login"
+          href="/signup"
           className="glow-interactive"
           style={{
             padding: "14px 26px",
@@ -181,7 +181,7 @@ export default function Hero() {
             textDecoration: "none",
           }}
         >
-          Log in
+          Sign up
         </Link>
       </motion.div>
     </>
