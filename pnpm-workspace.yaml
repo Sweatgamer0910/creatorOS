@@ -21,3 +21,7 @@ overrides:
   # >=8.5.12). Build-time only in this app's architecture (CSS is compiled to
   # static output, not processed per-request), but free to pin correctly.
   postcss: ">=8.5.25"
+  # Critical advisories in transitive deps (via express/inngest/shadcn and
+  # drei). Both fixes are semver-compatible patch/minor bumps.
+  proxy-addr: "^2.0.8"
+  cross-spawn: "^7.1.0"
