@@ -25,3 +25,6 @@ overrides:
   # drei). Both fixes are semver-compatible patch/minor bumps.
   proxy-addr: "^2.0.8"
   cross-spawn: "^7.1.0"
+  # High advisory in effect (via @hookform/resolvers' optional Effect
+  # resolver); 3.22.1 is a patch within the same major.
+  effect: "^3.22.1"
