@@ -65,6 +65,10 @@ export function proxy(request: NextRequest) {
     PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     PUBLIC_API_PATHS.includes(pathname) ||
     pathname.startsWith("/api/auth") ||
+    // The iOS app's JSON API authenticates with a bearer token, not the
+    // session cookie this gate checks. Each /api/v1 route enforces auth
+    // itself (via the same server-action functions) and returns 401 JSON.
+    pathname.startsWith("/api/v1/") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
     STATIC_FILE_PATTERN.test(pathname)

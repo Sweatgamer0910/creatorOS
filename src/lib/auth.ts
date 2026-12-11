@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { bearer } from "better-auth/plugins";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -149,6 +150,10 @@ export const auth = betterAuth({
       },
     },
   },
+  // `Authorization: Bearer <session token>` for the native iOS app's JSON
+  // API (/api/v1). Sign-in responses include a `set-auth-token` header the
+  // app stores in the Keychain. Cookies keep working for the website.
+  plugins: [bearer()],
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   // @upstash/ratelimit was a dependency with nothing using it — this is
