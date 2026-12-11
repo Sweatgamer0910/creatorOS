@@ -9,16 +9,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      has_db_secret: ${{ steps.secrets.outputs.has_db_secret }}
     steps:
+      # GitHub doesn't allow the `secrets` context in a job-level `if:`, which
+      # made this whole workflow invalid ("workflow file issue") and stopped
+      # every CI run since 2026-09-14. Check it in a step instead and pass the
+      # result to the e2e job as an output.
+      - id: secrets
+        run: echo "has_db_secret=${{ secrets.DATABASE_URL != '' }}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
@@ -46,7 +55,7 @@ jobs:
     # `next build` / `prisma migrate deploy` need at build time (see .env
     # for the full list); BETTER_AUTH_SECRET can be any fixed dummy value
     # in CI since no real session is ever created by this suite.
-    if: ${{ secrets.DATABASE_URL != '' }}
+    if: ${{ needs.build.outputs.has_db_secret == 'true' }}
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
@@ -56,11 +65,11 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
@@ -69,8 +78,10 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium webkit
 
+      # `pnpm build` also runs `prisma migrate deploy`, which must never run
+      # from CI against whatever database the secret points at.
       - name: Build
-        run: pnpm build
+        run: pnpm exec next build
 
       - name: Run Playwright smoke suite
         run: pnpm test:e2e
