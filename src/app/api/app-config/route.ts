@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-// Remote config for the iOS app's bundled boot screen (see shell/index.html).
-// The shell calls this before handing off to the live site, so it can show a
+// Remote config for the native iOS app (CreatorOS/ Xcode project). The app
+// can call this at launch before loading the live site, so it can show a
 // native-feeling "update required" or "maintenance" screen without shipping a
 // new build. Public and cookie-free by design (listed in PUBLIC_API_PATHS in
 // src/proxy.ts); it must never return anything user-specific or secret.
@@ -13,8 +13,8 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-// The shell loads from a capacitor:// origin, so this needs CORS to be
-// readable. Safe because the response is the same for everyone.
+// Kept CORS-open (harmless: the response is identical for everyone) so any
+// client, native or web view, can read it.
 const HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",

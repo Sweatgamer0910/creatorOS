@@ -1,10 +1,23 @@
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { ChannelAnalytics, DailyDataPoint } from "./types";
 
 async function getAccessToken(userId: string): Promise<string> {
+  // better-auth 1.7 selects the account by its own row id (not by
+  // provider), so a user with several linked providers can't be handed the
+  // wrong token. Scoped to this user, so it can only ever find their own row.
+  const googleAccount = await prisma.account.findFirst({
+    where: { userId, providerId: "google" },
+    select: { id: true },
+  });
+
+  if (!googleAccount) {
+    throw new Error("No YouTube access token found for this user");
+  }
+
   const { accessToken } = await auth.api.getAccessToken({
     body: {
-      providerId: "google",
+      accountId: googleAccount.id,
       userId,
     },
   });
