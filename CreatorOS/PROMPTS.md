@@ -147,3 +147,83 @@ deployment target stays at iOS 17.
 **27. Private Cloud Compute**
 
 > Read CLAUDE.md, "The team". Behind a feature flag that defaults to off, let the Writer and Researcher use `PrivateCloudComputeLanguageModel` on iOS 27+ for longer drafts, with the on-device model as fallback when offline or out of quota. Show the user's daily usage quietly in the Writer's panel using the framework's quota status. Tell me before enabling it, because it needs the paid developer account, the App Store Small Business Program and the Private Cloud Compute entitlement.
+
+---
+
+# Part 3: Ready for users (prompts 28 to 41)
+
+Parts 1 and 2 built every screen on mock data. Part 3 makes the app real,
+adds the filming tools that set it apart from YouTube Studio, and gets it
+through App Review. Same routine as before: one prompt at a time, run it in
+the Simulator (and on your iPhone where the prompt says so), commit, then
+move on.
+
+The JSON API now lives on `main` of the web repo under `/api/v1`. Its shape
+is locked by `src/app/api/v1/contract.test.ts`, so if the app and the server
+ever disagree, that test file is the source of truth. The team routes and
+`/videos/published` are still being built by project Claude; prompts that
+need them say so.
+
+## Phase 10: Make it real
+
+**28. Live data**
+
+> Read CLAUDE.md, "Talking to the backend". Point LiveCreatorAPI at the live API and make it the default when the user is signed in (keep MockCreatorAPI for previews and signed-out demo mode). For every endpoint it calls, check that decoding works against the real JSON: responses can include extra keys (for example `series`, `workspaceId`, `isEstimate`) that the models should ignore, list endpoints return bare arrays, and `dashboard.history` currently has only one point, so the stats card must look right with a single capture and show no trend line until there are two. Dates are ISO-8601 with fractional seconds. Map 401 to signing the user out, and show a calm inline error with Retry for network failures, never a blank screen. Leave team methods throwing `notAvailableYet` for now.
+
+**29. A test target**
+
+> Read CLAUDE.md. Add a unit test target using Swift Testing (`import Testing`). Cover the rules that must never break: the honesty checks for the team, the standup and the Analyst (no invented numbers, every contribution labeled); the video comparison math; ProducerStandup rows and ProducerSchedule; stage sync between ideas, scripts and pipeline; and decoding of every API response, using a URLProtocol stub that serves sample JSON copied from the web repo's contract test. Tests must run without network or the on-device model. Make `Cmd+U` pass.
+
+**30. Offline-first storage**
+
+> Read CLAUDE.md. Add a local store with SwiftData (iOS 17) that caches ideas, scripts, series, pipeline items, rooms, contributions and Channel Memory. Screens read from the store first, so the app opens instantly and works with no signal. Edits save locally at once and go into an outgoing queue that syncs when the network returns, with last-write-wins on `updatedAt` and a small "Waiting to sync" marker on unsynced items. Signed-out users keep their data on device across launches instead of in memory. When a signed-out user signs in, offer to upload what they made. Sign-out and account deletion wipe the store.
+
+**31. Native screens on by default**
+
+> Read CLAUDE.md. Make the native Home, Ideas, Scripts, Pipeline, Coach and Video Room screens the default for everyone and remove their Labs toggles. Keep Settings > Labs only for features that are still experimental (and the web view fallback for screens that aren't native yet). Remove dead code paths that only existed to switch between web and native for these screens.
+
+**32. Team on the live backend**
+
+> Read CLAUDE.md, "The team". Only start this once Ayaan confirms the team routes are live on `main`. Wire rooms, contributions, handoffs and Channel Memory in LiveCreatorAPI to `/api/v1/rooms`, `/api/v1/rooms/{id}`, `/api/v1/rooms/{id}/contributions`, `/api/v1/contributions/{id}`, `/api/v1/rooms/{id}/handoffs`, `/api/v1/memory` and `/api/v1/memory/{id}`, through the offline store from prompt 30. Methods: rooms GET and POST; a room GET, PATCH (send the whole VideoRoom) and DELETE; contributions GET and POST under the room, then PATCH (whole Contribution; only body and status change) and DELETE at `/contributions/{id}`; handoffs GET and POST under the room; memory GET and POST, then PATCH (whole entry; category and text change) and DELETE at `/memory/{id}`. POSTs return 201 with the saved record and DELETEs return 204. The server re-applies the evidence rule, so a Fact without evidence comes back as an exploratory Hypothesis. Remove the matching `notAvailableYet` throws. Add decoding tests for each.
+
+## Phase 11: Filming (the reason to install the app)
+
+**33. Filming Mode**
+
+> Read CLAUDE.md. Build Features/Filming: record video with AVFoundation while the Teleprompter runs as a translucent overlay near the front camera. Include a front/back camera switch, a mic picker (built-in, wired, Bluetooth, USB-C mics) with a live level meter, a framing grid, and a warning when the picture looks blurry before recording (a quick Vision sharpness check, labeled as a hint). On iOS 17.2+ let AirPods stem presses and volume buttons start and stop recording with `onCameraCaptureEvent`. Save each take to the room with its duration, and let the user also import an existing take from Photos. Add the camera, microphone and photo library usage strings to Info.plist in plain words. The Director's "Start filming" opens this screen.
+
+**34. Take Check**
+
+> Read CLAUDE.md. Build Take Check for any recorded or imported take. On iOS 26+ transcribe it on device with `SpeechTranscriber` (gate with #available; on older systems show the feature as unavailable). Align the transcript to the script in plain code (word-level sequence alignment, not the language model) and show: lines skipped, lines added (ad-libs), words per minute for each section, and long pauses, with tappable timestamps that seek the video. Let the user mark the best take per section and send the summary to the room as a Fact contribution from the Director. Nothing leaves the device.
+
+## Phase 12: Creator habits
+
+**35. Ready-to-film buffer and Break mode**
+
+> Read CLAUDE.md, "The team". On Home, show how many videos are ready to film (script final, shot list done) against a target the user sets, with the Producer nudging gently when the buffer is low. Add Break mode in Settings: it pauses reminders and standup nudges for a chosen number of days and shows a quiet "On a break until…" banner. No streaks, no guilt copy.
+
+**36. Script tools and version history**
+
+> Read CLAUDE.md, "The team". In the Script Studio editor add: a beat outline sidebar you can reorder; "flag generic lines" (rules first: clichés, filler openers, repeated words; the Writer adds suggestions where the engine is available); "tighten this" on a selection; and "match my style" that uses two of the user's past scripts as examples within the token budget. Every tool has a non-AI fallback or a clear unavailable state. Add version history: keep a snapshot on each save (stored locally, newest 50), with a list to preview and restore.
+
+**37. Light retrospective and no-channel mode**
+
+> Read CLAUDE.md, "The team". Seven days after a video moves to Published, the Producer asks three short questions (what worked, what to change, how filming felt) and saves the answers to Channel Memory as the user's own notes. Then make the whole app useful without a connected YouTube channel: Home, the Analyst and the health score show friendly "Connect your channel to see this" states, and ideas, scripts, rooms, filming and Take Check work fully.
+
+## Phase 13: Launch readiness
+
+**38. First-run onboarding**
+
+> Read CLAUDE.md. Build a short first-run flow (three or four screens, skippable): what CreatorOS does, sign in or continue without an account, connect a YouTube channel (optional), and a quick Channel Memory interview offer. Ask for notification, camera and microphone permission only at the moment a feature first needs them, never on launch. Use Theme motion, and respect Reduce Motion.
+
+**39. Accessibility and performance**
+
+> Read CLAUDE.md. Audit every screen: VoiceOver labels and order, Dynamic Type up to the largest accessibility sizes without clipping, 44pt touch targets, color contrast against Theme backgrounds, and Reduce Motion and Reduce Transparency. Then profile with Instruments: cold launch under one second to first content from the offline store, smooth scrolling on long lists, and no main-thread work over 16ms. Add MetricKit to log hangs and crashes on device (no third-party analytics). List what you changed.
+
+**40. App Store compliance**
+
+> Read CLAUDE.md. Prepare for App Review. Add `PrivacyInfo.xcprivacy` to the app, widget and share extension with the required-reason APIs they use (UserDefaults, file timestamps and so on). Check every Info.plist usage string reads like a person wrote it. Write `docs/APP_STORE.md` with: the privacy nutrition labels (what's collected, linked to the user, used for tracking: none), age rating answers, the App Review notes and a demo-account section for Ayaan to fill in, the in-app account deletion path (Settings > Account > Delete account), and a screenshot shot list. Because the app offers Google sign-in, add Sign in with Apple behind a flag that defaults to off, with a note that it needs the paid developer account and must be turned on before submission (guideline 4.8). Confirm the App Group is shared by the app, widget and share extension.
+
+**41. End-to-end tests and a QA script**
+
+> Read CLAUDE.md. Add a UI test target with XCUITest covering the core flows on mock data: first run, add an idea, open its room, write a script section, accept a Writer draft, move the video through the stages, start filming (Simulator: check the screen opens), and delete the account. Then write `docs/QA_CHECKLIST.md`: a manual pass on a real iPhone covering sign-in with email, Google and Discord, offline use and resync, filming with AirPods, Take Check, widget, Share Extension, Face ID lock and account deletion. Ayaan runs it before every TestFlight build.
