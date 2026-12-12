@@ -178,11 +178,14 @@ so you can't see it from Xcode. Trust this section over guesses.
   `creatoros://auth-callback?token=…&state=…` (or `error=`). Check that
   `state` matches before saving the token. Google blocks OAuth inside
   embedded web views, so never do it in a `WKWebView`.
-- **Coming from project Claude (not live yet):** the team routes (`/rooms`,
-  `/rooms/{id}`, `/rooms/{id}/contributions`, `/contributions/{id}`,
-  `/rooms/{id}/handoffs`, `/memory`, `/memory/{id}`) and
-  `GET /videos/published`. Until Ayaan says they're live, keep those
-  methods throwing `notAvailableYet` and use the mocks.
+- **Team (live):** `/rooms`, `/rooms/{id}`, `/rooms/{id}/contributions`,
+  `/contributions/{id}`, `/rooms/{id}/handoffs`, `/memory`, `/memory/{id}`.
+  PATCH sends the whole record; the server only changes the editable
+  fields. The server re-applies the evidence rule to contributions.
+- **Published videos:** `GET /videos/published` returns videos from the
+  last 30 days with YouTube's daily captures (`[]` with no channel). Data
+  older than 30 days is deleted under YouTube's API policy, so comparisons
+  only cover that window. Dashboard `history` now holds daily captures too.
 - Every screen goes through the `CreatorAPI` protocol, with
   `MockCreatorAPI` for previews and signed-out demo mode and
   `LiveCreatorAPI` for real data.

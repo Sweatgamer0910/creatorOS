@@ -160,15 +160,15 @@ move on.
 
 The JSON API now lives on `main` of the web repo under `/api/v1`. Its shape
 is locked by `src/app/api/v1/contract.test.ts`, so if the app and the server
-ever disagree, that test file is the source of truth. The team routes and
-`/videos/published` are still being built by project Claude; prompts that
-need them say so.
+ever disagree, that test file is the source of truth (the team routes are
+in `team.contract.test.ts` next to it). The team routes and
+`/videos/published` are on `main` too.
 
 ## Phase 10: Make it real
 
 **28. Live data**
 
-> Read CLAUDE.md, "Talking to the backend". Point LiveCreatorAPI at the live API and make it the default when the user is signed in (keep MockCreatorAPI for previews and signed-out demo mode). For every endpoint it calls, check that decoding works against the real JSON: responses can include extra keys (for example `series`, `workspaceId`, `isEstimate`) that the models should ignore, list endpoints return bare arrays, and `dashboard.history` currently has only one point, so the stats card must look right with a single capture and show no trend line until there are two. Dates are ISO-8601 with fractional seconds. Map 401 to signing the user out, and show a calm inline error with Retry for network failures, never a blank screen. Leave team methods throwing `notAvailableYet` for now.
+> Read CLAUDE.md, "Talking to the backend". Point LiveCreatorAPI at the live API and make it the default when the user is signed in (keep MockCreatorAPI for previews and signed-out demo mode). For every endpoint it calls, check that decoding works against the real JSON: responses can include extra keys (for example `series`, `workspaceId`, `isEstimate`) that the models should ignore, list endpoints return bare arrays, and `dashboard.history` currently has only one point, so the stats card must look right with a single capture and show no trend line until there are two. Dates are ISO-8601 with fractional seconds. Map 401 to signing the user out, and show a calm inline error with Retry for network failures, never a blank screen. Also wire `listPublishedVideos` to `GET /videos/published`. Leave the team methods throwing `notAvailableYet` until prompt 32.
 
 **29. A test target**
 
@@ -184,7 +184,7 @@ need them say so.
 
 **32. Team on the live backend**
 
-> Read CLAUDE.md, "The team". Only start this once Ayaan confirms the team routes are live on `main`. Wire rooms, contributions, handoffs and Channel Memory in LiveCreatorAPI to `/api/v1/rooms`, `/api/v1/rooms/{id}`, `/api/v1/rooms/{id}/contributions`, `/api/v1/contributions/{id}`, `/api/v1/rooms/{id}/handoffs`, `/api/v1/memory` and `/api/v1/memory/{id}`, through the offline store from prompt 30. Methods: rooms GET and POST; a room GET, PATCH (send the whole VideoRoom) and DELETE; contributions GET and POST under the room, then PATCH (whole Contribution; only body and status change) and DELETE at `/contributions/{id}`; handoffs GET and POST under the room; memory GET and POST, then PATCH (whole entry; category and text change) and DELETE at `/memory/{id}`. POSTs return 201 with the saved record and DELETEs return 204. The server re-applies the evidence rule, so a Fact without evidence comes back as an exploratory Hypothesis. Remove the matching `notAvailableYet` throws. Add decoding tests for each.
+> Read CLAUDE.md, "The team" and "Talking to the backend". Wire rooms, contributions, handoffs and Channel Memory in LiveCreatorAPI to `/api/v1/rooms`, `/api/v1/rooms/{id}`, `/api/v1/rooms/{id}/contributions`, `/api/v1/contributions/{id}`, `/api/v1/rooms/{id}/handoffs`, `/api/v1/memory` and `/api/v1/memory/{id}`, through the offline store from prompt 30. Methods: rooms GET and POST; a room GET, PATCH (send the whole VideoRoom) and DELETE; contributions GET and POST under the room, then PATCH (whole Contribution; only body and status change) and DELETE at `/contributions/{id}`; handoffs GET and POST under the room; memory GET and POST, then PATCH (whole entry; category and text change) and DELETE at `/memory/{id}`. POSTs return 201 with the saved record and DELETEs return 204. The server re-applies the evidence rule, so a Fact without evidence comes back as an exploratory Hypothesis. Remove the matching `notAvailableYet` throws. Add decoding tests for each.
 
 ## Phase 11: Filming (the reason to install the app)
 
