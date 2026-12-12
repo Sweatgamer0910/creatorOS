@@ -3,6 +3,7 @@ import { inngest } from "@/lib/inngest";
 import { activationSequence } from "@/lib/inngest/activationSequence";
 import { waitlistNurtureSequence } from "@/lib/inngest/waitlistNurture";
 import { channelCheckNurtureSequence } from "@/lib/inngest/channelCheckNurture";
+import { youtubeDailyCapture } from "@/lib/inngest/youtubeCapture";
 
 // Registers every Inngest function with the Inngest platform. This route
 // didn't exist before this pass — the "inngest" package/client
@@ -11,8 +12,14 @@ import { channelCheckNurtureSequence } from "@/lib/inngest/channelCheckNurture";
 // of the marketing email plan) was the first real function;
 // waitlistNurtureSequence (pre-signup lead nurture, added 2026-07-31) the
 // second; channelCheckNurtureSequence (free Health Check follow-up,
-// also 2026-07-31) the third.
+// also 2026-07-31) the third. youtubeDailyCapture (2026-12-12) stores
+// YouTube's daily counts for the dashboard trend and the iOS Analyst.
 export const { GET, POST, PUT } = serve({
   client: inngest,
-  functions: [activationSequence, waitlistNurtureSequence, channelCheckNurtureSequence],
+  functions: [
+    activationSequence,
+    waitlistNurtureSequence,
+    channelCheckNurtureSequence,
+    youtubeDailyCapture,
+  ],
 });

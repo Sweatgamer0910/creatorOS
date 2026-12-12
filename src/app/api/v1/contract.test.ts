@@ -67,6 +67,11 @@ const pipeline = vi.hoisted(() => ({
 }));
 const series = vi.hoisted(() => ({ getSeriesList: vi.fn() }));
 const channel = vi.hoisted(() => ({ loadChannel: vi.fn() }));
+const capture = vi.hoisted(() => ({
+  captureForUser: vi.fn(),
+  listPublishedVideos: vi.fn(),
+  listChannelSnapshots: vi.fn(),
+}));
 
 vi.mock("@/lib/ideas/actions", () => ideas);
 vi.mock("@/lib/scripts/actions", () => scripts);
@@ -75,6 +80,10 @@ vi.mock("@/lib/series/actions", () => series);
 vi.mock("@/lib/api/channel", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/channel")>()),
   loadChannel: channel.loadChannel,
+}));
+vi.mock("@/lib/youtube-capture/capture", () => capture);
+vi.mock("@/lib/api/workspace", () => ({
+  requireWorkspace: vi.fn(async () => ({ userId: "u1", workspaceId: "w1" })),
 }));
 vi.mock("@/lib/auth", () => ({ auth: { api: {} } }));
 
@@ -226,13 +235,26 @@ describe("channel routes", () => {
     expect(await coach.json()).toEqual([]);
   });
 
-  it("with a channel: one real capture, the labeled score, labeled insights", async () => {
+  it("with a channel: stored captures then today's, the labeled score, labeled insights", async () => {
     channel.loadChannel.mockResolvedValue({ analytics, healthScore });
+    capture.listChannelSnapshots.mockResolvedValue([
+      {
+        capturedAt: new Date("2026-12-10T09:00:00.000Z"),
+        subscriberCount: 9,
+        viewCount: 180,
+        videoCount: 3,
+        watchTimeMinutes: null,
+      },
+    ]);
     const dash = await (await import("./dashboard/route")).GET(json("GET"), {});
     const body = await dash.json();
     expect(body.channelTitle).toBe("My Channel");
-    expect(body.history).toHaveLength(1);
+    expect(body.history).toHaveLength(2);
     expect(body.history[0]).toMatchObject({
+      capturedAt: "2026-12-10T09:00:00.000Z",
+      subscriberCount: 9,
+    });
+    expect(body.history[1]).toMatchObject({
       subscriberCount: 10,
       viewCount: 200,
       videoCount: 3,
@@ -250,5 +272,58 @@ describe("channel routes", () => {
       expect(i.type).toBeTruthy();
       expect(i.confidence).toBeTruthy();
     }
+  });
+});
+
+describe("published videos", () => {
+  const video = {
+    id: "dQw4w9WgXcQ",
+    title: "My video",
+    publishedAt: new Date("2026-12-05T15:00:00.000Z"),
+    contentItemId: null,
+    captures: [
+      {
+        capturedAt: new Date("2026-12-06T09:00:00.000Z"),
+        viewCount: 120,
+        likeCount: 9,
+        commentCount: null,
+      },
+    ],
+  };
+
+  it("GET refreshes, then returns a bare array of PublishedVideo", async () => {
+    capture.listPublishedVideos.mockResolvedValue([video]);
+    const res = await (
+      await import("./videos/published/route")
+    ).GET(json("GET"), {});
+    expect(capture.captureForUser).toHaveBeenCalledWith("u1");
+    expect(await res.json()).toEqual([
+      {
+        id: "dQw4w9WgXcQ",
+        title: "My video",
+        publishedAt: "2026-12-05T15:00:00.000Z",
+        contentItemId: null,
+        captures: [
+          {
+            capturedAt: "2026-12-06T09:00:00.000Z",
+            viewCount: 120,
+            likeCount: 9,
+            commentCount: null,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("a failed YouTube refresh still returns what's stored", async () => {
+    capture.captureForUser.mockRejectedValue(new Error("token expired"));
+    capture.listPublishedVideos.mockResolvedValue([video]);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await (
+      await import("./videos/published/route")
+    ).GET(json("GET"), {});
+    expect(res.status).toBe(200);
+    expect(await res.json()).toHaveLength(1);
+    spy.mockRestore();
   });
 });
