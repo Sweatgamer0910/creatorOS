@@ -13,6 +13,7 @@ export type LinkedIds = {
   ideaId?: string | null;
   scriptId?: string | null;
   seriesId?: string | null;
+  contentItemId?: string | null;
 };
 
 export class ForeignLinkError extends Error {
@@ -53,6 +54,15 @@ export async function assertLinksInWorkspace(
     checks.push(
       prisma.series.count({ where: { id, workspaceId } }).then((n) => {
         if (n === 0) throw new ForeignLinkError("seriesId");
+      }),
+    );
+  }
+
+  if (links.contentItemId) {
+    const id = links.contentItemId;
+    checks.push(
+      prisma.contentItem.count({ where: { id, workspaceId } }).then((n) => {
+        if (n === 0) throw new ForeignLinkError("contentItemId");
       }),
     );
   }

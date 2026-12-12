@@ -20,13 +20,13 @@ datasource db {
 // ===== Better Auth required tables =====
 
 model User {
-  id            String    @id @default(cuid())
+  id            String   @id @default(cuid())
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String   @unique
+  emailVerified Boolean  @default(false)
   image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Set once, by the completeOnboarding server action, when the Nova tour
   // is finished or skipped — null means "hasn't seen it yet" and drives
@@ -130,6 +130,9 @@ model Workspace {
   contentItems ContentItem[]
   series       Series[]
 
+  videoRooms    VideoRoom[]
+  memoryEntries ChannelMemoryEntry[]
+
   @@map("workspace")
 }
 
@@ -180,6 +183,7 @@ model Idea {
 
   scripts      Script[]
   contentItems ContentItem[]
+  videoRooms   VideoRoom[]
 
   @@map("idea")
 }
@@ -229,6 +233,7 @@ model Script {
 
   contentItems ContentItem[]
   versions     ScriptVersion[]
+  videoRooms   VideoRoom[]
 
   @@map("script")
 }
@@ -298,5 +303,97 @@ model ContentItem {
   scriptId String?
   script   Script? @relation(fields: [scriptId], references: [id], onDelete: SetNull)
 
+  videoRooms VideoRoom[]
+
   @@map("content_item")
+}
+
+// ===== The team (iOS app) =====
+//
+// One Video Room per video, where the creator and the AI teammates (Writer,
+// Researcher, Packager, Director, Producer, Analyst) work together. The AI
+// runs on the user's iPhone; the server only stores what the app sends.
+// Small fixed value sets (stage, author, kind, confidence, status, target,
+// category, source) are enforced in TypeScript (src/lib/team/schema.ts),
+// matching the ContentItem.status convention. Links to an idea, script or
+// pipeline card are SetNull so deleting one never takes the room with it.
+
+model VideoRoom {
+  id               String   @id @default(cuid())
+  title            String
+  stage            String   @default("idea") // same values as ContentItem.status
+  brief            String   @default("") @db.Text
+  titleOptions     String[] @default([])
+  shotList         String[] @default([])
+  thumbnailBrief   String   @default("") @db.Text
+  // [{ id, text, link?, addedAt }] and [{ id, text, isDone }]: shapes
+  // validated on write in src/lib/team/schema.ts.
+  researchNotes    Json     @default("[]")
+  filmingChecklist Json     @default("[]")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  ideaId        String?
+  idea          Idea?        @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+  scriptId      String?
+  script        Script?      @relation(fields: [scriptId], references: [id], onDelete: SetNull)
+  contentItemId String?
+  contentItem   ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+
+  contributions Contribution[]
+  handoffs      Handoff[]
+
+  @@index([workspaceId, updatedAt])
+  @@map("video_room")
+}
+
+model Contribution {
+  id         String   @id @default(cuid())
+  author     String // writer | researcher | packager | director | producer | analyst
+  kind       String // fact | pattern | recommendation | hypothesis
+  confidence String // high | medium | exploratory
+  evidence   String[] @default([])
+  body       String   @db.Text
+  target     String // brief | researchNotes | titleOptions | thumbnail | shotList | script.<section>
+  status     String   @default("proposed") // proposed | accepted | edited | dismissed
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  roomId String
+  room   VideoRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("contribution")
+}
+
+model Handoff {
+  id        String   @id @default(cuid())
+  from      String
+  to        String
+  target    String
+  createdAt DateTime @default(now())
+
+  roomId String
+  room   VideoRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("handoff")
+}
+
+model ChannelMemoryEntry {
+  id        String   @id @default(cuid())
+  category  String // voice | audience | format | lesson | avoid
+  text      String   @db.Text
+  source    String   @default("you") // "you" or a teammate id
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("channel_memory_entry")
 }
