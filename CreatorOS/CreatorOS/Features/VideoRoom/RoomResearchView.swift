@@ -2,10 +2,11 @@
 //  RoomResearchView.swift
 //  CreatorOS
 //
-//  A video room's research: the brief, the research notes and the room's
-//  activity. Opened from an idea in Idea Lab. The Researcher proposes; the
-//  creator accepts, edits or dismisses, and accepting the brief hands it to
-//  the Writer.
+//  A video room: the title and stage strip, then Brief, research notes,
+//  Script, Packaging, Shot list and filming, and the room's activity.
+//  Opened from ideas, scripts, pipeline cards and Home. Teammates propose;
+//  the creator accepts, edits or dismisses, and accepting the brief hands
+//  it to the Writer.
 //
 
 import SwiftUI
@@ -59,6 +60,14 @@ private struct RoomResearchContent: View {
             .sheet(item: $editing) { contribution in
                 ProposalEditorSheet.editing(contribution, model: model)
             }
+            .navigationDestination(for: RoomRoute.self) { route in
+                switch route {
+                case .script:
+                    if let script = model.script {
+                        ScriptEditorView(script: script, onSaved: { _ in Task { await model.load() } })
+                    }
+                }
+            }
             .alert("Something went wrong", isPresented: isShowingError, presenting: model.errorMessage) { _ in
                 Button("OK", role: .cancel) {}
             } message: { message in
@@ -103,6 +112,7 @@ private struct RoomResearchContent: View {
                     }
                     BriefSection(model: model, onEdit: { editing = $0 })
                     ResearchNotesSection(model: model)
+                    RoomScriptSection(script: model.script)
                     PackagingSection(model: model, onEdit: { editing = $0 })
                     FilmingSection(model: model, onEdit: { editing = $0 })
                     ActivitySection(items: model.activity)
@@ -123,14 +133,16 @@ private struct RoomHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            HStack(spacing: Theme.Space.sm) {
-                Eyebrow(text: "Video room")
-                if let stage = model.room?.stage { StageChip(status: stage) }
-            }
+            Eyebrow(text: "Video room")
             Text(model.title)
                 .font(Theme.Font.h1)
                 .foregroundStyle(Theme.Palette.text)
                 .accessibilityAddTraits(.isHeader)
+            if let stage = model.room?.stage {
+                StageStrip(current: stage) { next in
+                    Task { await model.moveStage(to: next) }
+                }
+            }
         }
     }
 }

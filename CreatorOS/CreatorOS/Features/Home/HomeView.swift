@@ -119,18 +119,6 @@ private struct HomeContent: View {
     }
 }
 
-/// The room a standup row or reminder points at.
-private struct RoomScreen: View {
-    let destination: StandupDestination
-
-    var body: some View {
-        switch destination {
-        case .room(let id, let title): RoomResearchView(roomID: id, title: title)
-        case .idea(let idea): RoomResearchView(idea: idea)
-        }
-    }
-}
-
 /// Shown instead of stats until a YouTube channel is connected.
 private struct ConnectChannelCard: View {
     var body: some View {

@@ -236,6 +236,22 @@ final class RoomResearchModel {
     }
 
     /// Shows the change right away and puts it back if the save fails.
+    /// Moves the video to another stage (its Pipeline card moves too).
+    /// Shows the new stage at once; goes back if the save fails.
+    func moveStage(to stage: PipelineStatus) async {
+        guard let current = room, current.stage != stage else { return }
+        var optimistic = current
+        optimistic.stage = stage
+        room = optimistic
+        do {
+            room = try await desk.moveStage(of: current, to: stage, api: api)
+        } catch {
+            room = current
+            errorMessage = ChannelMemoryModel.message(for: error)
+            Haptics.error()
+        }
+    }
+
     private func save(_ updated: VideoRoom) async {
         let previous = room
         room = updated

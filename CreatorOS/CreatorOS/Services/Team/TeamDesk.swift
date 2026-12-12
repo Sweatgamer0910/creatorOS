@@ -240,6 +240,35 @@ final class TeamDesk {
         changeCount += 1
     }
 
+    /// Moves a room to another stage, and its Pipeline card with it, so the
+    /// room and the board never disagree. The card is found through the
+    /// room's link, or through its idea.
+    func moveStage(of room: VideoRoom, to stage: PipelineStatus, api: any CreatorAPI) async throws -> VideoRoom {
+        var updated = room
+        updated.stage = stage
+        let stored = try await api.updateRoom(updated)
+        let pipeline = (try? await api.listPipeline()) ?? []
+        if let item = pipeline.first(where: { ProducerStandup.room(for: $0, in: [stored]) != nil }),
+           item.status != stage {
+            _ = try await api.moveContentItem(id: item.id, to: stage)
+        }
+        changeCount += 1
+        await Reminders.shared.reschedule(using: api)
+        return stored
+    }
+
+    /// The other direction: a card moved on the Pipeline board takes its
+    /// room along. Quietly skipped when there's no room (or no rooms API).
+    func syncRoomStage(for item: ContentItem, api: any CreatorAPI) async {
+        guard let rooms = try? await api.listRooms(),
+              var room = ProducerStandup.room(for: item, in: rooms),
+              room.stage != item.status else { return }
+        room.stage = item.status
+        if (try? await api.updateRoom(room)) != nil {
+            changeCount += 1
+        }
+    }
+
     /// Saves the creator's own changes to the room (shot list, checklist).
     func saveRoom(_ room: VideoRoom, api: any CreatorAPI) async throws -> VideoRoom {
         let stored = try await api.updateRoom(room)

@@ -24,6 +24,7 @@ struct ContentView: View {
     @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
     @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
     @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
+    @AppStorage(FeatureFlags.nativePipelineKey) private var usesNativePipeline = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -142,6 +143,8 @@ struct ContentView: View {
             IdeaLabView().id(session.isSignedIn)
         } else if tab == .scripts && usesNativeScriptStudio {
             ScriptStudioView().id(session.isSignedIn)
+        } else if tab == .pipeline && usesNativePipeline {
+            PipelineView().id(session.isSignedIn)
         } else if tab == .coach && usesNativeCoach {
             CoachView().id(session.isSignedIn)
         } else {

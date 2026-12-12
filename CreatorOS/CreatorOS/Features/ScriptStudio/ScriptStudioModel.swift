@@ -19,6 +19,8 @@ final class ScriptStudioModel {
     }
 
     private(set) var scripts: [Script] = []
+    /// For "Open Room". Empty when the API doesn't serve rooms yet.
+    private(set) var rooms: [VideoRoom] = []
     private(set) var phase: Phase = .loading
     /// A refresh that failed while scripts were already showing.
     var errorMessage: String?
@@ -38,6 +40,7 @@ final class ScriptStudioModel {
     func load() async {
         do {
             scripts = try await api.listScripts()
+            rooms = (try? await api.listRooms()) ?? []
             phase = .loaded
             hasLoaded = true
         } catch is CancellationError {
@@ -54,6 +57,12 @@ final class ScriptStudioModel {
 
     func script(id: Script.ID) -> Script? {
         scripts.first { $0.id == id }
+    }
+
+    /// The room this script belongs to: linked directly, or through its idea.
+    func room(for script: Script) -> VideoRoom? {
+        rooms.first { $0.scriptID == script.id }
+            ?? script.ideaId.flatMap { ideaID in rooms.first { $0.ideaID == ideaID } }
     }
 
     /// Called by the editor after each successful save.

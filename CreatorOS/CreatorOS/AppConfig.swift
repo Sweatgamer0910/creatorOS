@@ -86,6 +86,8 @@ nonisolated enum FeatureFlags {
     static let nativeScriptStudioKey = "nativeScriptStudioEnabled"
     /// Home tab shows the native Home instead of /dashboard.
     static let nativeHomeKey = "nativeHomeEnabled"
+    /// Pipeline tab shows the native board instead of /pipeline.
+    static let nativePipelineKey = "nativePipelineEnabled"
     /// Coach tab shows the native Analyst instead of /coach.
     static let nativeCoachKey = "nativeCoachEnabled"
 

@@ -45,6 +45,7 @@ private struct ScriptList: View {
         .background(Theme.Palette.background)
         .refreshable { await model.load() }
         .task { await model.loadIfNeeded() }
+        .navigationDestination(for: StandupDestination.self) { RoomScreen(destination: $0) }
         .navigationDestination(for: ScriptRoute.self) { route in
             if let script = model.script(id: route.id) {
                 ScriptEditorView(script: script, onSaved: model.didSave)
@@ -86,6 +87,21 @@ private struct ScriptList: View {
                 ForEach(model.scripts) { script in
                     NavigationLink(value: ScriptRoute(id: script.id)) {
                         ScriptRow(script: script)
+                    }
+                    .swipeActions(edge: .leading) {
+                        if let room = model.room(for: script) {
+                            NavigationLink(value: StandupDestination.room(id: room.id, title: room.title)) {
+                                Label("Room", systemImage: "door.left.hand.open")
+                            }
+                            .tint(Theme.Palette.surfaceRaised)
+                        }
+                    }
+                    .contextMenu {
+                        if let room = model.room(for: script) {
+                            NavigationLink(value: StandupDestination.room(id: room.id, title: room.title)) {
+                                Label("Open Room", systemImage: "door.left.hand.open")
+                            }
+                        }
                     }
                 }
             } footer: {

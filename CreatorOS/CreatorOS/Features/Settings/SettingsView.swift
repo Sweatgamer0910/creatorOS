@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
     @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
     @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
+    @AppStorage(FeatureFlags.nativePipelineKey) private var usesNativePipeline = false
     @AppStorage(FeatureFlags.privateCloudComputeKey) private var usesPrivateCloud = false
     @AppStorage(Reminders.enabledKey) private var usesReminders = false
     @State private var method = AppLock.currentMethod()
@@ -81,6 +82,7 @@ struct SettingsView: View {
         .sensoryFeedback(.selection, trigger: usesNativeScriptStudio)
         .sensoryFeedback(.selection, trigger: usesNativeHome)
         .sensoryFeedback(.selection, trigger: usesNativeCoach)
+        .sensoryFeedback(.selection, trigger: usesNativePipeline)
     }
 
     private var teamSection: some View {
@@ -105,6 +107,9 @@ struct SettingsView: View {
             }
             Toggle(isOn: $usesNativeScriptStudio) {
                 Label("Native Script Studio (beta)", systemImage: AppTab.scripts.systemImage)
+            }
+            Toggle(isOn: $usesNativePipeline) {
+                Label("Native Pipeline (beta)", systemImage: AppTab.pipeline.systemImage)
             }
             Toggle(isOn: $usesNativeCoach) {
                 Label("Native Coach (beta)", systemImage: AppTab.coach.systemImage)
