@@ -117,3 +117,8 @@ export async function getContentItems() {
     },
   });
 }
+
+export async function getContentItem(id: string) {
+  const workspaceId = await getWorkspaceId();
+  return prisma.contentItem.findFirst({ where: { id, workspaceId } });
+}

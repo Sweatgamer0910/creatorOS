@@ -1,0 +1,254 @@
+// @vitest-environment node
+//
+// Locks /api/v1 to the contract the iOS app decodes (LiveCreatorAPI.swift
+// and Models.swift on the ios-shell branch): lists are bare JSON arrays,
+// single records are bare objects, and writes return the saved record.
+// If one of these fails, the app breaks: change both sides together.
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+const now = new Date("2026-12-11T09:30:00.000Z");
+const idea = {
+  id: "i1",
+  title: "Idea",
+  notes: null,
+  seriesId: null,
+  episodeNumber: null,
+  createdAt: now,
+  updatedAt: now,
+  workspaceId: "w1",
+};
+const script = {
+  id: "s1",
+  title: "Script",
+  hook: "",
+  intro: "",
+  body: "",
+  outro: "",
+  hookComplete: false,
+  introComplete: false,
+  bodyComplete: false,
+  outroComplete: false,
+  ideaId: null,
+  createdAt: now,
+  updatedAt: now,
+};
+const item = {
+  id: "c1",
+  title: "Card",
+  status: "filming",
+  dueDate: null,
+  ideaId: null,
+  scriptId: null,
+};
+
+const ideas = vi.hoisted(() => ({
+  getIdeas: vi.fn(),
+  getIdea: vi.fn(),
+  createIdea: vi.fn(),
+  updateIdea: vi.fn(),
+  deleteIdea: vi.fn(),
+}));
+const scripts = vi.hoisted(() => ({
+  getScripts: vi.fn(),
+  getScript: vi.fn(),
+  createScript: vi.fn(),
+  updateScript: vi.fn(),
+  deleteScript: vi.fn(),
+}));
+const pipeline = vi.hoisted(() => ({
+  getContentItems: vi.fn(),
+  getContentItem: vi.fn(),
+  createContentItem: vi.fn(),
+  updateContentItemStatus: vi.fn(),
+  updateContentItemLink: vi.fn(),
+  deleteContentItem: vi.fn(),
+}));
+const series = vi.hoisted(() => ({ getSeriesList: vi.fn() }));
+const channel = vi.hoisted(() => ({ loadChannel: vi.fn() }));
+
+vi.mock("@/lib/ideas/actions", () => ideas);
+vi.mock("@/lib/scripts/actions", () => scripts);
+vi.mock("@/lib/pipeline/actions", () => pipeline);
+vi.mock("@/lib/series/actions", () => series);
+vi.mock("@/lib/api/channel", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/channel")>()),
+  loadChannel: channel.loadChannel,
+}));
+vi.mock("@/lib/auth", () => ({ auth: { api: {} } }));
+
+const json = (method: string, body?: unknown) =>
+  new NextRequest("http://localhost/api/v1/x", {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+  });
+const idParams = (id: string) => ({ params: Promise.resolve({ id }) });
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("ideas", () => {
+  it("GET returns a bare array", async () => {
+    ideas.getIdeas.mockResolvedValue([idea]);
+    const { GET } = await import("./ideas/route");
+    const res = await GET(json("GET"), {});
+    expect(Array.isArray(await res.json())).toBe(true);
+  });
+
+  it("POST returns the idea, 201", async () => {
+    ideas.createIdea.mockResolvedValue(idea);
+    const { POST } = await import("./ideas/route");
+    const res = await POST(json("POST", { title: "Idea" }), {});
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ id: "i1", title: "Idea" });
+  });
+
+  it("PATCH accepts a whole Idea, treats missing series as none, returns the idea", async () => {
+    ideas.getIdea.mockResolvedValue(idea);
+    const { PATCH } = await import("./ideas/[id]/route");
+    const res = await PATCH(
+      json("PATCH", {
+        id: "i1",
+        title: "Idea",
+        createdAt: 786_000_000,
+        updatedAt: 786_000_000,
+      }),
+      idParams("i1"),
+    );
+    expect(res.status).toBe(200);
+    expect(ideas.updateIdea).toHaveBeenCalledWith("i1", "Idea", "", {
+      seriesId: null,
+      episodeNumber: null,
+    });
+    expect(await res.json()).toMatchObject({ id: "i1" });
+  });
+
+  it("DELETE is 204", async () => {
+    const { DELETE } = await import("./ideas/[id]/route");
+    const res = await DELETE(json("DELETE"), idParams("i1"));
+    expect(res.status).toBe(204);
+  });
+});
+
+describe("scripts", () => {
+  it("GET list and GET one return bare JSON", async () => {
+    scripts.getScripts.mockResolvedValue([script]);
+    scripts.getScript.mockResolvedValue(script);
+    const list = await (await import("./scripts/route")).GET(json("GET"), {});
+    expect(Array.isArray(await list.json())).toBe(true);
+    const one = await (
+      await import("./scripts/[id]/route")
+    ).GET(json("GET"), idParams("s1"));
+    expect(await one.json()).toMatchObject({ id: "s1", hook: "" });
+  });
+
+  it("PATCH drops non-editable keys from a whole Script and returns it", async () => {
+    scripts.getScript.mockResolvedValue(script);
+    const { PATCH } = await import("./scripts/[id]/route");
+    const res = await PATCH(
+      json("PATCH", { ...script, hook: "New hook", workspaceId: "other" }),
+      idParams("s1"),
+    );
+    expect(res.status).toBe(200);
+    const sent = scripts.updateScript.mock.calls[0][1];
+    expect(sent.hook).toBe("New hook");
+    expect(sent).not.toHaveProperty("id");
+    expect(sent).not.toHaveProperty("updatedAt");
+    expect(sent).not.toHaveProperty("workspaceId");
+    expect(await res.json()).toMatchObject({ id: "s1" });
+  });
+});
+
+describe("pipeline", () => {
+  it("GET returns a bare array", async () => {
+    pipeline.getContentItems.mockResolvedValue([item]);
+    const res = await (await import("./pipeline/route")).GET(json("GET"), {});
+    expect(Array.isArray(await res.json())).toBe(true);
+  });
+
+  it("PATCH {status} returns the ContentItem", async () => {
+    pipeline.getContentItem.mockResolvedValue(item);
+    const { PATCH } = await import("./pipeline/[id]/route");
+    const res = await PATCH(
+      json("PATCH", { status: "filming" }),
+      idParams("c1"),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: "c1", status: "filming" });
+  });
+});
+
+describe("series", () => {
+  it("GET returns a bare array", async () => {
+    series.getSeriesList.mockResolvedValue([{ id: "se1", title: "S" }]);
+    const res = await (await import("./series/route")).GET(json("GET"), {});
+    expect(await res.json()).toEqual([{ id: "se1", title: "S" }]);
+  });
+});
+
+describe("channel routes", () => {
+  const analytics = {
+    channelTitle: "My Channel",
+    currentStats: {
+      subscriberCount: 10,
+      viewCount: 200,
+      videoCount: 3,
+      watchTimeMinutes: 50,
+    },
+    last30Days: [],
+    history: [],
+  };
+  const healthScore = {
+    score: 70,
+    label: "Good",
+    summary: "s",
+    isEstimate: true,
+    type: "pattern",
+    confidence: "medium",
+  };
+
+  it("without a channel: empty dashboard, labeled Insufficient Data, no insights", async () => {
+    channel.loadChannel.mockResolvedValue(null);
+    const dash = await (await import("./dashboard/route")).GET(json("GET"), {});
+    expect(await dash.json()).toEqual({ channelTitle: null, history: [] });
+    const hs = await (
+      await import("./health-score/route")
+    ).GET(json("GET"), {});
+    expect(await hs.json()).toMatchObject({
+      label: "Insufficient Data",
+      type: "fact",
+      confidence: "high",
+    });
+    const coach = await (
+      await import("./coach/insights/route")
+    ).GET(json("GET"), {});
+    expect(await coach.json()).toEqual([]);
+  });
+
+  it("with a channel: one real capture, the labeled score, labeled insights", async () => {
+    channel.loadChannel.mockResolvedValue({ analytics, healthScore });
+    const dash = await (await import("./dashboard/route")).GET(json("GET"), {});
+    const body = await dash.json();
+    expect(body.channelTitle).toBe("My Channel");
+    expect(body.history).toHaveLength(1);
+    expect(body.history[0]).toMatchObject({
+      subscriberCount: 10,
+      viewCount: 200,
+      videoCount: 3,
+    });
+    const hs = await (
+      await import("./health-score/route")
+    ).GET(json("GET"), {});
+    expect(await hs.json()).toMatchObject({ score: 70, type: "pattern" });
+    const coach = await (
+      await import("./coach/insights/route")
+    ).GET(json("GET"), {});
+    const insights = await coach.json();
+    expect(Array.isArray(insights)).toBe(true);
+    for (const i of insights) {
+      expect(i.type).toBeTruthy();
+      expect(i.confidence).toBeTruthy();
+    }
+  });
+});
