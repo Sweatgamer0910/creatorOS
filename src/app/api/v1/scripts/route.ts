@@ -8,12 +8,12 @@ const createSchema = z.object({
   ideaId: z.string().optional(),
 });
 
-// GET /api/v1/scripts
-export const GET = handle(async () => ({ scripts: await getScripts() }));
+// GET /api/v1/scripts -> [Script], most recently edited first
+export const GET = handle(async () => NextResponse.json(await getScripts()));
 
-// POST /api/v1/scripts { title, ideaId? }
+// POST /api/v1/scripts { title, ideaId? } -> Script
 export const POST = handle(async (req) => {
   const body = await jsonBody(req, createSchema);
   const script = await createScript(body.title, body.ideaId);
-  return NextResponse.json({ script }, { status: 201 });
+  return NextResponse.json(script, { status: 201 });
 });

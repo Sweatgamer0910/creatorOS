@@ -5,20 +5,20 @@ import { NextResponse } from "next/server";
 
 const createSchema = z.object({
   title: z.string().trim().min(1).max(300),
-  notes: z.string().max(20_000).default(""),
-  seriesId: z.string().optional(),
-  episodeNumber: z.number().int().positive().optional(),
+  notes: z.string().max(20_000).nullish(),
+  seriesId: z.string().nullish(),
+  episodeNumber: z.number().int().positive().nullish(),
 });
 
-// GET /api/v1/ideas
-export const GET = handle(async () => ({ ideas: await getIdeas() }));
+// GET /api/v1/ideas -> [Idea], newest first
+export const GET = handle(async () => NextResponse.json(await getIdeas()));
 
-// POST /api/v1/ideas { title, notes?, seriesId?, episodeNumber? }
+// POST /api/v1/ideas NewIdea { title, notes?, seriesId?, episodeNumber? } -> Idea
 export const POST = handle(async (req) => {
   const body = await jsonBody(req, createSchema);
-  const idea = await createIdea(body.title, body.notes, {
-    seriesId: body.seriesId,
-    episodeNumber: body.episodeNumber,
+  const idea = await createIdea(body.title, body.notes ?? "", {
+    seriesId: body.seriesId ?? undefined,
+    episodeNumber: body.episodeNumber ?? undefined,
   });
-  return NextResponse.json({ idea }, { status: 201 });
+  return NextResponse.json(idea, { status: 201 });
 });

@@ -38,11 +38,29 @@ export async function createIdea(
   return idea;
 }
 
-export async function updateIdea(id: string, title: string, notes: string) {
+export async function updateIdea(
+  id: string,
+  title: string,
+  notes: string,
+  // Optional so the website's title/notes editor keeps working unchanged.
+  // When passed (the iOS app always sends the whole idea), both fields are
+  // set, and null clears them.
+  series?: { seriesId: string | null; episodeNumber: number | null },
+) {
   const workspaceId = await getWorkspaceId();
+  if (series) {
+    await assertLinksInWorkspace(workspaceId, { seriesId: series.seriesId });
+  }
   const { count } = await prisma.idea.updateMany({
     where: { id, workspaceId },
-    data: { title, notes },
+    data: series
+      ? {
+          title,
+          notes,
+          seriesId: series.seriesId,
+          episodeNumber: series.episodeNumber,
+        }
+      : { title, notes },
   });
   if (count === 0) throw new Error("Not found");
   revalidatePath("/ideas");
@@ -62,6 +80,14 @@ export async function getIdeas() {
   return prisma.idea.findMany({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },
+    include: { series: { select: { id: true, title: true } } },
+  });
+}
+
+export async function getIdea(id: string) {
+  const workspaceId = await getWorkspaceId();
+  return prisma.idea.findFirst({
+    where: { id, workspaceId },
     include: { series: { select: { id: true, title: true } } },
   });
 }
