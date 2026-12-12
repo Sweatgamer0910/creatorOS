@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ChannelAnalytics, DailyDataPoint } from "./types";
 
-async function getAccessToken(userId: string): Promise<string> {
+export async function getAccessToken(userId: string): Promise<string> {
   // better-auth 1.7 selects the account by its own row id (not by
   // provider), so a user with several linked providers can't be handed the
   // wrong token. Scoped to this user, so it can only ever find their own row.

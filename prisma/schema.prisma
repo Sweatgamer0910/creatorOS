@@ -130,8 +130,9 @@ model Workspace {
   contentItems ContentItem[]
   series       Series[]
 
-  videoRooms    VideoRoom[]
-  memoryEntries ChannelMemoryEntry[]
+  videoRooms      VideoRoom[]
+  memoryEntries   ChannelMemoryEntry[]
+  publishedVideos PublishedVideo[]
 
   @@map("workspace")
 }
@@ -162,6 +163,7 @@ model ChannelSnapshot {
   channelId String
   channel   Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
 
+  @@index([channelId, capturedAt])
   @@map("channel_snapshot")
 }
 
@@ -303,7 +305,8 @@ model ContentItem {
   scriptId String?
   script   Script? @relation(fields: [scriptId], references: [id], onDelete: SetNull)
 
-  videoRooms VideoRoom[]
+  videoRooms      VideoRoom[]
+  publishedVideos PublishedVideo[]
 
   @@map("content_item")
 }
@@ -396,4 +399,49 @@ model ChannelMemoryEntry {
 
   @@index([workspaceId, createdAt])
   @@map("channel_memory_entry")
+}
+
+// ===== Published videos (the Analyst) =====
+//
+// YouTube's own public counts for the creator's recent uploads, captured
+// once a day by src/lib/youtube-capture (Inngest cron plus an on-demand
+// refresh). Nothing here is computed. YouTube API Services policy: data is
+// kept at most 30 days, then deleted (pruneOldCaptures), so only videos
+// published in the last 30 days are tracked.
+
+model PublishedVideo {
+  id             String   @id @default(cuid())
+  youtubeVideoId String
+  title          String
+  publishedAt    DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // The pipeline card for this video, matched by exact title when there is
+  // exactly one published card with it.
+  contentItemId String?
+  contentItem   ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+
+  captures VideoCapture[]
+
+  @@unique([workspaceId, youtubeVideoId])
+  @@index([workspaceId, publishedAt])
+  @@map("published_video")
+}
+
+model VideoCapture {
+  id           String   @id @default(cuid())
+  capturedAt   DateTime @default(now())
+  viewCount    Int
+  likeCount    Int?
+  commentCount Int?
+
+  videoId String
+  video   PublishedVideo @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId, capturedAt])
+  @@map("video_capture")
 }
