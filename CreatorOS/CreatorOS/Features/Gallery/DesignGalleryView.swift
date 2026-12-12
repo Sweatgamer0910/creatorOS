@@ -49,6 +49,8 @@ struct DesignGalleryView: View {
                         }
                         .cardSurface(padding: Theme.Space.md, radius: Theme.Radius.md)
                     }
+
+                    TeamGallerySection()
                 }
                 .padding(Theme.Space.base)
             }
@@ -62,4 +64,41 @@ struct DesignGalleryView: View {
     DesignGalleryView()
         .preferredColorScheme(.dark)
         .tint(Theme.Palette.accent)
+}
+
+/// The team's building blocks (DesignSystem/TeamComponents.swift), with
+/// SampleData and the mock engine.
+private struct TeamGallerySection: View {
+    @State private var contributions = Array(SampleData.contributions.prefix(3))
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.lg) {
+            Eyebrow(text: "The team")
+
+            VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                TeammatePresence(teammate: .writer, target: .script(.hook))
+                TeammatePresence(teammate: .packager, activity: "trying titles")
+            }
+
+            StreamingText(
+                text: "Day 30. One graph. And the reason I almost quit on day 11.",
+                isComplete: true
+            )
+            .cardSurface()
+
+            // Accept, Edit and Dismiss work here, so the outcome states and
+            // their haptics can be tried in the canvas.
+            ForEach($contributions) { $contribution in
+                ContributionCard(
+                    contribution: contribution,
+                    isSample: true,
+                    onAccept: { contribution.status = .accepted },
+                    onEdit: { contribution.status = .edited },
+                    onDismiss: { contribution.status = .dismissed }
+                )
+            }
+
+            TeamUnavailableView(availability: .appleIntelligenceOff)
+        }
+    }
 }

@@ -28,10 +28,12 @@ final class IdeaLabModel {
     var errorMessage: String?
 
     private let api: any CreatorAPI
+    private let engine: any TeamEngine
     private var hasLoaded = false
 
-    init(api: any CreatorAPI) {
+    init(api: any CreatorAPI, engine: any TeamEngine = MockTeamEngine()) {
         self.api = api
+        self.engine = engine
     }
 
     // MARK: Loading
@@ -74,6 +76,11 @@ final class IdeaLabModel {
         do {
             let idea = try await api.createIdea(NewIdea(title: title))
             ideas.insert(idea, at: 0)
+            // Every saved idea gets its video room, and the Researcher
+            // starts on a brief in the background.
+            Task { [api, engine] in
+                await TeamDesk.shared.openRoom(for: idea, api: api, engine: engine)
+            }
             // Only clear what was saved, not anything typed while it saved.
             if draftTitle.trimmingCharacters(in: .whitespacesAndNewlines) == title {
                 draftTitle = ""

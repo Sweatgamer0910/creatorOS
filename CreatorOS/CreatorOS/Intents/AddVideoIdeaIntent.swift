@@ -57,8 +57,9 @@ enum IdeaCapture {
                 // import (when the app becomes active) picks it up.
                 await IdeaImporter.shared.importPending(using: api)
             } else {
-                _ = try await api.createIdea(NewIdea(title: title))
+                let idea = try await api.createIdea(NewIdea(title: title))
                 IdeaImporter.shared.noteSavedElsewhere()
+                await TeamDesk.shared.openRoom(for: idea, api: api, engine: TeamEngines.make(api: api))
             }
         } catch {
             throw AddIdeaError.couldNotSave

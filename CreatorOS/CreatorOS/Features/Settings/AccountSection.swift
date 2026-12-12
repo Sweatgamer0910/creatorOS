@@ -54,9 +54,7 @@ struct AccountSection: View {
             Text(footer)
         }
         .disabled(isWorking)
-        .sheet(isPresented: $isShowingSignIn) {
-            SignInView()
-        }
+        .signInSheet(isPresented: $isShowingSignIn)
         .confirmationDialog("Sign out of CreatorOS?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive, action: signOut)
         } message: {

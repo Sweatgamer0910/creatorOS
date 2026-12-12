@@ -95,6 +95,7 @@
 				DesignSystem/Theme.swift,
 				Models/DueDate.swift,
 				Models/Models.swift,
+				Models/ProducerSchedule.swift,
 				Services/AppGroup.swift,
 				Services/WidgetSnapshot.swift,
 			);
@@ -103,7 +104,8 @@
 		D3760F2C30BFB9EE006395CF /* Exceptions for "CreatorOS" folder in "CreatorOS" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				"Icon",
+				"Icon
+",
 				Info.plist,
 			);
 			target = D3760F1D30BFB9EC006395CF /* CreatorOS */;

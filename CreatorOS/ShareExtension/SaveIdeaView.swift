@@ -88,7 +88,7 @@ struct SaveIdeaView: View {
                     .foregroundStyle(Theme.Palette.danger)
             }
 
-            Text("It goes to your Idea Lab the next time you open CreatorOS.")
+            Text("It goes to your Idea Lab the next time you open CreatorOS, and the link and text become the video's research notes. The Researcher reads the text; it never opens links.")
                 .font(Theme.Font.caption)
                 .foregroundStyle(Theme.Palette.textMuted)
         }

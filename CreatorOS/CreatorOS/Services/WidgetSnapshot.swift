@@ -27,14 +27,11 @@ nonisolated struct WidgetSnapshot: Codable, Hashable, Sendable {
     var isSampleData: Bool
     var updatedAt: Date
 
-    /// The unpublished item due soonest; overdue items come first.
+    /// The Producer's next video (ProducerSchedule): the unpublished item
+    /// due soonest, overdue first.
     static func nextVideo(in pipeline: [ContentItem]) -> NextVideo? {
-        pipeline
-            .compactMap { item -> NextVideo? in
-                guard item.status != .published, let due = item.dueDate else { return nil }
-                return NextVideo(title: item.title, stage: item.status, dueDate: due)
-            }
-            .min { $0.dueDate < $1.dueDate }
+        guard let item = ProducerSchedule.nextVideo(in: pipeline), let due = item.dueDate else { return nil }
+        return NextVideo(title: item.title, stage: item.status, dueDate: due)
     }
 
     /// Same content, ignoring when it was written.

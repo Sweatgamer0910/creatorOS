@@ -1,0 +1,377 @@
+//
+//  RoomResearchView.swift
+//  CreatorOS
+//
+//  A video room's research: the brief, the research notes and the room's
+//  activity. Opened from an idea in Idea Lab. The Researcher proposes; the
+//  creator accepts, edits or dismisses, and accepting the brief hands it to
+//  the Writer.
+//
+
+import SwiftUI
+
+struct RoomResearchView: View {
+    let source: RoomResearchModel.Source
+
+    init(idea: Idea) {
+        source = .idea(idea)
+    }
+
+    /// Opens a room directly (from Home's standup or a reminder).
+    init(roomID: VideoRoom.ID, title: String) {
+        source = .room(id: roomID, title: title)
+    }
+
+    @Environment(\.creatorAPI) private var api
+    @Environment(\.teamEngine) private var engine
+    @State private var model: RoomResearchModel?
+
+    var body: some View {
+        Group {
+            if let model {
+                RoomResearchContent(model: model)
+            } else {
+                Theme.Palette.background.ignoresSafeArea()
+            }
+        }
+        .navigationTitle("Video Room")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if model == nil {
+                model = RoomResearchModel(source: source, api: api, engine: engine)
+            }
+        }
+    }
+}
+
+private struct RoomResearchContent: View {
+    @Bindable var model: RoomResearchModel
+    @State private var editing: Contribution?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        content
+            .background(Theme.Palette.background)
+            .task { await model.load() }
+            .onChange(of: TeamDesk.shared.changeCount) {
+                Task { await model.load() }
+            }
+            .sheet(item: $editing) { contribution in
+                ProposalEditorSheet.editing(contribution, model: model)
+            }
+            .alert("Something went wrong", isPresented: isShowingError, presenting: model.errorMessage) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { message in
+                Text(message)
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("Loading the video's room")
+        case .failed(let message):
+            EmptyStateView(
+                systemImage: "exclamationmark.icloud",
+                title: "The room didn't load",
+                message: message,
+                actionTitle: "Try Again",
+                action: { Task { await model.load() } }
+            )
+            .frame(maxHeight: .infinity)
+        case .noRoom:
+            EmptyStateView(
+                systemImage: "door.left.hand.open",
+                title: "This idea doesn't have a room yet",
+                message: "A room is where the team works on one video. Open one and the Researcher will draft a first brief.",
+                actionTitle: "Open a Room",
+                action: { Task { await model.openRoom() } }
+            )
+            .frame(maxHeight: .infinity)
+        case .loaded:
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                    RoomHeader(model: model)
+                    if !model.availability.isReady {
+                        // Once for the whole room, in place of every
+                        // teammate's controls. Rules-based parts (the
+                        // filming checklist) keep working below.
+                        TeamUnavailableView(availability: model.availability)
+                    }
+                    BriefSection(model: model, onEdit: { editing = $0 })
+                    ResearchNotesSection(model: model)
+                    PackagingSection(model: model, onEdit: { editing = $0 })
+                    FilmingSection(model: model, onEdit: { editing = $0 })
+                    ActivitySection(items: model.activity)
+                }
+                .padding(Theme.Space.base)
+                .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.contributions)
+            }
+        }
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+    }
+}
+
+private struct RoomHeader: View {
+    let model: RoomResearchModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            HStack(spacing: Theme.Space.sm) {
+                Eyebrow(text: "Video room")
+                if let stage = model.room?.stage { StageChip(status: stage) }
+            }
+            Text(model.title)
+                .font(Theme.Font.h1)
+                .foregroundStyle(Theme.Palette.text)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+// MARK: - Brief
+
+private struct BriefSection: View {
+    let model: RoomResearchModel
+    let onEdit: (Contribution) -> Void
+
+    private var isDraftingBrief: Bool { model.work?.job == .research(.brief) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            RoomSectionTitle(title: "Brief", systemImage: "doc.plaintext")
+            if let work = model.work, work.job == .research(.brief) {
+                TeammateWorking(work: work)
+            }
+            ForEach(model.briefProposals) { proposal in
+                ContributionCard(
+                    contribution: proposal,
+                    isSample: model.usesSampleAnswers,
+                    onAccept: { accept(proposal) },
+                    onEdit: { onEdit(proposal) },
+                    onDismiss: { Task { await model.decide(proposal, status: .dismissed) } }
+                )
+            }
+            if let brief = model.room?.brief, !brief.isEmpty {
+                CurrentBrief(text: brief)
+            } else if model.briefProposals.isEmpty && !isDraftingBrief {
+                askForBrief
+            }
+            if let failure = model.failure {
+                Label(failure, systemImage: "exclamationmark.triangle")
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.textMuted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var askForBrief: some View {
+        if model.availability.isReady {
+            VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                Text("No brief yet. The Researcher can draft one from the idea, your Channel Memory and the videos you've already published.")
+                    .font(Theme.Font.body)
+                    .foregroundStyle(Theme.Palette.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Ask the Researcher for a Brief", action: model.askForBrief)
+                    .buttonStyle(PrimaryButtonStyle())
+            }
+            .cardSurface()
+        }
+    }
+
+    private func accept(_ proposal: Contribution) {
+        Task {
+            do {
+                try await model.accept(proposal)
+            } catch {
+                model.errorMessage = ChannelMemoryModel.message(for: error)
+            }
+        }
+    }
+}
+
+/// The accepted brief: the creator's now, so no teammate label.
+private struct CurrentBrief: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            Label("Your brief. The Writer works from this.", systemImage: "checkmark.circle")
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.teal)
+            Text(text)
+                .font(Theme.Font.bodyLarge)
+                .foregroundStyle(Theme.Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+}
+
+/// "Researcher is drafting the brief…" with the text arriving line by line.
+struct TeammateWorking: View {
+    let work: TeamDesk.Work
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            TeammatePresence(teammate: work.teammate, activity: work.job.activity, target: work.job.presenceTarget)
+            if let partial = work.partial, let kind = partial.kind, let confidence = partial.confidence {
+                InsightBadge(kind: kind, confidence: confidence)
+            }
+            if let body = work.partial?.body, !body.isEmpty {
+                StreamingText(text: body)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+}
+
+// MARK: - Research notes
+
+private struct ResearchNotesSection: View {
+    let model: RoomResearchModel
+
+    private var notes: [ResearchNote] { model.room?.researchNotes ?? [] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            RoomSectionTitle(title: "Research notes", systemImage: "tray.full")
+            if notes.isEmpty {
+                Text("Share a link or some text to CreatorOS from YouTube or Safari and it lands here. The Researcher reads the text you share. It never opens links or browses the web.")
+                    .font(Theme.Font.body)
+                    .foregroundStyle(Theme.Palette.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(notes) { ResearchNoteRow(note: $0) }
+                summary
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        if let work = model.work, work.job == .research(.summarizeNotes) {
+            TeammateWorking(work: work)
+        } else if let summary = model.latestSummary {
+            ContributionCard(
+                contribution: summary,
+                isSample: model.usesSampleAnswers,
+                acceptTitle: "Got It",
+                allowsEdit: false,
+                onAccept: { Task { await model.decide(summary, status: .accepted) } },
+                onDismiss: { Task { await model.decide(summary, status: .dismissed) } }
+            )
+        } else if model.availability.isReady {
+            Button("Summarize the Notes", systemImage: Teammate.researcher.systemImage, action: model.summarizeNotes)
+                .buttonStyle(SecondaryButtonStyle())
+        }
+    }
+}
+
+private struct ResearchNoteRow: View {
+    let note: ResearchNote
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            if !note.text.isEmpty {
+                Text(note.text)
+                    .font(Theme.Font.bodyLarge)
+                    .foregroundStyle(Theme.Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let link = note.link {
+                Link(destination: link) {
+                    Label(link.host() ?? link.absoluteString, systemImage: "link")
+                        .font(Theme.Font.caption)
+                        .frame(minHeight: Theme.Size.minTapTarget)
+                }
+                .accessibilityHint("Opens in Safari")
+            }
+            Text("Saved \(note.addedAt, format: .dateTime.month().day())")
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+}
+
+// MARK: - Activity
+
+private struct ActivitySection: View {
+    let items: [RoomResearchModel.ActivityItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            RoomSectionTitle(title: "Activity", systemImage: "clock")
+            if items.isEmpty {
+                Text("Nothing yet. What the team does in this room shows up here.")
+                    .font(Theme.Font.body)
+                    .foregroundStyle(Theme.Palette.textMuted)
+            } else {
+                ForEach(items) { ActivityRow(item: $0) }
+            }
+        }
+    }
+}
+
+private struct ActivityRow: View {
+    let item: RoomResearchModel.ActivityItem
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+            Image(systemName: item.isHandoff ? "arrow.right.circle" : item.teammate.systemImage)
+                .foregroundStyle(item.teammate.tint)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(item.text)
+                    .font(Theme.Font.body)
+                    .foregroundStyle(Theme.Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(item.date, format: .relative(presentation: .named))
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.textMuted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct RoomSectionTitle: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .font(Theme.Font.h3)
+            .foregroundStyle(Theme.Palette.text)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+#Preview("Room with notes") {
+    NavigationStack {
+        RoomResearchView(idea: SampleData.ideas[1])
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .environment(\.teamEngine, MockTeamEngine(wordDelay: .milliseconds(30)))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Brief accepted") {
+    NavigationStack {
+        RoomResearchView(idea: SampleData.ideas[0])
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}

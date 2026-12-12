@@ -40,6 +40,37 @@ protocol CreatorAPI: Sendable {
     func dashboardSnapshot() async throws -> DashboardSnapshot
     func coachInsights() async throws -> [CoachInsight]
     func healthScore() async throws -> HealthScore
+
+    // The Analyst
+    /// Published videos with YouTube's captured counts, newest first.
+    func listPublishedVideos() async throws -> [PublishedVideo]
+
+    // The team: Video Rooms
+    /// Most recently updated first.
+    func listRooms() async throws -> [VideoRoom]
+    func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom
+    func updateRoom(_ room: VideoRoom) async throws -> VideoRoom
+    /// Also deletes the room's contributions.
+    func deleteRoom(id: VideoRoom.ID) async throws
+
+    // The team: contributions
+    /// One room's contributions, oldest first (the order they were made).
+    func listContributions(roomID: VideoRoom.ID) async throws -> [Contribution]
+    func createContribution(_ contribution: NewContribution) async throws -> Contribution
+    /// Saves status and body (accept, edit, dismiss). Labels never change.
+    func updateContribution(_ contribution: Contribution) async throws -> Contribution
+    func deleteContribution(id: Contribution.ID) async throws
+
+    // The team: handoffs (the room's activity)
+    /// One room's handoffs, oldest first.
+    func listHandoffs(roomID: VideoRoom.ID) async throws -> [Handoff]
+    func createHandoff(_ handoff: NewHandoff) async throws -> Handoff
+
+    // The team: Channel Memory
+    func listMemory() async throws -> [ChannelMemoryEntry]
+    func createMemoryEntry(_ entry: NewMemoryEntry) async throws -> ChannelMemoryEntry
+    func updateMemoryEntry(_ entry: ChannelMemoryEntry) async throws -> ChannelMemoryEntry
+    func deleteMemoryEntry(id: ChannelMemoryEntry.ID) async throws
 }
 
 nonisolated enum CreatorAPIError: LocalizedError, Equatable {
@@ -51,6 +82,9 @@ nonisolated enum CreatorAPIError: LocalizedError, Equatable {
     case server(status: Int)
     /// The server answered with something the app couldn't read.
     case unexpectedResponse
+    /// The backend doesn't have this route yet (the team's rooms,
+    /// contributions and Channel Memory).
+    case notAvailableYet
 
     var errorDescription: String? {
         switch self {
@@ -60,6 +94,7 @@ nonisolated enum CreatorAPIError: LocalizedError, Equatable {
         case .offline: "You're offline. Check your connection and try again."
         case .server: "CreatorOS is having trouble right now. Try again in a moment."
         case .unexpectedResponse: "Something went wrong talking to CreatorOS. Try again."
+        case .notAvailableYet: "This part of CreatorOS isn't available for your account yet."
         }
     }
 }
@@ -87,14 +122,26 @@ actor MockCreatorAPI: CreatorAPI {
     private var ideas: [Idea]
     private var scripts: [Script]
     private var pipeline: [ContentItem]
+    private var rooms: [VideoRoom]
+    private var contributions: [Contribution]
+    private var handoffs: [Handoff]
+    private var memory: [ChannelMemoryEntry]
 
-    /// Pass `.zero` latency for previews and tests, and `ideas: []` to see
-    /// empty states.
-    init(latency: Duration = .milliseconds(350), ideas: [Idea] = SampleData.ideas) {
+    /// Pass `.zero` latency for previews and tests, and `ideas: []` or
+    /// `memory: []` to see empty states.
+    init(
+        latency: Duration = .milliseconds(350),
+        ideas: [Idea] = SampleData.ideas,
+        memory: [ChannelMemoryEntry] = SampleData.channelMemory
+    ) {
         self.latency = latency
         self.ideas = ideas
         scripts = SampleData.scripts
         pipeline = SampleData.pipeline
+        rooms = SampleData.rooms
+        contributions = SampleData.contributions
+        handoffs = SampleData.handoffs
+        self.memory = memory
     }
 
     // MARK: Idea Lab
@@ -201,9 +248,181 @@ actor MockCreatorAPI: CreatorAPI {
         return SampleData.insights
     }
 
+    func listPublishedVideos() async throws -> [PublishedVideo] {
+        try await simulateNetwork()
+        return SampleData.publishedVideos.sorted { $0.publishedAt > $1.publishedAt }
+    }
+
     func healthScore() async throws -> HealthScore {
         try await simulateNetwork()
         return SampleData.healthScore
+    }
+
+    // MARK: The team: Video Rooms
+
+    func listRooms() async throws -> [VideoRoom] {
+        try await simulateNetwork()
+        return rooms.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    func createRoom(_ newRoom: NewVideoRoom) async throws -> VideoRoom {
+        try await simulateNetwork()
+        let now = Date.now
+        let room = VideoRoom(
+            id: UUID().uuidString,
+            title: try Self.validatedTitle(newRoom.title),
+            stage: newRoom.stage,
+            ideaID: newRoom.ideaID,
+            scriptID: newRoom.scriptID,
+            contentItemID: newRoom.contentItemID,
+            brief: newRoom.brief,
+            titleOptions: [],
+            shotList: [],
+            createdAt: now,
+            updatedAt: now,
+            researchNotes: newRoom.researchNotes
+        )
+        rooms.append(room)
+        return room
+    }
+
+    func updateRoom(_ room: VideoRoom) async throws -> VideoRoom {
+        try await simulateNetwork()
+        guard let index = rooms.firstIndex(where: { $0.id == room.id }) else {
+            throw CreatorAPIError.notFound
+        }
+        var stored = room
+        stored.title = try Self.validatedTitle(room.title)
+        stored.updatedAt = .now
+        rooms[index] = stored
+        return stored
+    }
+
+    func deleteRoom(id: VideoRoom.ID) async throws {
+        try await simulateNetwork()
+        guard let index = rooms.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        rooms.remove(at: index)
+        contributions.removeAll { $0.roomID == id }
+        handoffs.removeAll { $0.roomID == id }
+    }
+
+    // MARK: The team: handoffs
+
+    func listHandoffs(roomID: VideoRoom.ID) async throws -> [Handoff] {
+        try await simulateNetwork()
+        guard rooms.contains(where: { $0.id == roomID }) else {
+            throw CreatorAPIError.notFound
+        }
+        return handoffs.filter { $0.roomID == roomID }.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func createHandoff(_ new: NewHandoff) async throws -> Handoff {
+        try await simulateNetwork()
+        guard rooms.contains(where: { $0.id == new.roomID }) else {
+            throw CreatorAPIError.notFound
+        }
+        let handoff = Handoff(
+            id: UUID().uuidString, roomID: new.roomID,
+            from: new.from, to: new.to, target: new.target, createdAt: .now
+        )
+        handoffs.append(handoff)
+        return handoff
+    }
+
+    // MARK: The team: contributions
+
+    func listContributions(roomID: VideoRoom.ID) async throws -> [Contribution] {
+        try await simulateNetwork()
+        guard rooms.contains(where: { $0.id == roomID }) else {
+            throw CreatorAPIError.notFound
+        }
+        return contributions
+            .filter { $0.roomID == roomID }
+            .sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func createContribution(_ new: NewContribution) async throws -> Contribution {
+        try await simulateNetwork()
+        guard rooms.contains(where: { $0.id == new.roomID }) else {
+            throw CreatorAPIError.notFound
+        }
+        // Contribution's initializer applies the evidence rule to the labels.
+        let contribution = Contribution(
+            id: UUID().uuidString,
+            roomID: new.roomID,
+            author: new.author,
+            kind: new.kind,
+            confidence: new.confidence,
+            evidence: new.evidence,
+            body: try Self.validatedText(new.body),
+            target: new.target,
+            createdAt: .now
+        )
+        contributions.append(contribution)
+        return contribution
+    }
+
+    func updateContribution(_ contribution: Contribution) async throws -> Contribution {
+        try await simulateNetwork()
+        guard let index = contributions.firstIndex(where: { $0.id == contribution.id }) else {
+            throw CreatorAPIError.notFound
+        }
+        // Only the creator's decision and wording change; who said it, the
+        // labels and the evidence stay as they were proposed.
+        var stored = contributions[index]
+        stored.body = try Self.validatedText(contribution.body)
+        stored.status = contribution.status
+        contributions[index] = stored
+        return stored
+    }
+
+    func deleteContribution(id: Contribution.ID) async throws {
+        try await simulateNetwork()
+        guard let index = contributions.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        contributions.remove(at: index)
+    }
+
+    // MARK: The team: Channel Memory
+
+    func listMemory() async throws -> [ChannelMemoryEntry] {
+        try await simulateNetwork()
+        return memory.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func createMemoryEntry(_ new: NewMemoryEntry) async throws -> ChannelMemoryEntry {
+        try await simulateNetwork()
+        let entry = ChannelMemoryEntry(
+            id: UUID().uuidString,
+            category: new.category,
+            text: try Self.validatedText(new.text),
+            source: new.source,
+            createdAt: .now
+        )
+        memory.append(entry)
+        return entry
+    }
+
+    func updateMemoryEntry(_ entry: ChannelMemoryEntry) async throws -> ChannelMemoryEntry {
+        try await simulateNetwork()
+        guard let index = memory.firstIndex(where: { $0.id == entry.id }) else {
+            throw CreatorAPIError.notFound
+        }
+        var stored = entry
+        stored.text = try Self.validatedText(entry.text)
+        memory[index] = stored
+        return stored
+    }
+
+    func deleteMemoryEntry(id: ChannelMemoryEntry.ID) async throws {
+        try await simulateNetwork()
+        guard let index = memory.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        memory.remove(at: index)
     }
 
     // MARK: Helpers
@@ -222,6 +441,15 @@ actor MockCreatorAPI: CreatorAPI {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw CreatorAPIError.invalid("Give it a title first.")
+        }
+        return trimmed
+    }
+
+    /// Bodies and memory entries can't be blank either.
+    private nonisolated static func validatedText(_ text: String) throws -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw CreatorAPIError.invalid("Write something first.")
         }
         return trimmed
     }

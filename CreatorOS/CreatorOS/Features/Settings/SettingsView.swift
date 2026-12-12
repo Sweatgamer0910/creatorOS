@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
     @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
     @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
+    @AppStorage(FeatureFlags.privateCloudComputeKey) private var usesPrivateCloud = false
     @AppStorage(Reminders.enabledKey) private var usesReminders = false
     @State private var method = AppLock.currentMethod()
     @State private var isConfirmingChange = false
@@ -31,6 +32,7 @@ struct SettingsView: View {
 
     private enum Route: Hashable {
         case account
+        case channelMemory
     }
 
     var body: some View {
@@ -38,6 +40,7 @@ struct SettingsView: View {
             List {
                 securitySection
                 notificationsSection
+                teamSection
                 labsSection
                 AccountSection(showWebAccount: { path.append(Route.account) })
             }
@@ -45,10 +48,15 @@ struct SettingsView: View {
             .background(Theme.Palette.background)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: Route.self) { _ in
-                OwnedWebPageView(url: AppConfig.settingsURL)
-                    .navigationTitle("Account")
-                    .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .account:
+                    OwnedWebPageView(url: AppConfig.settingsURL)
+                        .navigationTitle("Account")
+                        .navigationBarTitleDisplayMode(.inline)
+                case .channelMemory:
+                    ChannelMemoryView()
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -75,6 +83,18 @@ struct SettingsView: View {
         .sensoryFeedback(.selection, trigger: usesNativeCoach)
     }
 
+    private var teamSection: some View {
+        Section {
+            NavigationLink(value: Route.channelMemory) {
+                Label("Channel Memory", systemImage: "brain")
+            }
+        } header: {
+            Text("Your team")
+        } footer: {
+            Text("What every teammate knows about your channel. You can see, change or delete all of it.")
+        }
+    }
+
     private var labsSection: some View {
         Section {
             Toggle(isOn: $usesNativeHome) {
@@ -88,6 +108,13 @@ struct SettingsView: View {
             }
             Toggle(isOn: $usesNativeCoach) {
                 Label("Native Coach (beta)", systemImage: AppTab.coach.systemImage)
+            }
+            // Hidden until the build switch is on (it needs the paid
+            // developer program and the Private Cloud Compute entitlement).
+            if FeatureFlags.privateCloudComputeBuildEnabled {
+                Toggle(isOn: $usesPrivateCloud) {
+                    Label("Longer drafts with Private Cloud Compute", systemImage: "cloud")
+                }
             }
         } header: {
             Text("Labs")

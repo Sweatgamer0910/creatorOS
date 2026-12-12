@@ -2,7 +2,8 @@
 //  CoachModel.swift
 //  CreatorOS
 //
-//  The Growth Coach feed: rule-based insights, each one labeled.
+//  The Analyst's screen (the Coach tab): published videos with YouTube's
+//  own counts, and the rule-based channel insights, each one labeled.
 //
 
 import Foundation
@@ -18,6 +19,10 @@ final class CoachModel {
     }
 
     private(set) var insights: [CoachInsight] = []
+    /// Newest first.
+    private(set) var videos: [PublishedVideo] = []
+    /// Why videos couldn't load, while insights still did.
+    private(set) var videosMessage: String?
     private(set) var phase: Phase = .loading
     /// A refresh that failed while insights were already showing.
     var errorMessage: String?
@@ -36,7 +41,16 @@ final class CoachModel {
 
     func load() async {
         do {
-            insights = try await api.coachInsights()
+            async let loadedInsights = api.coachInsights()
+            async let loadedVideos = api.listPublishedVideos()
+            insights = try await loadedInsights
+            do {
+                videos = try await loadedVideos
+                videosMessage = nil
+            } catch {
+                videos = []
+                videosMessage = ChannelMemoryModel.message(for: error)
+            }
             phase = .loaded
             hasLoaded = true
         } catch is CancellationError {

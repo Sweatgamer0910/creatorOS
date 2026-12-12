@@ -11,6 +11,7 @@ import SwiftUI
 
 struct IdeaLabView: View {
     @Environment(\.creatorAPI) private var api
+    @Environment(\.teamEngine) private var engine
     @State private var model: IdeaLabModel?
 
     var body: some View {
@@ -25,7 +26,7 @@ struct IdeaLabView: View {
             // Created here, not in init, because the API comes from the
             // environment and init would rebuild the model on every render.
             if model == nil {
-                model = IdeaLabModel(api: api)
+                model = IdeaLabModel(api: api, engine: engine)
             }
         }
     }
@@ -35,6 +36,7 @@ private struct IdeaList: View {
     @Bindable var model: IdeaLabModel
 
     @State private var editing: Idea?
+    @State private var researching: Idea?
     @State private var pendingDelete: Idea?
     @FocusState private var isCaptureFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -60,6 +62,9 @@ private struct IdeaList: View {
             Task { await model.load() }
         }
         .animation(reduceMotion ? nil : Theme.Motion.snappy, value: model.ideas)
+        .navigationDestination(item: $researching) { idea in
+            RoomResearchView(idea: idea)
+        }
         .sheet(item: $editing) { idea in
             IdeaEditorSheet(
                 idea: idea,
@@ -108,7 +113,7 @@ private struct IdeaList: View {
             EmptyStateView(
                 systemImage: "lightbulb",
                 title: "Your next video starts here",
-                message: "Type an idea above and press Return to save it. Tap an idea to add notes or put it in a series, and swipe left to delete."
+                message: "Type an idea above and press Return to save it. Tap an idea to add notes or put it in a series. Swipe right to open its video room, and left to delete."
             )
             .listRowBackground(Color.clear)
         case .loaded:
@@ -123,6 +128,18 @@ private struct IdeaList: View {
                     editing = idea
                 } label: {
                     IdeaRow(idea: idea, seriesLabel: model.seriesLabel(for: idea))
+                }
+                .swipeActions(edge: .leading) {
+                    Button {
+                        researching = idea
+                    } label: {
+                        Label("Room", systemImage: "door.left.hand.open")
+                    }
+                    .tint(Theme.Palette.Team.researcher)
+                }
+                .contextMenu {
+                    Button("Open Video Room", systemImage: "door.left.hand.open") { researching = idea }
+                    Button("Edit Idea", systemImage: "pencil") { editing = idea }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     // No destructive role: that would animate the row away

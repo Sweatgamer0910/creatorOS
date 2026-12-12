@@ -47,6 +47,11 @@ final class ScriptEditorModel {
         focusedSection = focusedSection == section ? nil : section
     }
 
+    /// Brings one section into focus (the Writer's Edit uses this).
+    func focus(on section: ScriptSection) {
+        focusedSection = section
+    }
+
     func exitFocus() {
         focusedSection = nil
     }

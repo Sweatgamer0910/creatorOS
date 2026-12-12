@@ -34,11 +34,17 @@ final class IdeaImporter {
         defer { isImporting = false }
 
         var saved = 0
+        let engine = TeamEngines.make(api: api)
         for (file, queued) in IdeaInbox.pending() {
             do {
-                _ = try await api.createIdea(NewIdea(title: queued.title, notes: queued.ideaNotes))
+                let idea = try await api.createIdea(NewIdea(title: queued.title, notes: queued.ideaNotes))
                 IdeaInbox.remove(file)
                 saved += 1
+                // The video gets its room; what was shared becomes its
+                // research notes for the Researcher.
+                await TeamDesk.shared.openRoom(
+                    for: idea, notes: Self.researchNotes(from: queued), api: api, engine: engine
+                )
             } catch {
                 // Offline, cancelled, or rejected: keep it for the next try.
                 continue
@@ -47,5 +53,13 @@ final class IdeaImporter {
         if saved > 0 {
             importCount += 1
         }
+    }
+
+    /// The shared text and link as one research note, or none for a plain
+    /// title (Siri, or a share with nothing else in it).
+    private static func researchNotes(from queued: QueuedIdea) -> [ResearchNote] {
+        let text = queued.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !text.isEmpty || queued.link != nil else { return [] }
+        return [ResearchNote(text: text, link: queued.link, addedAt: queued.sharedAt)]
     }
 }

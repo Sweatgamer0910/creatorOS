@@ -36,6 +36,18 @@ enum Theme {
         /// Text placed on the amber accent (buttons).
         static let onAccent = Color.black
         static let danger = Color(hex: 0xF87171)
+
+        /// One quiet tint per teammate (see `Teammate.tint`). Soft pastels
+        /// that sit back on dark surfaces and stay clear of amber (primary
+        /// actions), teal (positive trends) and danger.
+        enum Team {
+            static let writer = Color(hex: 0xC4B5FD)
+            static let researcher = Color(hex: 0x7DD3FC)
+            static let packager = Color(hex: 0xF9A8D4)
+            static let director = Color(hex: 0xD9F99D)
+            static let producer = Color(hex: 0xE7D3B0)
+            static let analyst = Color(hex: 0xCBD5E1)
+        }
     }
 
     // MARK: Spacing (design-tokens.ts `spacing`)
@@ -76,12 +88,22 @@ enum Theme {
         /// Height of a sparkline chart in a card.
         static let sparklineHeight: CGFloat = 44
         static let sparklineStroke: CGFloat = 2
+        /// The Analyst's chart of a video's captured views.
+        static let captureChartHeight: CGFloat = 120
+        /// Dots marking each real capture on that chart.
+        static let captureDot: CGFloat = 18
         /// The Health Score ring: diameter and stroke width.
         static let scoreRing: CGFloat = 96
         static let scoreRingStroke: CGFloat = 10
         /// The smaller ring in the medium home screen widget.
         static let scoreRingCompact: CGFloat = 64
         static let scoreRingCompactStroke: CGFloat = 7
+        /// The circular teammate glyph on contribution cards.
+        static let teammateGlyph: CGFloat = 28
+        /// How soft a streamed line starts before it settles ("ink settle").
+        static let inkBlur: CGFloat = 3
+        /// The thin rule down the side of a teammate's margin notes.
+        static let marginRule: CGFloat = 2
     }
 
     // MARK: Teleprompter
@@ -144,6 +166,13 @@ enum Theme {
         static let soft = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.6)
         /// Default for taps, toggles and list changes.
         static let snappy = Animation.snappy(duration: 0.25)
+
+        /// One sweep of the presence pill's shimmer ("Writer is drafting…").
+        static let shimmer: Double = 1.8
+        /// One breath of the presence pill's fade, used under Reduce Motion.
+        static let breathe: Double = 1.4
+        /// The lowest opacity the Reduce Motion fade reaches.
+        static let breatheFloor: Double = 0.55
 
         /// Respect Reduce Motion: pass the environment value in.
         static func standard(reduceMotion: Bool) -> Animation {

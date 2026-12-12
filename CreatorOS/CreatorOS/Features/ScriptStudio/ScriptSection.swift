@@ -2,56 +2,14 @@
 //  ScriptSection.swift
 //  CreatorOS
 //
-//  The four parts of every script, in reading order, plus word counts and
-//  the read-time estimate shared by Script Studio and the Teleprompter.
+//  Word counts and the read-time estimate shared by Script Studio and the
+//  Teleprompter. The ScriptSection enum itself lives in Models.swift, since
+//  team contributions can target a section.
 //
 
 import Foundation
 
-enum ScriptSection: String, CaseIterable, Identifiable {
-    case hook, intro, body, outro
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .hook: "Hook"
-        case .intro: "Intro"
-        case .body: "Body"
-        case .outro: "Outro"
-        }
-    }
-
-    /// Placeholder that teaches what the section is for.
-    var prompt: String {
-        switch self {
-        case .hook: "The first few seconds. Why should they keep watching?"
-        case .intro: "Set up the promise of the video."
-        case .body: "The main content, point by point."
-        case .outro: "Wrap up and tell them what to do next."
-        }
-    }
-
-    var text: WritableKeyPath<Script, String> {
-        switch self {
-        case .hook: \.hook
-        case .intro: \.intro
-        case .body: \.body
-        case .outro: \.outro
-        }
-    }
-
-    var isComplete: WritableKeyPath<Script, Bool> {
-        switch self {
-        case .hook: \.hookComplete
-        case .intro: \.introComplete
-        case .body: \.bodyComplete
-        case .outro: \.outroComplete
-        }
-    }
-}
-
-extension Script {
+nonisolated extension Script {
     static func wordCount(of text: String) -> Int {
         text.split(whereSeparator: \.isWhitespace).count
     }

@@ -58,11 +58,9 @@ final class HomeModel {
         }
     }
 
-    /// The unpublished item with the earliest due date. Overdue items come
-    /// first, since they need attention most.
+    /// The Producer's next video, the same one the widget shows: the
+    /// unpublished item due soonest, overdue first.
     var nextUp: ContentItem? {
-        pipeline
-            .filter { $0.status != .published && $0.dueDate != nil }
-            .min { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        ProducerSchedule.nextVideo(in: pipeline)
     }
 }

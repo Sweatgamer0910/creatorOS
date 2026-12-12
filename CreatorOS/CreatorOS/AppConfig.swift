@@ -79,13 +79,24 @@ enum AppConfig {
 /// Switches for native screens that are still in beta. Each one defaults to
 /// off, so the web version stays what people see until the native one is
 /// backed by the real API. Stored in UserDefaults (bind with @AppStorage).
-enum FeatureFlags {
+nonisolated enum FeatureFlags {
     /// Ideas tab shows the native Idea Lab instead of /ideas.
     static let nativeIdeaLabKey = "nativeIdeaLabEnabled"
     /// Scripts tab shows the native Script Studio instead of /scripts.
     static let nativeScriptStudioKey = "nativeScriptStudioEnabled"
     /// Home tab shows the native Home instead of /dashboard.
     static let nativeHomeKey = "nativeHomeEnabled"
-    /// Coach tab shows the native Growth Coach instead of /coach.
+    /// Coach tab shows the native Analyst instead of /coach.
     static let nativeCoachKey = "nativeCoachEnabled"
+
+    /// Build switch for Private Cloud Compute (iOS 27+): the Writer and
+    /// Researcher draft on Apple's servers for longer drafts, falling back
+    /// to the on-device model. OFF. Turning it on needs the paid Apple
+    /// Developer Program ($99/yr), the App Store Small Business Program and
+    /// the managed `com.apple.developer.private-cloud-compute` entitlement.
+    /// Ask Ayaan before changing this. While false, the Labs toggle below is
+    /// hidden and nothing ever reaches Private Cloud Compute.
+    static let privateCloudComputeBuildEnabled = false
+    /// The user's Labs toggle, read only when the build switch is on.
+    static let privateCloudComputeKey = "privateCloudComputeEnabled"
 }

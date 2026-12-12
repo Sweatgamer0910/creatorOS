@@ -111,6 +111,58 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("GET", "health-score")
     }
 
+    // MARK: The Analyst (not live yet)
+    //
+    // TODO: GET /videos/published -> [PublishedVideo], newest first: each
+    // video's YouTube id, title, publishedAt, optional contentItemId, and
+    // the server's captures of YouTube's public counts ({capturedAt,
+    // viewCount, likeCount?, commentCount?}), daily for at least the first
+    // eight days so the 7-day comparison has a real day-7 number.
+
+    func listPublishedVideos() async throws -> [PublishedVideo] {
+        throw CreatorAPIError.notAvailableYet
+    }
+
+    // MARK: The team (not live yet)
+    //
+    // TODO: Wire these to the backend once project Claude defines the routes
+    // (Video Rooms, contributions, Channel Memory) in the web repo. Expected
+    // shape, matching the rest of /api/v1:
+    //   /rooms, /rooms/{id}, /rooms/{id}/contributions, /contributions/{id},
+    //   /rooms/{id}/handoffs, /memory, /memory/{id}
+    // Bodies and responses are the Models.swift types; Contribution decoding
+    // already applies the evidence rule. Rooms carry `researchNotes`
+    // ({id, text, link?, addedAt}) and decode fine without it. Until then every call throws
+    // `notAvailableYet`, so signed-in screens say so instead of faking data.
+
+    func listRooms() async throws -> [VideoRoom] { throw CreatorAPIError.notAvailableYet }
+    func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom { throw CreatorAPIError.notAvailableYet }
+    func updateRoom(_ room: VideoRoom) async throws -> VideoRoom { throw CreatorAPIError.notAvailableYet }
+    func deleteRoom(id: VideoRoom.ID) async throws { throw CreatorAPIError.notAvailableYet }
+
+    func listContributions(roomID: VideoRoom.ID) async throws -> [Contribution] {
+        throw CreatorAPIError.notAvailableYet
+    }
+    func createContribution(_ contribution: NewContribution) async throws -> Contribution {
+        throw CreatorAPIError.notAvailableYet
+    }
+    func updateContribution(_ contribution: Contribution) async throws -> Contribution {
+        throw CreatorAPIError.notAvailableYet
+    }
+    func deleteContribution(id: Contribution.ID) async throws { throw CreatorAPIError.notAvailableYet }
+
+    func listHandoffs(roomID: VideoRoom.ID) async throws -> [Handoff] { throw CreatorAPIError.notAvailableYet }
+    func createHandoff(_ handoff: NewHandoff) async throws -> Handoff { throw CreatorAPIError.notAvailableYet }
+
+    func listMemory() async throws -> [ChannelMemoryEntry] { throw CreatorAPIError.notAvailableYet }
+    func createMemoryEntry(_ entry: NewMemoryEntry) async throws -> ChannelMemoryEntry {
+        throw CreatorAPIError.notAvailableYet
+    }
+    func updateMemoryEntry(_ entry: ChannelMemoryEntry) async throws -> ChannelMemoryEntry {
+        throw CreatorAPIError.notAvailableYet
+    }
+    func deleteMemoryEntry(id: ChannelMemoryEntry.ID) async throws { throw CreatorAPIError.notAvailableYet }
+
     // MARK: Transport
 
     private struct StatusChange: Encodable {

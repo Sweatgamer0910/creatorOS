@@ -1,0 +1,297 @@
+//
+//  RoomResearchModel.swift
+//  CreatorOS
+//
+//  One video room's research: its brief (and the Researcher's proposals),
+//  research notes, and the activity of who did what. Reloads whenever the
+//  TeamDesk finishes something for this room.
+//
+
+import Foundation
+
+@Observable
+@MainActor
+final class RoomResearchModel {
+
+    enum Phase: Equatable {
+        case loading
+        /// The idea has no room yet (saved before rooms existed).
+        case noRoom
+        case loaded
+        case failed(String)
+    }
+
+    /// One line in the room's activity, newest first.
+    struct ActivityItem: Identifiable {
+        let id: String
+        let teammate: Teammate
+        let text: String
+        let date: Date
+        let isHandoff: Bool
+    }
+
+    /// What the room was opened from: an idea (Idea Lab), or the room
+    /// itself (Home's standup, a reminder).
+    enum Source: Hashable {
+        case idea(Idea)
+        case room(id: VideoRoom.ID, title: String)
+    }
+
+    let source: Source
+    private(set) var phase: Phase = .loading
+    private(set) var room: VideoRoom?
+    private(set) var contributions: [Contribution] = []
+    private(set) var handoffs: [Handoff] = []
+    /// The script this room films, if one has been written.
+    private(set) var script: Script?
+    var errorMessage: String?
+
+    private let api: any CreatorAPI
+    private let engine: any TeamEngine
+    private let desk: TeamDesk
+
+    /// `desk` defaults to the shared one; a nil default (resolved here)
+    /// keeps the main-actor singleton out of the default argument.
+    init(source: Source, api: any CreatorAPI, engine: any TeamEngine, desk: TeamDesk? = nil) {
+        self.source = source
+        self.api = api
+        self.engine = engine
+        self.desk = desk ?? .shared
+    }
+
+    convenience init(idea: Idea, api: any CreatorAPI, engine: any TeamEngine, desk: TeamDesk? = nil) {
+        self.init(source: .idea(idea), api: api, engine: engine, desk: desk)
+    }
+
+    /// The room's title, or what it was opened with until it loads.
+    var title: String {
+        if let room { return room.title }
+        return switch source {
+        case .idea(let idea): idea.title
+        case .room(_, let title): title
+        }
+    }
+
+    var availability: TeamAvailability { engine.availability }
+    var usesSampleAnswers: Bool { engine.usesSampleAnswers }
+
+    /// The Researcher's job in progress in this room, if any.
+    var work: TeamDesk.Work? { room.flatMap { desk.working[$0.id] } }
+    var failure: String? { room.flatMap { desk.failures[$0.id] } }
+
+    /// Brief proposals still waiting for a decision, newest first.
+    var briefProposals: [Contribution] {
+        contributions.filter { $0.target == .brief && $0.status == .proposed }.reversed()
+    }
+
+    /// The newest summary of the research notes.
+    var latestSummary: Contribution? {
+        contributions.last { $0.target == .researchNotes && $0.status != .dismissed }
+    }
+
+    var activity: [ActivityItem] {
+        let proposals = contributions.map { contribution in
+            ActivityItem(
+                id: contribution.id,
+                teammate: contribution.author,
+                text: Self.describe(contribution),
+                date: contribution.createdAt,
+                isHandoff: false
+            )
+        }
+        let passes = handoffs.map {
+            ActivityItem(id: $0.id, teammate: $0.from, text: $0.summary, date: $0.createdAt, isHandoff: true)
+        }
+        return (proposals + passes).sorted { $0.date > $1.date }
+    }
+
+    private static func describe(_ contribution: Contribution) -> String {
+        let what = contribution.target == .researchNotes
+            ? "summarized the research notes"
+            : "proposed the \(contribution.target.label.lowercased())"
+        let outcome = switch contribution.status {
+        case .proposed: ""
+        case .accepted: contribution.target == .researchNotes ? ". You read it." : ". You accepted it."
+        case .edited: ". You accepted it with edits."
+        case .dismissed: ". You dismissed it."
+        }
+        return "\(contribution.author.roleName) \(what)\(outcome)"
+    }
+
+    // MARK: Loading
+
+    func load() async {
+        do {
+            let rooms = try await api.listRooms()
+            let match: VideoRoom? = switch source {
+            case .idea(let idea): rooms.first { $0.ideaID == idea.id }
+            case .room(let id, _): rooms.first { $0.id == id }
+            }
+            guard let found = match else {
+                if case .room = source {
+                    phase = .failed("This room isn't available anymore.")
+                    return
+                }
+                room = nil
+                phase = .noRoom
+                return
+            }
+            async let loadedContributions = api.listContributions(roomID: found.id)
+            async let loadedHandoffs = api.listHandoffs(roomID: found.id)
+            (contributions, handoffs) = try await (loadedContributions, loadedHandoffs)
+            // A missing script isn't an error: the room just hasn't got one yet.
+            script = try? await TeamDesk.script(for: found, api: api)
+            room = found
+            phase = .loaded
+        } catch is CancellationError {
+            // The screen went away; keep what's shown.
+        } catch {
+            if phase == .loaded {
+                errorMessage = ChannelMemoryModel.message(for: error)
+            } else {
+                phase = .failed(ChannelMemoryModel.message(for: error))
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    /// For ideas saved before rooms existed.
+    func openRoom() async {
+        guard case .idea(let idea) = source else { return }
+        phase = .loading
+        if await desk.openRoom(for: idea, api: api, engine: engine) == nil {
+            phase = .failed("The video's room couldn't be created. Try again.")
+            return
+        }
+        await load()
+    }
+
+    func askForBrief() { enqueue(.research(.brief)) }
+
+    // MARK: Director
+
+    func askForShots() {
+        guard let room else { return }
+        desk.enqueueShotList(roomID: room.id, api: api, engine: engine)
+    }
+
+    func acceptShots(_ contribution: Contribution, editedText: String? = nil) async throws {
+        do {
+            try await desk.acceptShots(contribution, editedText: editedText, api: api)
+            await load()
+        } catch {
+            Haptics.error()
+            throw error
+        }
+    }
+
+    var shots: [Shot] { (room?.shotList ?? []).map(Shot.init(parsing:)) }
+
+    /// The saved checklist, or (until the creator changes it) the one the
+    /// rules build from the script and shot list.
+    var checklist: [ChecklistItem] {
+        if let saved = room?.filmingChecklist, !saved.isEmpty { return saved }
+        return FilmingChecklist.items(script: script, shotLines: room?.shotList ?? []).map {
+            ChecklistItem(id: "rule-\($0)", text: $0)
+        }
+    }
+
+    /// True once the creator has changed the checklist. Until then it
+    /// follows the rules on its own as the script and shots change.
+    var isChecklistSaved: Bool { room?.filmingChecklist.isEmpty == false }
+
+    /// Adds anything the rules now call for that isn't on the saved list,
+    /// keeping the creator's own items and ticks.
+    func rebuildChecklist() async {
+        guard let saved = room?.filmingChecklist, !saved.isEmpty else { return }
+        let existing = Set(saved.map(\.text))
+        let added = FilmingChecklist.items(script: script, shotLines: room?.shotList ?? [])
+            .filter { !existing.contains($0) }
+            .map { ChecklistItem(text: $0) }
+        guard !added.isEmpty else { return }
+        await saveChecklist(saved + added)
+    }
+
+    func toggle(_ item: ChecklistItem) async {
+        var items = checklist
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].isDone.toggle()
+        await saveChecklist(items)
+    }
+
+    func saveChecklist(_ items: [ChecklistItem]) async {
+        guard var updated = room else { return }
+        // Rule ids become real ones once saved.
+        updated.filmingChecklist = items.map {
+            $0.id.hasPrefix("rule-") ? ChecklistItem(text: $0.text, isDone: $0.isDone) : $0
+        }
+        await save(updated)
+    }
+
+    func saveShotList(_ lines: [String]) async {
+        guard var updated = room else { return }
+        updated.shotList = lines
+        await save(updated)
+    }
+
+    /// Shows the change right away and puts it back if the save fails.
+    private func save(_ updated: VideoRoom) async {
+        let previous = room
+        room = updated
+        do {
+            room = try await desk.saveRoom(updated, api: api)
+        } catch {
+            room = previous
+            errorMessage = ChannelMemoryModel.message(for: error)
+            Haptics.error()
+        }
+    }
+    func summarizeNotes() { enqueue(.research(.summarizeNotes)) }
+    func askForTitles() { enqueue(.packaging(.titles)) }
+    func askForThumbnailBrief() { enqueue(.packaging(.thumbnailBrief)) }
+
+    private func enqueue(_ job: TeamJob) {
+        guard let room else { return }
+        desk.enqueue(job, roomID: room.id, api: api, engine: engine)
+    }
+
+    /// Keeps a title, or makes a thumbnail brief the room's. Throws so an
+    /// edit sheet can show the error itself.
+    func acceptPackaging(_ contribution: Contribution, editedText: String? = nil) async throws {
+        do {
+            try await desk.acceptPackaging(contribution, editedText: editedText, api: api)
+            await load()
+        } catch {
+            Haptics.error()
+            throw error
+        }
+    }
+
+    /// Packaging proposals waiting for a decision, oldest first (in the
+    /// order they were written).
+    func packagingProposals(for target: ContributionTarget) -> [Contribution] {
+        contributions.filter { $0.target == target && $0.status == .proposed }
+    }
+
+    /// Throws so the edit sheet can show the error itself.
+    func accept(_ contribution: Contribution, editedBody: String? = nil) async throws {
+        do {
+            try await desk.acceptBrief(contribution, editedBody: editedBody, api: api)
+            await load()
+        } catch {
+            Haptics.error()
+            throw error
+        }
+    }
+
+    func decide(_ contribution: Contribution, status: ContributionStatus) async {
+        do {
+            try await desk.decide(contribution, status: status, api: api)
+            await load()
+        } catch {
+            errorMessage = ChannelMemoryModel.message(for: error)
+            Haptics.error()
+        }
+    }
+}

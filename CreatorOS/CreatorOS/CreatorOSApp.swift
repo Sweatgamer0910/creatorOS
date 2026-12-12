@@ -32,6 +32,8 @@ struct CreatorOSApp: App {
         WindowGroup {
             ContentView()
                 .environment(\.creatorAPI, session.api)
+                // Reads through the same API, so it follows sign-in and out.
+                .environment(\.teamEngine, TeamEngines.make(api: session.api))
                 // CreatorOS is dark-only, so the status bar, alerts, and
                 // Safari sheets follow suit.
                 .preferredColorScheme(.dark)

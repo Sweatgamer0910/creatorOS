@@ -13,19 +13,23 @@ struct ScriptEditorView: View {
     let onSaved: (Script) -> Void
 
     @Environment(\.creatorAPI) private var api
+    @Environment(\.teamEngine) private var engine
     @State private var model: ScriptEditorModel?
+    @State private var writer: WriterModel?
 
     var body: some View {
         Group {
-            if let model {
-                ScriptEditor(model: model)
+            if let model, let writer {
+                ScriptEditor(model: model, writer: writer)
             } else {
                 Theme.Palette.background.ignoresSafeArea()
             }
         }
         .task {
             if model == nil {
-                model = ScriptEditorModel(script: script, api: api, onSaved: onSaved)
+                let editor = ScriptEditorModel(script: script, api: api, onSaved: onSaved)
+                writer = WriterModel(editor: editor, api: api, engine: engine)
+                model = editor
             }
         }
     }
@@ -33,6 +37,7 @@ struct ScriptEditorView: View {
 
 private struct ScriptEditor: View {
     @Bindable var model: ScriptEditorModel
+    @Bindable var writer: WriterModel
 
     @State private var isShowingTeleprompter = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,16 +47,14 @@ private struct ScriptEditor: View {
             VStack(alignment: .leading, spacing: Theme.Space.base) {
                 ScriptEditorHeader(model: model)
 
+                if !writer.availability.isReady {
+                    // In place of the Writer's controls; the editor itself
+                    // works exactly the same.
+                    TeamUnavailableView(availability: writer.availability, onRetry: writer.refreshAvailability)
+                }
+
                 ForEach(ScriptSection.allCases) { section in
-                    ScriptSectionCard(
-                        section: section,
-                        text: $model.draft[dynamicMember: section.text],
-                        isComplete: $model.draft[dynamicMember: section.isComplete],
-                        wordCount: model.draft.wordCount(of: section),
-                        isFocused: model.focusedSection == section,
-                        isCollapsed: model.focusedSection.map { $0 != section } ?? false,
-                        onToggleFocus: { toggleFocus(on: section) }
-                    )
+                    sectionWithMargin(section)
                 }
 
                 Button {
@@ -87,6 +90,36 @@ private struct ScriptEditor: View {
         .fullScreenCover(isPresented: $isShowingTeleprompter) {
             TeleprompterView(script: model.draft)
         }
+        .alert("The Writer couldn't do that", isPresented: isShowingWriterError, presenting: writer.errorMessage) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { message in
+            Text(message)
+        }
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.proposals.count)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.isBusy)
+    }
+
+    /// One section, with the Writer's margin under it unless it's collapsed.
+    private func sectionWithMargin(_ section: ScriptSection) -> some View {
+        let isCollapsed = model.focusedSection.map { $0 != section } ?? false
+        return VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            ScriptSectionCard(
+                section: section,
+                text: $model.draft[dynamicMember: section.text],
+                isComplete: $model.draft[dynamicMember: section.isComplete],
+                wordCount: model.draft.wordCount(of: section),
+                isFocused: model.focusedSection == section,
+                isCollapsed: isCollapsed,
+                onToggleFocus: { toggleFocus(on: section) }
+            )
+            if !isCollapsed {
+                WriterMargin(section: section, script: model.draft, writer: writer)
+            }
+        }
+    }
+
+    private var isShowingWriterError: Binding<Bool> {
+        Binding(get: { writer.errorMessage != nil }, set: { if !$0 { writer.errorMessage = nil } })
     }
 
     private func toggleFocus(on section: ScriptSection?) {

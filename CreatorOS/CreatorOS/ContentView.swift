@@ -80,15 +80,20 @@ struct ContentView: View {
             // A reminder was tapped: go straight to its tab.
             guard let tab else { return }
             isShowingSettings = false
-            selectedTab = tab
+            if tab == .home && !usesNativeHome {
+                // Rooms open from native Home; the web dashboard can't, so
+                // the reminder lands on the video in Pipeline instead.
+                reminders.requestedRoom = nil
+                selectedTab = .pipeline
+            } else {
+                selectedTab = tab
+            }
             reminders.requestedTab = nil
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView()
         }
-        .sheet(isPresented: $isShowingSignIn) {
-            SignInView()
-        }
+        .signInSheet(isPresented: $isShowingSignIn)
         .onChange(of: homeShell.hasCommittedFirstPage) { _, hasCommitted in
             // The page is arriving. Give it a moment to paint (its CSS blocks
             // rendering, and the web view shows the brand background until

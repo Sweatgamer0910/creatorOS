@@ -2,12 +2,15 @@
 //  Reminders.swift
 //  CreatorOS
 //
-//  Local notifications for pipeline due dates: "Filming day: <title>" at
-//  9 AM on the day an item is due. Local only: no push, no APNs, nothing
-//  that needs the paid developer program.
+//  Local notifications for pipeline due dates, at 9 AM on the day a video
+//  is due. The Producer decides which videos and how each reads
+//  (ProducerSchedule): "Filming day: <title>", "Edit due today: <title>".
+//  Local only: no push, no APNs, nothing that needs the paid developer
+//  program.
 //
 //  Permission is asked for only when the user turns reminders on in
-//  Settings, never at launch. Tapping a reminder opens the Pipeline tab.
+//  Settings, never at launch. Tapping a reminder opens the video's room on
+//  Home when it has one, otherwise the Pipeline tab.
 //
 
 import SwiftUI
@@ -31,10 +34,15 @@ final class Reminders: NSObject {
     /// touches other notifications.
     nonisolated static let identifierPrefix = "pipeline-due-"
     nonisolated static let tabKey = "tab"
+    nonisolated static let roomIDKey = "roomId"
+    nonisolated static let roomTitleKey = "roomTitle"
 
     /// Set when the user taps a reminder; ContentView switches tabs and
     /// clears it.
     var requestedTab: AppTab?
+    /// Set with `requestedTab = .home` when the tapped reminder's video has
+    /// a room; Home opens it and clears it.
+    var requestedRoom: StandupDestination?
     /// The latest known system permission, for the Settings footer.
     private(set) var authorization: UNAuthorizationStatus = .notDetermined
 
@@ -88,8 +96,10 @@ final class Reminders: NSObject {
         await refreshAuthorization()
         guard isEnabled, canSchedule else { return }
         guard let items = try? await api.listPipeline() else { return }
+        // Rooms are optional: without them, reminders open the Pipeline.
+        let rooms = (try? await api.listRooms()) ?? []
         await removeAll()
-        for plan in Self.plans(for: items) {
+        for plan in Self.plans(for: items, rooms: rooms) {
             try? await center.add(plan.request)
         }
     }
@@ -106,14 +116,26 @@ final class Reminders: NSObject {
     struct Plan: Equatable {
         let id: String
         let title: String
+        let body: String
         let fireDate: DateComponents
+        /// The video's room, when it has one.
+        var roomID: VideoRoom.ID?
+        var roomTitle: String?
 
         var request: UNNotificationRequest {
             let content = UNMutableNotificationContent()
             content.title = title
-            content.body = "Due today in your Pipeline."
+            content.body = body
             content.sound = .default
-            content.userInfo = [Reminders.tabKey: AppTab.pipeline.rawValue]
+            if let roomID {
+                content.userInfo = [
+                    Reminders.tabKey: AppTab.home.rawValue,
+                    Reminders.roomIDKey: roomID,
+                    Reminders.roomTitleKey: roomTitle ?? "",
+                ]
+            } else {
+                content.userInfo = [Reminders.tabKey: AppTab.pipeline.rawValue]
+            }
             return UNNotificationRequest(
                 identifier: id,
                 content: content,
@@ -122,30 +144,33 @@ final class Reminders: NSObject {
         }
     }
 
-    /// Unpublished items with a due date whose 9 AM hasn't passed, soonest
-    /// first. The due date is read as a calendar day in the user's time zone.
+    /// The Producer's due videos (unpublished, with a due date) whose 9 AM
+    /// hasn't passed, soonest first. The due date is read as a calendar day
+    /// in the user's time zone.
     static func plans(
         for items: [ContentItem],
+        rooms: [VideoRoom] = [],
         now: Date = .now,
         calendar: Calendar = .current
     ) -> [Plan] {
-        items
-            .compactMap { item -> (Date, Plan)? in
-                guard item.status != .published, let due = item.dueDate else { return nil }
+        ProducerSchedule.dated(items)
+            .compactMap { item, due -> Plan? in
                 var components = calendar.dateComponents([.year, .month, .day], from: due)
                 components.hour = reminderHour
                 components.minute = 0
                 guard let fireAt = calendar.date(from: components), fireAt > now else { return nil }
-                let plan = Plan(
+                let room = ProducerStandup.room(for: item, in: rooms)
+                return Plan(
                     id: identifierPrefix + item.id,
-                    title: "Filming day: \(item.title)",
-                    fireDate: components
+                    title: ProducerSchedule.reminderTitle(for: item),
+                    body: ProducerSchedule.reminderBody(for: item, hasRoom: room != nil),
+                    fireDate: components,
+                    roomID: room?.id,
+                    roomTitle: room?.title
                 )
-                return (fireAt, plan)
             }
-            .sorted { $0.0 < $1.0 }
             .prefix(maxScheduled)
-            .map(\.1)
+            .map(\.self)
     }
 }
 
@@ -166,7 +191,12 @@ extension Reminders: UNUserNotificationCenterDelegate {
     ) async {
         let info = response.notification.request.content.userInfo
         guard let raw = info[Self.tabKey] as? String else { return }
+        let roomID = info[Self.roomIDKey] as? String
+        let roomTitle = info[Self.roomTitleKey] as? String ?? ""
         await MainActor.run {
+            if let roomID {
+                requestedRoom = .room(id: roomID, title: roomTitle)
+            }
             requestedTab = AppTab(rawValue: raw)
         }
     }

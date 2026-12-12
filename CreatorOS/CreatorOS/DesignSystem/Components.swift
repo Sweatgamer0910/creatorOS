@@ -167,6 +167,7 @@ struct EmptyStateView: View {
             Text(title)
                 .font(Theme.Font.h2)
                 .foregroundStyle(Theme.Palette.text)
+                .multilineTextAlignment(.center)
             Text(message)
                 .font(Theme.Font.body)
                 .foregroundStyle(Theme.Palette.textMuted)
