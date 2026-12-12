@@ -24,8 +24,9 @@ final class CoachModel {
     /// Why videos couldn't load, while insights still did.
     private(set) var videosMessage: String?
     private(set) var phase: Phase = .loading
-    /// A refresh that failed while insights were already showing.
-    var errorMessage: String?
+    /// A refresh that failed while content was already showing. Shown
+    /// inline above it, with Retry; cleared by the next successful load.
+    private(set) var refreshError: String?
 
     private let api: any CreatorAPI
     private var hasLoaded = false
@@ -53,12 +54,13 @@ final class CoachModel {
             }
             phase = .loaded
             hasLoaded = true
+            refreshError = nil
         } catch is CancellationError {
             // Pull to refresh or the screen went away; keep what's shown.
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? "Something went wrong. Try again."
             if hasLoaded {
-                errorMessage = message
+                refreshError = message
             } else {
                 phase = .failed(message)
             }

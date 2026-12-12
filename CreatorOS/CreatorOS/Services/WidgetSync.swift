@@ -23,7 +23,7 @@ enum WidgetSync {
         // Offline or failing: keep the last good snapshot rather than
         // blanking the widget.
         guard items != nil || score != nil else { return }
-        update(pipeline: items ?? [], health: score, isSampleData: api is MockCreatorAPI)
+        update(pipeline: items ?? [], health: score, isSampleData: isDeviceOnly(api))
     }
 
     /// Writes from data the caller already has (Home's refresh).

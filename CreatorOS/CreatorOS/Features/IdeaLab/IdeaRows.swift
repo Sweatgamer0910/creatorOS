@@ -72,6 +72,7 @@ struct IdeaRow: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
+            PendingSyncBadge(kind: .idea, id: idea.id)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Theme.Space.xs)

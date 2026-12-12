@@ -47,6 +47,8 @@ private struct PipelineBoard: View {
         content
             .background(Theme.Palette.background)
             .task { await model.loadIfNeeded() }
+            // A sync or another screen moved a card: show it.
+            .reloadsOnStoreChange { await model.load() }
             .sensoryFeedback(.selection, trigger: model.moveCount)
             .navigationDestination(for: PipelineRoute.self) { route in
                 switch route {

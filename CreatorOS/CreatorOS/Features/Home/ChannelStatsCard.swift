@@ -22,6 +22,12 @@ struct ChannelStatsCard: View {
                     Text("\(history.count) captures since \(first.capturedAt.formatted(.dateTime.month(.abbreviated).day()))")
                         .font(Theme.Font.caption)
                         .foregroundStyle(Theme.Palette.textMuted)
+                } else if let only = history.first {
+                    // One capture: the numbers are real, but there's no
+                    // trend yet, so say when YouTube reported them.
+                    Text("As of \(only.capturedAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(Theme.Font.caption)
+                        .foregroundStyle(Theme.Palette.textMuted)
                 }
             }
 

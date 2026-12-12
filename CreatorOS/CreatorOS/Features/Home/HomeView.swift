@@ -38,6 +38,7 @@ struct HomeView: View {
 private struct HomeContent: View {
     @Bindable var model: HomeModel
     let standup: StandupModel
+    @Environment(\.creatorAPI) private var api
     /// A room opened from a reminder rather than a standup row.
     @State private var remindedRoom: StandupDestination?
     private let reminders = Reminders.shared
@@ -50,7 +51,7 @@ private struct HomeContent: View {
             .padding(Theme.Space.base)
         }
         .background(Theme.Palette.background)
-        .refreshable {
+        .syncRefreshable {
             async let home: Void = model.load()
             async let team: Void = standup.load()
             _ = await (home, team)
@@ -68,11 +69,6 @@ private struct HomeContent: View {
             guard let room else { return }
             remindedRoom = room
             reminders.requestedRoom = nil
-        }
-        .alert("Couldn't refresh", isPresented: isShowingError, presenting: model.errorMessage) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { message in
-            Text(message)
         }
     }
 
@@ -92,6 +88,11 @@ private struct HomeContent: View {
                 action: { Task { await model.load() } }
             )
         case .loaded:
+            if let refreshError = model.refreshError {
+                InlineErrorBanner(message: refreshError) {
+                    Task { await model.load() }
+                }
+            }
             StandupCard(model: standup)
             if let health = model.health {
                 HealthScoreCard(health: health)
@@ -104,19 +105,15 @@ private struct HomeContent: View {
                     ChannelStatsCard(dashboard: dashboard)
                 }
             }
-            Text("Beta: sample data on this device only, not your real channel yet.")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if isDeviceOnly(api) {
+                Text("Channel numbers are samples until you sign in. What you make is kept on this iPhone.")
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
-    private var isShowingError: Binding<Bool> {
-        Binding(
-            get: { model.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil } }
-        )
-    }
 }
 
 /// Shown instead of stats until a YouTube channel is connected.

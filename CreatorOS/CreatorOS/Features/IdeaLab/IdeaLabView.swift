@@ -34,6 +34,7 @@ struct IdeaLabView: View {
 
 private struct IdeaList: View {
     @Bindable var model: IdeaLabModel
+    @Environment(\.creatorAPI) private var api
 
     @State private var editing: Idea?
     @State private var researching: Idea?
@@ -51,11 +52,18 @@ private struct IdeaList: View {
                     onSubmit: capture
                 )
             }
+            if let refreshError = model.refreshError {
+                InlineErrorBanner(message: refreshError) {
+                    Task { await model.load() }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
             content
         }
         .scrollContentBackground(.hidden)
         .background(Theme.Palette.background)
-        .refreshable { await model.load() }
+        .syncRefreshable { await model.load() }
         .task { await model.loadIfNeeded() }
         .onChange(of: IdeaImporter.shared.importCount) {
             // Ideas arrived from the share sheet; show them.
@@ -153,7 +161,9 @@ private struct IdeaList: View {
                 }
             }
         } footer: {
-            Text("Beta: sample data on this device only. Ideas saved here don't reach your CreatorOS account yet.")
+            if isDeviceOnly(api) {
+                Text("Saved on this iPhone. Sign in to upload your ideas to your account.")
+            }
         }
     }
 

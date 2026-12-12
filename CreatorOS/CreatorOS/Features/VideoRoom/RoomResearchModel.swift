@@ -123,9 +123,11 @@ final class RoomResearchModel {
     func load() async {
         do {
             let rooms = try await api.listRooms()
+            // Something made offline gets the server's id when it syncs;
+            // follow it.
             let match: VideoRoom? = switch source {
-            case .idea(let idea): rooms.first { $0.ideaID == idea.id }
-            case .room(let id, _): rooms.first { $0.id == id }
+            case .idea(let idea): rooms.first { $0.ideaID == resolvedID(idea.id, in: api) }
+            case .room(let id, _): rooms.first { $0.id == resolvedID(id, in: api) }
             }
             guard let found = match else {
                 if case .room = source {

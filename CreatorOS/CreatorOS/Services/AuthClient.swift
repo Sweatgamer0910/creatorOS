@@ -131,6 +131,24 @@ nonisolated struct AuthClient: Sendable {
         }
     }
 
+    /// Who the token belongs to (GET /api/v1/me), so the app can tell
+    /// whether the cached account data on this iPhone is theirs.
+    func currentUserID(token: String) async throws -> String {
+        struct Me: Decodable {
+            struct User: Decodable { let id: String }
+            let user: User
+        }
+        let url = AppConfig.apiBaseURL.appending(path: "me")
+        let (data, http) = try await send(url: url, method: "GET", body: nil, token: token)
+        switch http.statusCode {
+        case 200..<300:
+            guard let me = try? JSONDecoder().decode(Me.self, from: data) else { throw AuthError.unexpectedResponse }
+            return me.user.id
+        case 401: throw AuthError.sessionExpired
+        default: throw AuthError.server
+        }
+    }
+
     // MARK: Transport
 
     private func send(

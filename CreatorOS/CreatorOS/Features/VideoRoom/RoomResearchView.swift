@@ -54,6 +54,7 @@ private struct RoomResearchContent: View {
         content
             .background(Theme.Palette.background)
             .task { await model.load() }
+            .reloadsOnStoreChange { await model.load() }
             .onChange(of: TeamDesk.shared.changeCount) {
                 Task { await model.load() }
             }
@@ -138,6 +139,9 @@ private struct RoomHeader: View {
                 .font(Theme.Font.h1)
                 .foregroundStyle(Theme.Palette.text)
                 .accessibilityAddTraits(.isHeader)
+            if let room = model.room {
+                PendingSyncBadge(kind: .room, id: room.id)
+            }
             if let stage = model.room?.stage {
                 StageStrip(current: stage) { next in
                     Task { await model.moveStage(to: next) }

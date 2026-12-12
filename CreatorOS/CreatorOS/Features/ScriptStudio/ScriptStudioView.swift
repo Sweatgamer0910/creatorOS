@@ -36,25 +36,28 @@ struct ScriptStudioView: View {
 
 private struct ScriptList: View {
     @Bindable var model: ScriptStudioModel
+    @Environment(\.creatorAPI) private var api
 
     var body: some View {
         List {
+            if let refreshError = model.refreshError {
+                InlineErrorBanner(message: refreshError) {
+                    Task { await model.load() }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
             content
         }
         .scrollContentBackground(.hidden)
         .background(Theme.Palette.background)
-        .refreshable { await model.load() }
+        .syncRefreshable { await model.load() }
         .task { await model.loadIfNeeded() }
         .navigationDestination(for: StandupDestination.self) { RoomScreen(destination: $0) }
         .navigationDestination(for: ScriptRoute.self) { route in
             if let script = model.script(id: route.id) {
                 ScriptEditorView(script: script, onSaved: model.didSave)
             }
-        }
-        .alert("Couldn't refresh", isPresented: isShowingError, presenting: model.errorMessage) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { message in
-            Text(message)
         }
     }
 
@@ -105,22 +108,21 @@ private struct ScriptList: View {
                     }
                 }
             } footer: {
-                Text("Beta: sample data on this device only. Edits here don't reach your CreatorOS account yet.")
+                if isDeviceOnly(api) {
+                    Text("Saved on this iPhone. Sign in to edit your real scripts.")
+                }
             }
         }
     }
 
-    private var isShowingError: Binding<Bool> {
-        Binding(
-            get: { model.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil } }
-        )
-    }
 }
 
 /// Title, section progress and the read-time estimate.
 struct ScriptRow: View {
     let script: Script
+    @Environment(\.localStore) private var store
+
+    private var isPending: Bool { store?.isPending(.script, id: script.id) == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
@@ -139,11 +141,14 @@ struct ScriptRow: View {
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
             }
+            if isPending {
+                WaitingToSyncLabel()
+            }
         }
         .padding(.vertical, Theme.Space.xs)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(script.title). \(script.completedSectionCount) of \(ScriptSection.allCases.count) sections complete. \(script.readTimeAccessibilityLabel)."
+            "\(script.title). \(script.completedSectionCount) of \(ScriptSection.allCases.count) sections complete. \(script.readTimeAccessibilityLabel).\(isPending ? " Waiting to sync." : "")"
         )
     }
 }

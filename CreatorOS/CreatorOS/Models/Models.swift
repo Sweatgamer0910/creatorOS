@@ -186,6 +186,9 @@ nonisolated struct ContentItem: Identifiable, Codable, Hashable, Sendable {
     var dueDate: Date?
     var ideaId: String?
     var scriptId: String?
+    /// The server's last change, for last-write-wins sync. Nil on cards
+    /// that haven't come from the server.
+    var updatedAt: Date?
 }
 
 /// Fields for a new idea. The server assigns the id and timestamps.

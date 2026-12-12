@@ -23,6 +23,7 @@ struct PipelineCard: View {
             if let due = item.dueDate {
                 DueLine(due: due, isPublished: item.status == .published)
             }
+            PendingSyncBadge(kind: .contentItem, id: item.id)
             links
         }
         .frame(maxWidth: .infinity, alignment: .leading)

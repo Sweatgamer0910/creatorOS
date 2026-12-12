@@ -167,7 +167,7 @@ private struct MemoryList: View {
                 }
             }
         }
-        .refreshable { await model.load() }
+        .syncRefreshable { await model.load() }
         .sensoryFeedback(.impact(weight: .light), trigger: model.entries.count) { old, new in new < old }
     }
 }
@@ -196,6 +196,7 @@ private struct MemoryRow: View {
             }
             .font(Theme.Font.caption)
             .foregroundStyle(Theme.Palette.textMuted)
+            PendingSyncBadge(kind: .memory, id: entry.id)
         }
         .padding(.vertical, Theme.Space.xs)
         .frame(maxWidth: .infinity, alignment: .leading)

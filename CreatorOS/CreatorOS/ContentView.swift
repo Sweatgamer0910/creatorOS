@@ -68,6 +68,17 @@ struct ContentView: View {
             // token): bring reminders, queued ideas and the widget in line.
             syncBackgroundWork()
         }
+        .confirmationDialog(
+            "Upload what you made on this iPhone?",
+            isPresented: uploadOfferBinding,
+            titleVisibility: .visible,
+            presenting: session.uploadOffer
+        ) { _ in
+            Button("Upload to My Account") { session.acceptUpload() }
+            Button("Keep on This iPhone", role: .cancel) { session.declineUpload() }
+        } message: { offer in
+            Text("You made \(offer.description) while signed out. Upload them to your CreatorOS account? Sample data stays behind.")
+        }
         .alert("You've been signed out", isPresented: sessionExpiredBinding) {
             Button("Sign In") {
                 isShowingSettings = false
@@ -75,7 +86,7 @@ struct ContentView: View {
             }
             Button("Not Now", role: .cancel) {}
         } message: {
-            Text("Your CreatorOS session ended. Native screens show sample data until you sign in again.")
+            Text("Your CreatorOS session ended. Changes that haven't synced are kept on this iPhone and upload when you sign in again.")
         }
         .onChange(of: reminders.requestedTab, initial: true) { _, tab in
             // A reminder was tapped: go straight to its tab.
@@ -134,7 +145,7 @@ struct ContentView: View {
     private func page(for tab: AppTab) -> some View {
         // Native screens are beta, each behind Settings > Labs. Each one
         // keeps the API it was created with, so `.id` rebuilds it (with a
-        // fresh model) when the session switches between live and sample data.
+        // fresh model) when the session switches between the account and this iPhone.
         if tab == .home && usesNativeHome {
             HomeView().id(session.isSignedIn)
         } else if tab == .home {
@@ -158,9 +169,18 @@ struct ContentView: View {
     /// Reminders are a no-op unless they're on and allowed.
     private func syncBackgroundWork() {
         let api = session.api
+        // Send edits saved offline and refresh the local copy.
+        Task { await session.syncNow() }
         Task { await reminders.reschedule(using: api) }
         Task { await IdeaImporter.shared.importPending(using: api) }
         Task { await WidgetSync.refresh(using: api) }
+    }
+
+    private var uploadOfferBinding: Binding<Bool> {
+        Binding(
+            get: { session.uploadOffer != nil },
+            set: { if !$0 { session.declineUpload() } }
+        )
     }
 
     private var sessionExpiredBinding: Binding<Bool> {

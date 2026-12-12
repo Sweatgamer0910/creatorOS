@@ -127,7 +127,7 @@ struct SettingsView: View {
             Text(
                 session.isSignedIn
                     ? "Shows native screens in place of the website, tab by tab, including the native teleprompter. They read and save your CreatorOS account."
-                    : "Shows native screens in place of the website, tab by tab, including the native teleprompter. Until you sign in natively they use sample data on this device, so they don't show your real channel, and changes made there don't reach your account."
+                    : "Shows native screens in place of the website, tab by tab, including the native teleprompter. Until you sign in natively they start with sample data and keep what you make on this iPhone. When you sign in, you can upload it to your account."
             )
         }
     }

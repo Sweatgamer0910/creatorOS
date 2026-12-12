@@ -22,8 +22,9 @@ final class ScriptStudioModel {
     /// For "Open Room". Empty when the API doesn't serve rooms yet.
     private(set) var rooms: [VideoRoom] = []
     private(set) var phase: Phase = .loading
-    /// A refresh that failed while scripts were already showing.
-    var errorMessage: String?
+    /// A refresh that failed while content was already showing. Shown
+    /// inline above it, with Retry; cleared by the next successful load.
+    private(set) var refreshError: String?
 
     private let api: any CreatorAPI
     private var hasLoaded = false
@@ -43,12 +44,13 @@ final class ScriptStudioModel {
             rooms = (try? await api.listRooms()) ?? []
             phase = .loaded
             hasLoaded = true
+            refreshError = nil
         } catch is CancellationError {
             // Pull to refresh or the screen went away; keep what's shown.
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? "Something went wrong. Try again."
             if hasLoaded {
-                errorMessage = message
+                refreshError = message
             } else {
                 phase = .failed(message)
             }

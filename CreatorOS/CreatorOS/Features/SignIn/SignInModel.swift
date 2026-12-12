@@ -98,7 +98,7 @@ final class SignInModel {
         errorMessage = nil
         defer { inProgress = nil }
         do {
-            try session.signIn(token: try await token())
+            try await session.signIn(token: try await token())
             Haptics.success()
             return true
         } catch is CancellationError {

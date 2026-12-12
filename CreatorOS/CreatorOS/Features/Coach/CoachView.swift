@@ -42,15 +42,10 @@ private struct CoachFeed: View {
             .padding(Theme.Space.base)
         }
         .background(Theme.Palette.background)
-        .refreshable { await model.load() }
+        .syncRefreshable { await model.load() }
         .task { await model.loadIfNeeded() }
         .navigationDestination(for: PublishedVideo.self) { video in
             VideoAnalysisView(video: video, all: model.videos)
-        }
-        .alert("Couldn't refresh", isPresented: isShowingError, presenting: model.errorMessage) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { message in
-            Text(message)
         }
     }
 
@@ -70,8 +65,15 @@ private struct CoachFeed: View {
                 action: { Task { await model.load() } }
             )
         case .loaded:
+            if let refreshError = model.refreshError {
+                InlineErrorBanner(message: refreshError) {
+                    Task { await model.load() }
+                }
+            }
             AnalystHeader()
-            PublishedVideosSection(videos: model.videos, message: model.videosMessage)
+            PublishedVideosSection(videos: model.videos, message: model.videosMessage) {
+                Task { await model.load() }
+            }
             if model.insights.isEmpty {
                 EmptyStateView(
                     systemImage: "sparkles",
@@ -96,12 +98,6 @@ private struct CoachFeed: View {
         }
     }
 
-    private var isShowingError: Binding<Bool> {
-        Binding(
-            get: { model.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil } }
-        )
-    }
 }
 
 private struct AnalystHeader: View {
@@ -127,15 +123,13 @@ private struct AnalystHeader: View {
 private struct PublishedVideosSection: View {
     let videos: [PublishedVideo]
     let message: String?
+    let onRetry: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             Eyebrow(text: "Published videos")
             if let message {
-                Text("Video numbers aren't available here yet. \(message)")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+                InlineErrorBanner(message: "Couldn't load your videos. \(message)", onRetry: onRetry)
             } else if videos.isEmpty {
                 Text("Publish a video and connect YouTube. Its views, likes and comments show here, with the date YouTube reported them.")
                     .font(Theme.Font.body)

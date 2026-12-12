@@ -5,8 +5,9 @@
 //  CreatorAPI against the real backend: https://www.creatoros.onl/api/v1,
 //  JSON with ISO-8601 dates, `Authorization: Bearer <token>`.
 //
-//  Route contract (the web repo implements these; bodies and responses are
-//  the types in Models.swift, unwrapped, with Prisma field names):
+//  Route contract (the web repo implements these, locked by
+//  src/app/api/v1/contract.test.ts; bodies and responses are the types in
+//  Models.swift, unwrapped, with Prisma field names):
 //
 //    GET    /ideas                 -> [Idea]
 //    POST   /ideas                 NewIdea -> Idea
@@ -21,6 +22,17 @@
 //    GET    /dashboard             -> DashboardSnapshot
 //    GET    /coach/insights        -> [CoachInsight]
 //    GET    /health-score          -> HealthScore
+//    GET    /videos/published      -> [PublishedVideo]
+//
+//  What the real JSON looks like, and why it decodes:
+//  - Lists are bare arrays; single records are bare objects.
+//  - Records carry keys the models don't declare (`series`, `idea`,
+//    `script`, `workspaceId`, `createdAt`, `isEstimate`, `_count`…).
+//    Synthesized Decodable ignores unknown keys, so they're dropped.
+//  - Optional fields arrive as null (`notes`, `dueDate`, `likeCount`…).
+//  - Dates are ISO-8601 with milliseconds ("2026-12-11T09:30:00.000Z").
+//  - `dashboard.history` is real captures only, oldest first, and may hold a
+//    single point (today's totals) until the daily capture has run.
 //
 //  Errors: 401 = token missing or expired (the app signs out), 404 = not
 //  found, 400/422 = validation with {"error": "<message for the user>"}.
@@ -111,22 +123,19 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("GET", "health-score")
     }
 
-    // MARK: The Analyst (not live yet)
-    //
-    // TODO: GET /videos/published -> [PublishedVideo], newest first: each
-    // video's YouTube id, title, publishedAt, optional contentItemId, and
-    // the server's captures of YouTube's public counts ({capturedAt,
-    // viewCount, likeCount?, commentCount?}), daily for at least the first
-    // eight days so the 7-day comparison has a real day-7 number.
+    // MARK: The Analyst
 
+    /// Videos published in the last 30 days, newest first, each with
+    /// YouTube's public counts as captured (oldest first). The server
+    /// refreshes today's capture before answering if it hasn't run yet.
     func listPublishedVideos() async throws -> [PublishedVideo] {
-        throw CreatorAPIError.notAvailableYet
+        try await send("GET", "videos", "published")
     }
 
     // MARK: The team (not live yet)
     //
-    // TODO: Wire these to the backend once project Claude defines the routes
-    // (Video Rooms, contributions, Channel Memory) in the web repo. Expected
+    // TODO(prompt 32): The web repo now serves these routes; wire them then.
+    // Expected
     // shape, matching the rest of /api/v1:
     //   /rooms, /rooms/{id}, /rooms/{id}/contributions, /contributions/{id},
     //   /rooms/{id}/handoffs, /memory, /memory/{id}

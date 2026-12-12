@@ -58,7 +58,7 @@ struct AccountSection: View {
         .confirmationDialog("Sign out of CreatorOS?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive, action: signOut)
         } message: {
-            Text("Native screens go back to sample data until you sign in again.")
+            Text("Your account's copy on this iPhone is removed, including changes that haven't synced yet. What you made before signing in stays here.")
         }
         .confirmationDialog("Delete your CreatorOS account?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete Account", role: .destructive, action: deleteAccount)

@@ -26,6 +26,9 @@ final class IdeaLabModel {
     var draftTitle = ""
     /// A failed capture or delete, shown as an alert. Set back to nil to dismiss.
     var errorMessage: String?
+    /// A refresh that failed while ideas were already showing. Shown inline
+    /// above them, with Retry; cleared by the next successful load.
+    private(set) var refreshError: String?
 
     private let api: any CreatorAPI
     private let engine: any TeamEngine
@@ -51,11 +54,12 @@ final class IdeaLabModel {
             (ideas, series) = try await (loadedIdeas, loadedSeries)
             phase = .loaded
             hasLoaded = true
+            refreshError = nil
         } catch is CancellationError {
             // The pull to refresh or the screen went away; keep what's shown.
         } catch {
             if hasLoaded {
-                errorMessage = Self.message(for: error)
+                refreshError = Self.message(for: error)
             } else {
                 phase = .failed(Self.message(for: error))
             }

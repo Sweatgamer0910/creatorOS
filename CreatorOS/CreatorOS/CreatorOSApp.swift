@@ -21,6 +21,8 @@ struct CreatorOSApp: App {
         // Receive reminder taps, including one that launches the app.
         // This never asks for notification permission.
         Reminders.shared.install()
+        // Sends edits saved offline as soon as the network returns.
+        SyncScheduler.shared.start()
         // App Intents (Siri, Spotlight, Shortcuts) can launch the app with no
         // UI, so they get the session here rather than from the environment,
         // and read its current API when they run.
@@ -32,6 +34,8 @@ struct CreatorOSApp: App {
         WindowGroup {
             ContentView()
                 .environment(\.creatorAPI, session.api)
+                // Screens reload when it changes and mark unsynced items.
+                .environment(\.localStore, session.store)
                 // Reads through the same API, so it follows sign-in and out.
                 .environment(\.teamEngine, TeamEngines.make(api: session.api))
                 // CreatorOS is dark-only, so the status bar, alerts, and

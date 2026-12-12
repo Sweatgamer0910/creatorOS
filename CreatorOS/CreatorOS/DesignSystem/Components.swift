@@ -183,6 +183,40 @@ struct EmptyStateView: View {
     }
 }
 
+// MARK: - Inline error
+
+/// A refresh that failed while content is still showing (offline, server
+/// trouble): a calm line above the content with a way to try again. What
+/// was already loaded stays on screen; nothing goes blank.
+struct InlineErrorBanner: View {
+    let message: String
+    let onRetry: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.sm))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.md))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+                Image(systemName: "exclamationmark.icloud")
+                    .foregroundStyle(Theme.Palette.textMuted)
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Retry", action: onRetry)
+                .buttonStyle(.creatorSecondary)
+        }
+        .cardSurface(padding: Theme.Space.md)
+        .accessibilityElement(children: .contain)
+    }
+}
+
 #Preview("Components") {
     ScrollView {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
@@ -208,6 +242,7 @@ struct EmptyStateView: View {
                 actionTitle: "New idea",
                 action: {}
             )
+            InlineErrorBanner(message: "You're offline. Check your connection and try again.") {}
         }
         .padding(Theme.Space.base)
     }
