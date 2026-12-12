@@ -157,29 +157,38 @@ than notes, docs and analytics side by side. Prompts 16 onward build it.
 
 ## Talking to the backend
 
-This is the main technical constraint, so plan around it:
+The JSON API lives in the web repo on the `main` branch, not on this branch,
+so you can't see it from Xcode. Trust this section over guesses.
 
-- The web app reads and writes data through **Next.js server actions**,
-  which can't be called from Swift. **There is no JSON API for native
-  screens yet.**
-- The plan is for the web repo to add versioned JSON routes under
-  `/api/v1/...` (ideas, scripts, series, pipeline, dashboard, coach),
-  authenticated with a Better Auth **bearer token**. That work happens in
-  the Next.js repo, not in Xcode. Ask Ayaan to request it in the project
-  chat when a native screen needs real data.
-- Until then:
-  1. Define a protocol, `CreatorAPI`, with `async throws` methods that
-     return the types in `Models.swift`.
-  2. Add `MockCreatorAPI` (backed by `SampleData`), and build the screen
-     against it.
-  3. Later, add `LiveCreatorAPI` (`URLSession`, JSON, ISO-8601 dates,
-     `Authorization: Bearer <token>`), keeping the token in the Keychain.
-- **Sign-in:** Google blocks OAuth inside embedded web views
-  (`disallowed_useragent`). Native sign-in has to use
-  `ASWebAuthenticationSession` (system browser sheet) and return to the app
-  through a custom URL scheme. Email and password can be fully native.
-- Until native sign-in exists, the user signs in on the website inside the
-  web view, and native screens can be reached from there.
+- **Base:** `AppConfig.apiBaseURL` (`https://www.creatoros.onl/api/v1`). Auth is a Better Auth **bearer
+  token** in `Authorization: Bearer <token>`, kept in the Keychain
+  (`TokenStore`). A 401 means the session ended: sign the user out.
+- **Contract:** `src/app/api/v1/contract.test.ts` in the web repo locks the
+  shape of every response. List endpoints return bare arrays; single items
+  return the bare object. Responses may include extra keys the app doesn't
+  use; ignore them. Dates are ISO-8601 with fractional seconds.
+- **Live now:** `ideas` (GET, POST, PATCH, DELETE), `series`, `scripts`,
+  `pipeline` (GET, PATCH `{status}`), `dashboard` (history currently holds
+  one capture), `coach/insights` (`[]` with no channel), `health-score`
+  (an "Insufficient Data" score with no channel), `DELETE account`.
+- **Sign-in:** email and password are native
+  (`/api/auth/sign-in/email`, token in the `set-auth-token` header).
+  Google and Discord use `ASWebAuthenticationSession` opening
+  `/api/v1/auth/mobile/{provider}?state=<uuid>`, which returns to
+  `creatoros://auth-callback?token=…&state=…` (or `error=`). Check that
+  `state` matches before saving the token. Google blocks OAuth inside
+  embedded web views, so never do it in a `WKWebView`.
+- **Coming from project Claude (not live yet):** the team routes (`/rooms`,
+  `/rooms/{id}`, `/rooms/{id}/contributions`, `/contributions/{id}`,
+  `/rooms/{id}/handoffs`, `/memory`, `/memory/{id}`) and
+  `GET /videos/published`. Until Ayaan says they're live, keep those
+  methods throwing `notAvailableYet` and use the mocks.
+- Every screen goes through the `CreatorAPI` protocol, with
+  `MockCreatorAPI` for previews and signed-out demo mode and
+  `LiveCreatorAPI` for real data.
+- If a screen needs data the API doesn't return, don't work around it in
+  Swift. Write down the route and fields you need in `STATUS.md` so Ayaan
+  can pass it to project Claude.
 - Never put API keys or secrets in the app. Everything secret stays on the
   server.
 
