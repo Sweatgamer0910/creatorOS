@@ -10,9 +10,9 @@ Written December 11, 2026, after all 27 prompts in `PROMPTS.md` were built
 - Every native screen works **on sample data**. Nothing works **on real
   data** yet, because the web app has no `/api/v1` routes and no bearer
   sign-in. That is the one thing blocking everything else.
-- The native screens are behind Settings → Labs toggles that are **off by
-  default**. Out of the box, the app is still the website inside a native
-  tab bar.
+- The native screens (Home, Ideas, Scripts, Pipeline, Coach and the Video
+  Room) are the default for everyone. Settings → Labs only holds
+  experimental features.
 - Nothing has been tapped through by hand in the Simulator. All checks so
   far were builds, previews and scripted logic tests.
 
@@ -23,9 +23,9 @@ Written December 11, 2026, after all 27 prompts in `PROMPTS.md` were built
 ### The shell (prompts 1–4)
 
 - iPhone-only, dark-only, amber tint.
-- A native tab bar (Home, Ideas, Scripts, Pipeline, Coach) around the live
-  website. Each tab shows the website page unless that tab's native screen
-  is turned on in Labs.
+- A native tab bar (Home, Ideas, Scripts, Pipeline, Coach), every tab a
+  native screen. The website (in `WebShell`) only fills in what isn't
+  native yet, such as Settings → Account.
 - `WebShell` decides where every link goes: it stays in the app, opens a
   Safari sheet, or hands off to Mail or Phone. Google sign-in is sent out of
   the embedded web view, because Google blocks it there.
@@ -103,6 +103,15 @@ Written December 11, 2026, after all 27 prompts in `PROMPTS.md` were built
   date. Compares views in the first 7 days with the user's average for
   their last 10 videos, using simple math only. Charts only plot real
   captures. Writes 1–3 labeled lessons the user can save to Channel Memory.
+- **Filming:** the Director's "Start Filming" opens a native camera with the
+  script as a translucent band under the front camera. It has a front/back
+  switch, a microphone picker (built-in, wired, Bluetooth, USB-C) with a live
+  level, a framing grid, and a blur/smudge hint before recording (a Vision
+  check, labeled Hypothesis · Exploratory). Volume buttons and AirPods stem
+  presses start and stop a take (iOS 17.2+). Takes are saved to the room
+  with their length, and the user can import one from Photos. Only the
+  "not available" state can be checked in the Simulator, because it has no
+  camera. Recording needs a real iPhone.
 - **Private Cloud Compute:** written, but switched off by a build flag (see
   section 4).
 
@@ -143,7 +152,14 @@ These aren't crashes. Each one shows an honest error state instead.
   doesn't support it, so the board only reloads when you open the tab.
 - **Script version history.** The web app has saved versions; the native
   editor doesn't yet.
-- **Teleprompter camera overlay.** CLAUDE.md lists it as "later".
+- **Takes are on this iPhone only.** The API has no route or field for
+  takes, so they live in Application Support, one folder per account. They
+  are re-keyed when a room gets its server id, deleted with the room, wiped
+  on sign-out, and moved to the account when local data is uploaded. To sync
+  them, the server would need `GET/POST/DELETE /rooms/{id}/takes` returning
+  `{id, roomId, durationSeconds, source: "recorded"|"imported", createdAt,
+videoUrl}`, plus file upload (signed upload URLs) and storage. That costs
+  money, so it waits until there is revenue.
 - **Native Free Health Check.** Optional; it can stay on the web.
 - **Localization.** English only.
 - **App Store materials:** privacy policy link, privacy "nutrition labels",
@@ -152,9 +168,6 @@ These aren't crashes. Each one shows an honest error state instead.
 
 ## 4. Deliberately switched off
 
-- **The native screens:** each Labs toggle defaults to off, so the website
-  still shows. That's safe while there's no real data, but App Store review
-  would mostly see "a website in a box" (Guideline 4.2).
 - **Private Cloud Compute:** `FeatureFlags.privateCloudComputeBuildEnabled
 = false`. It needs the paid Apple Developer Program ($99/yr), the App
   Store Small Business Program and the Private Cloud Compute entitlement.
@@ -164,7 +177,7 @@ These aren't crashes. Each one shows an honest error state instead.
 
 ## 5. What to do next (in this order)
 
-1. **A Simulator walkthrough.** Turn on every Labs toggle and test each tab,
+1. **A Simulator walkthrough.** Test each tab,
    drag and drop, reminders, the widget, sharing from Safari, Siri, app
    lock, VoiceOver and the largest Dynamic Type size. Fix whatever turns
    up.
@@ -179,8 +192,8 @@ These aren't crashes. Each one shows an honest error state instead.
 4. **Add a test target** using Swift Testing. Cover the honesty rules
    (`TeamHonesty`, `StandupHonesty`, `AnalystHonesty`), `VideoComparison`,
    `ProducerStandup.rows`, `ProducerSchedule` and pipeline/room stage sync.
-5. **Team data routes:** rooms, contributions, handoffs and Channel Memory.
-   Then replace the `notAvailableYet` stubs in `LiveCreatorAPI.swift`.
+5. ~~**Team data routes:**~~ Done: rooms, contributions, handoffs and
+   Channel Memory sync with `/api/v1` through the local store.
 6. **Once real data loads reliably,** switch the main native screens on by
    default (Home, Ideas, Scripts, Pipeline, Coach). That's what gets the app
    past Guideline 4.2.

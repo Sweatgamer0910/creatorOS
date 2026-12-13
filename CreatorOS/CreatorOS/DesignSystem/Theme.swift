@@ -126,6 +126,35 @@ enum Theme {
         static let playingControlsOpacity: Double = 0.35
     }
 
+    // MARK: Filming
+    //
+    // The camera screen: the script floats over the picture near the front
+    // camera, so the creator's eyes stay close to the lens.
+
+    enum Filming {
+        /// Script text size over the camera (smaller than the full-screen
+        /// Teleprompter: it shares the screen with the picture).
+        static let promptFontSizes: ClosedRange<Double> = 20...44
+        static let defaultPromptFontSize: Double = 26
+        /// Height of the script panel, as a fraction of the screen.
+        static let promptHeight: Double = 0.28
+        /// The panel's background, dark enough to read over any picture.
+        static let promptBackdropOpacity: Double = 0.62
+        /// Opacity of the rule-of-thirds lines.
+        static let gridOpacity: Double = 0.35
+        static let gridLineWidth: CGFloat = 0.5
+        /// The record button and its ring.
+        static let recordButton: CGFloat = 76
+        static let recordRing: CGFloat = 4
+        static let recordDotStopped: CGFloat = 60
+        static let recordDotRecording: CGFloat = 30
+        /// The microphone level meter.
+        static let meterWidth: CGFloat = 56
+        static let meterHeight: CGFloat = 4
+        /// How long "Take saved" stays up.
+        static let savedNoticeSeconds: Double = 2.5
+    }
+
     // MARK: Type (design-tokens.ts `typeScale`, SF Pro like the site)
     //
     // Built on Dynamic Type text styles so every screen scales with the

@@ -198,6 +198,7 @@ final class CachedCreatorAPI: CreatorAPI {
         store.removeWithoutSync(.contribution, parent: id)
         store.removeWithoutSync(.handoff, parent: id)
         store.deleteLocal(.room, id: id)
+        TakeLibrary.library(for: store.owner).deleteTakes(for: id)
         schedulePush()
     }
 

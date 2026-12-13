@@ -258,6 +258,10 @@ final class LocalStore {
         }
 
         for (recordID, record) in existing where !seen.contains(recordID) && record.pending == nil && !record.isSample {
+            if kind == .room {
+                // Deleted on another device: its takes on this one go too.
+                TakeLibrary.library(for: owner).deleteTakes(for: recordID)
+            }
             context.delete(record)
             changed = true
         }
@@ -319,6 +323,9 @@ final class LocalStore {
     private func replace(_ record: StoredRecord, id newID: String) {
         let oldID = record.recordID
         replacedIDs[oldID] = newID
+        if record.kind == .room {
+            TakeLibrary.library(for: owner).roomIDChanged(from: oldID, to: newID)
+        }
         record.recordID = newID
         record.key = StoredRecord.key(record.kind, newID)
         record.payload = rewriting(record.payload, keys: ["id"], from: oldID, to: newID)

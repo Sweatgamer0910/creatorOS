@@ -140,6 +140,7 @@ final class AuthSession {
         let owner = try? await authClient.currentUserID(token: token)
         if let previousOwner, previousOwner != owner {
             LocalStore.account.wipe()
+            TakeLibrary.account.wipe()
         }
         if let owner {
             defaults.set(owner, forKey: Self.ownerKey)
@@ -155,6 +156,7 @@ final class AuthSession {
         uploadOffer = nil
         if wipingAccountData {
             LocalStore.account.wipe()
+            TakeLibrary.account.wipe()
             UserDefaults.standard.removeObject(forKey: Self.ownerKey)
         }
     }

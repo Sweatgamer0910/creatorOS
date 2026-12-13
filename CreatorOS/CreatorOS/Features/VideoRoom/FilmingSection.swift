@@ -4,9 +4,10 @@
 //
 //  The room's Shot list and filming: the Director's shot suggestions per
 //  beat (A-roll, B-roll, screen recordings), the shot list and a filming
-//  checklist (both editable), and "Start Filming", which opens the
-//  Teleprompter with the room's script. The checklist is rules-based and
-//  works on every device; only the shot suggestions need the team.
+//  checklist (both editable), the room's takes, and "Start Filming", which
+//  opens the camera with the script over it (Features/Filming). The
+//  checklist is rules-based and works on every device; only the shot
+//  suggestions need the team.
 //
 
 import SwiftUI
@@ -18,6 +19,12 @@ struct FilmingSection: View {
     @State private var isEditingShots = false
     @State private var isEditingChecklist = false
     @State private var isFilming = false
+    @State private var isReading = false
+    @Environment(\.localStore) private var store
+
+    /// Takes belong to whoever is using the app: the account, or this
+    /// iPhone when signed out (and in previews).
+    private var takeLibrary: TakeLibrary { .library(for: store?.owner ?? .device) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
@@ -30,6 +37,9 @@ struct FilmingSection: View {
             }
             ShotsBlock(model: model, onEdit: onEdit, onEditList: { isEditingShots = true })
             ChecklistBlock(model: model, onEdit: { isEditingChecklist = true })
+            if let room = model.room {
+                TakesBlock(roomID: room.id, library: takeLibrary)
+            }
             startFilming
         }
         .sheet(isPresented: $isEditingShots) {
@@ -44,26 +54,45 @@ struct FilmingSection: View {
             ChecklistEditorSheet(items: model.checklist) { await model.saveChecklist($0) }
         }
         .fullScreenCover(isPresented: $isFilming) {
+            if let room = model.room {
+                FilmingView(roomID: room.id, script: model.script, library: takeLibrary)
+            }
+        }
+        .fullScreenCover(isPresented: $isReading) {
             if let script = model.script {
                 TeleprompterView(script: script)
             }
         }
     }
 
-    /// The one amber action for this part of the room.
+    /// The one amber action for this part of the room, plus the
+    /// full-screen Teleprompter for filming on another camera.
     @ViewBuilder
     private var startFilming: some View {
-        if let script = model.script {
-            Button {
-                isFilming = true
-            } label: {
-                Label("Start Filming", systemImage: "video.fill")
-                    .frame(maxWidth: .infinity)
+        if model.room != nil {
+            VStack(spacing: Theme.Space.sm) {
+                Button {
+                    isFilming = true
+                } label: {
+                    Label("Start Filming", systemImage: "video.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityHint(hasReadableScript
+                    ? "Opens the camera with this video's script over it"
+                    : "Opens the camera")
+                if hasReadableScript {
+                    Button("Teleprompter Only", systemImage: "text.alignleft") { isReading = true }
+                        .font(Theme.Font.caption.weight(.medium))
+                        .frame(minHeight: Theme.Size.minTapTarget)
+                        .accessibilityHint("Reads the script full screen, for filming on another camera")
+                }
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(script.readableSections.isEmpty)
-            .accessibilityHint("Opens the Teleprompter with this video's script")
         }
+    }
+
+    private var hasReadableScript: Bool {
+        model.script.map { !$0.readableSections.isEmpty } ?? false
     }
 }
 

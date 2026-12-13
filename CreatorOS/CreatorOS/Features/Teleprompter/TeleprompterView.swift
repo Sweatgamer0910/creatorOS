@@ -128,8 +128,9 @@ struct TeleprompterView: View {
     }
 }
 
-/// The script, section by section, at the reader's chosen size.
-private struct TeleprompterText: View {
+/// The script, section by section, at the reader's chosen size. Also the
+/// script over the camera in Filming.
+struct TeleprompterText: View {
     let sections: [(section: ScriptSection, text: String)]
     let fontSize: Double
 

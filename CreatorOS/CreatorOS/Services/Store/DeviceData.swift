@@ -106,6 +106,7 @@ enum DeviceData {
             account.insertForUpload(record, payload: record.payload)
         }
         account.commit()
+        TakeLibrary.library(for: device.owner).moveTakes(for: roomIDs, to: .library(for: account.owner))
         device.remove(ideas + rooms + notes + children)
     }
 

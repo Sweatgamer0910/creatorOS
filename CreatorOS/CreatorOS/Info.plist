@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>CreatorOS uses the camera to film takes for your videos while your script scrolls on screen. Takes stay on this iPhone.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>CreatorOS uses the microphone to record sound for the takes you film, and shows its level so you can check it before you record.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CreatorOS lets you choose a video from your library to add to a video room as a take. It only reads the videos you pick.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>CreatorOS uses Face ID to unlock the app when App Lock is on, so your ideas and scripts stay private.</string>
 	<key>UILaunchScreen</key>
