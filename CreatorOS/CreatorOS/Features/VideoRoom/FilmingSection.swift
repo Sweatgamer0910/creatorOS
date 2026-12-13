@@ -4,7 +4,8 @@
 //
 //  The room's Shot list and filming: the Director's shot suggestions per
 //  beat (A-roll, B-roll, screen recordings), the shot list and a filming
-//  checklist (both editable), the room's takes, and "Start Filming", which
+//  checklist (both editable), the room's takes with their Take Check
+//  summaries, and "Start Filming", which
 //  opens the camera with the script over it (Features/Filming). The
 //  checklist is rules-based and works on every device; only the shot
 //  suggestions need the team.
@@ -38,7 +39,19 @@ struct FilmingSection: View {
             ShotsBlock(model: model, onEdit: onEdit, onEditList: { isEditingShots = true })
             ChecklistBlock(model: model, onEdit: { isEditingChecklist = true })
             if let room = model.room {
-                TakesBlock(roomID: room.id, library: takeLibrary)
+                TakesBlock(
+                    roomID: room.id, library: takeLibrary, script: model.script,
+                    onSendCheck: { try await model.sendTakeCheck($0) }
+                )
+                ForEach(model.takeChecks) { check in
+                    ContributionCard(
+                        contribution: check,
+                        acceptTitle: "Got It",
+                        allowsEdit: false,
+                        onAccept: { Task { await model.decide(check, status: .accepted) } },
+                        onDismiss: { Task { await model.decide(check, status: .dismissed) } }
+                    )
+                }
             }
             startFilming
         }

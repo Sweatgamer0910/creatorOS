@@ -3,11 +3,11 @@
 //  CreatorOS
 //
 //  A room's takes: each one with its length (read from the file), tap to
-//  watch, long-press to delete, and "Import from Photos" for a take filmed
-//  on another camera. Takes stay on this iPhone.
+//  watch it and run Take Check (Features/TakeCheck), long-press to delete,
+//  and "Import from Photos" for a take filmed on another camera. Takes
+//  stay on this iPhone.
 //
 
-import AVKit
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,6 +15,10 @@ import UniformTypeIdentifiers
 struct TakesBlock: View {
     let roomID: VideoRoom.ID
     let library: TakeLibrary
+    /// The script Take Check compares takes with.
+    var script: Script?
+    /// Posts a Take Check summary to the room; nil hides sending.
+    var onSendCheck: ((NewContribution) async throws -> Void)?
 
     @State private var pickedItem: PhotosPickerItem?
     @State private var isImporting = false
@@ -60,7 +64,13 @@ struct TakesBlock: View {
             Task { await importTake(item) }
         }
         .sheet(item: $watching) { take in
-            TakePlayer(url: library.url(for: take))
+            TakeCheckView(
+                take: take,
+                takeNumber: (takes.firstIndex(of: take) ?? 0) + 1,
+                script: script,
+                library: library,
+                onSend: onSendCheck
+            )
         }
         .confirmationDialog(
             "Delete this take?",
@@ -119,6 +129,12 @@ private struct TakeRow: View {
                         .foregroundStyle(Theme.Palette.textMuted)
                 }
                 Spacer()
+                if !take.bestFor.isEmpty {
+                    Image(systemName: "star.fill")
+                        .font(Theme.Font.caption)
+                        .foregroundStyle(Theme.Palette.textMuted)
+                        .accessibilityHidden(true)
+                }
                 Text(FilmingModel.formatted(duration: take.duration))
                     .font(Theme.Font.mono)
                     .foregroundStyle(Theme.Palette.text)
@@ -130,36 +146,19 @@ private struct TakeRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Take \(number), \(FilmingModel.formatted(duration: take.duration)), \(subtitle)")
-        .accessibilityHint("Plays the take")
+        .accessibilityLabel("Take \(number), \(FilmingModel.formatted(duration: take.duration)), \(subtitle)\(bestLabel)")
+        .accessibilityHint("Plays the take and checks it against the script")
+    }
+
+    private var bestLabel: String {
+        let best = ScriptSection.allCases.filter(take.bestFor.contains)
+        guard !best.isEmpty else { return "" }
+        return ", best take for the \(best.map { $0.title.lowercased() }.formatted(.list(type: .and)))"
     }
 
     private var subtitle: String {
         let date = take.createdAt.formatted(date: .abbreviated, time: .shortened)
         return take.source == .imported ? "Imported \(date)" : "Filmed \(date)"
-    }
-}
-
-/// Watch a take full screen with the system player.
-private struct TakePlayer: View {
-    @State private var player: AVPlayer
-    @Environment(\.dismiss) private var dismiss
-
-    init(url: URL) {
-        _player = State(initialValue: AVPlayer(url: url))
-    }
-
-    var body: some View {
-        NavigationStack {
-            VideoPlayer(player: player)
-                .ignoresSafeArea(edges: .bottom)
-                .background(Color.black)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                }
-                .onAppear { player.play() }
-                .onDisappear { player.pause() }
-        }
     }
 }
 

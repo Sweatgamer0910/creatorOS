@@ -155,6 +155,16 @@ enum Theme {
         static let savedNoticeSeconds: Double = 2.5
     }
 
+    // MARK: Take Check (a take's player above its check against the script)
+
+    enum TakeCheck {
+        /// Height of the take's player, as a fraction of the screen.
+        static let playerHeight: Double = 0.36
+        /// A timestamp plays from this many seconds before the moment, so
+        /// the creator hears the run-up.
+        static let seekLeadIn: Double = 1
+    }
+
     // MARK: Type (design-tokens.ts `typeScale`, SF Pro like the site)
     //
     // Built on Dynamic Type text styles so every screen scales with the

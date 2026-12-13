@@ -112,6 +112,18 @@ Written December 11, 2026, after all 27 prompts in `PROMPTS.md` were built
   with their length, and the user can import one from Photos. Only the
   "not available" state can be checked in the Simulator, because it has no
   camera. Recording needs a real iPhone.
+- **Take Check:** tap a take to watch it and check it against the script.
+  On iOS 26+ it's transcribed on this iPhone with `SpeechTranscriber`, then
+  compared word by word in plain code (an edit-distance alignment, not the
+  language model). It shows skipped lines, ad-libs, words per minute per
+  section and pauses of 2 s or more, and every timestamp jumps the video
+  there. You can mark the best take per section, and the Director can post
+  a summary to the room as a Fact (Medium confidence, because transcripts
+  mishear). The summary has counts, times and the script's own lines only.
+  What was said, the transcript and the video stay on the iPhone; the
+  transcript is cached next to the take. Older iOS versions and unsupported
+  iPhones say that Take Check isn't available. The Simulator has no speech
+  model, so only that state can be checked there.
 - **Private Cloud Compute:** written, but switched off by a build flag (see
   section 4).
 
@@ -152,6 +164,11 @@ These aren't crashes. Each one shows an honest error state instead.
   doesn't support it, so the board only reloads when you open the tab.
 - **Script version history.** The web app has saved versions; the native
   editor doesn't yet.
+- **Contribution target `"takes"`.** Take Check summaries are posted with
+  `target: "takes"`. If the server only accepts the older targets, it will
+  reject them with a 400 and the room will show the summary as failed to
+  sync. The server needs to add `"takes"` to the allowed targets in
+  `/rooms/{id}/contributions` (no other fields change).
 - **Takes are on this iPhone only.** The API has no route or field for
   takes, so they live in Application Support, one folder per account. They
   are re-keyed when a room gets its server id, deleted with the room, wiped

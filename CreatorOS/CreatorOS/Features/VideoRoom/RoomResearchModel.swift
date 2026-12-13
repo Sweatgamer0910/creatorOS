@@ -106,12 +106,15 @@ final class RoomResearchModel {
     }
 
     private static func describe(_ contribution: Contribution) -> String {
-        let what = contribution.target == .researchNotes
-            ? "summarized the research notes"
-            : "proposed the \(contribution.target.label.lowercased())"
+        let what = switch contribution.target {
+        case .researchNotes: "summarized the research notes"
+        case .takes: "shared a take check"
+        default: "proposed the \(contribution.target.label.lowercased())"
+        }
+        let isReport = contribution.target == .researchNotes || contribution.target == .takes
         let outcome = switch contribution.status {
         case .proposed: ""
-        case .accepted: contribution.target == .researchNotes ? ". You read it." : ". You accepted it."
+        case .accepted: isReport ? ". You read it." : ". You accepted it."
         case .edited: ". You accepted it with edits."
         case .dismissed: ". You dismissed it."
         }
@@ -288,6 +291,18 @@ final class RoomResearchModel {
 
     /// Packaging proposals waiting for a decision, oldest first (in the
     /// order they were written).
+    /// Take Check summaries the creator hasn't read yet, newest first.
+    var takeChecks: [Contribution] {
+        contributions.filter { $0.target == .takes && $0.status == .proposed }.reversed()
+    }
+
+    /// Posts a Take Check summary to the room. Throws so the Take Check
+    /// screen can say what went wrong.
+    func sendTakeCheck(_ summary: NewContribution) async throws {
+        _ = try await api.createContribution(summary)
+        await load()
+    }
+
     func packagingProposals(for target: ContributionTarget) -> [Contribution] {
         contributions.filter { $0.target == target && $0.status == .proposed }
     }

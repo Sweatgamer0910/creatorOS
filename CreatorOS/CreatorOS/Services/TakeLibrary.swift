@@ -10,6 +10,8 @@
 //
 //    Application Support/Takes/<owner>/index.json   the takes, newest last
 //    Application Support/Takes/<owner>/<id>.<ext>   one movie per take
+//    Application Support/Takes/<owner>/<id>.words.json   its Take Check
+//                                                     transcript, if made
 //
 
 import Foundation
@@ -28,6 +30,23 @@ nonisolated struct FilmingTake: Identifiable, Codable, Hashable, Sendable {
     let duration: TimeInterval
     let createdAt: Date
     let source: Source
+    /// Sections the creator marked this take as the best for. At most one
+    /// take per room holds each section.
+    var bestFor: Set<ScriptSection> = []
+}
+
+extension FilmingTake {
+    nonisolated init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        roomID = try c.decode(String.self, forKey: .roomID)
+        fileName = try c.decode(String.self, forKey: .fileName)
+        duration = try c.decode(TimeInterval.self, forKey: .duration)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        source = try c.decode(Source.self, forKey: .source)
+        // Takes saved before Take Check have no marks.
+        bestFor = try c.decodeIfPresent(Set<ScriptSection>.self, forKey: .bestFor) ?? []
+    }
 }
 
 @Observable
@@ -69,6 +88,44 @@ final class TakeLibrary {
         folder.appending(path: take.fileName)
     }
 
+    /// The room's take marked best for a section, if any.
+    func bestTake(for section: ScriptSection, in roomID: VideoRoom.ID) -> FilmingTake? {
+        takes.first { $0.roomID == roomID && $0.bestFor.contains(section) }
+    }
+
+    // MARK: Best takes
+
+    /// Marks (or unmarks) a take as the room's best for a section. Marking
+    /// one take unmarks the room's other take for that section.
+    func setBest(_ isBest: Bool, take: FilmingTake, for section: ScriptSection) {
+        for index in takes.indices where takes[index].roomID == take.roomID {
+            if takes[index].id == take.id {
+                if isBest { takes[index].bestFor.insert(section) } else { takes[index].bestFor.remove(section) }
+            } else if isBest {
+                takes[index].bestFor.remove(section)
+            }
+        }
+        saveIndex()
+    }
+
+    // MARK: Transcripts
+
+    /// Take Check's transcript of a take, saved so checking it again is
+    /// instant. It stays in this folder, on this iPhone, like the video.
+    func transcript(for take: FilmingTake) -> [TimedWord]? {
+        guard let data = try? Data(contentsOf: transcriptURL(for: take)) else { return nil }
+        return try? JSONDecoder().decode([TimedWord].self, from: data)
+    }
+
+    func saveTranscript(_ words: [TimedWord], for take: FilmingTake) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(words).write(to: transcriptURL(for: take), options: [.atomic, .completeFileProtection])
+    }
+
+    private func transcriptURL(for take: FilmingTake) -> URL {
+        folder.appending(path: "\(take.id).words.json")
+    }
+
     // MARK: Adding
 
     /// Moves a finished recording (or an imported copy) into the library
@@ -97,6 +154,7 @@ final class TakeLibrary {
 
     func delete(_ take: FilmingTake) {
         try? FileManager.default.removeItem(at: url(for: take))
+        try? FileManager.default.removeItem(at: transcriptURL(for: take))
         takes.removeAll { $0.id == take.id }
         saveIndex()
     }
@@ -105,6 +163,7 @@ final class TakeLibrary {
     func deleteTakes(for roomID: VideoRoom.ID) {
         for take in takes(for: roomID) {
             try? FileManager.default.removeItem(at: url(for: take))
+            try? FileManager.default.removeItem(at: transcriptURL(for: take))
         }
         takes.removeAll { $0.roomID == roomID }
         saveIndex()
@@ -135,6 +194,7 @@ final class TakeLibrary {
         for take in moving {
             do {
                 try FileManager.default.moveItem(at: url(for: take), to: other.url(for: take))
+                try? FileManager.default.moveItem(at: transcriptURL(for: take), to: other.transcriptURL(for: take))
                 other.takes.append(take)
                 moved.insert(take.id)
             } catch {

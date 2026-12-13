@@ -389,14 +389,18 @@ nonisolated struct NewVideoRoom: Codable, Hashable, Sendable {
 }
 
 /// What a contribution is about. Encoded as one string: "brief",
-/// "researchNotes", "titleOptions", "thumbnail", "shotList", or
+/// "researchNotes", "titleOptions", "thumbnail", "shotList", "takes", or
 /// "script.hook" (and so on per section).
+///
+/// "takes" is a Take Check summary: a report on one take, written by code
+/// from the take's on-device transcript. It changes nothing when accepted.
 nonisolated enum ContributionTarget: Hashable, Sendable, Codable {
     case brief
     case researchNotes
     case titleOptions
     case thumbnail
     case shotList
+    case takes
     case script(ScriptSection)
 
     var rawValue: String {
@@ -406,6 +410,7 @@ nonisolated enum ContributionTarget: Hashable, Sendable, Codable {
         case .titleOptions: "titleOptions"
         case .thumbnail: "thumbnail"
         case .shotList: "shotList"
+        case .takes: "takes"
         case .script(let section): "script.\(section.rawValue)"
         }
     }
@@ -417,6 +422,7 @@ nonisolated enum ContributionTarget: Hashable, Sendable, Codable {
         case "titleOptions": self = .titleOptions
         case "thumbnail": self = .thumbnail
         case "shotList": self = .shotList
+        case "takes": self = .takes
         default:
             guard rawValue.hasPrefix("script."),
                   let section = ScriptSection(rawValue: String(rawValue.dropFirst("script.".count)))
@@ -432,6 +438,7 @@ nonisolated enum ContributionTarget: Hashable, Sendable, Codable {
         case .titleOptions: "Titles"
         case .thumbnail: "Thumbnail"
         case .shotList: "Shot list"
+        case .takes: "Take check"
         case .script(let section): section.title
         }
     }
