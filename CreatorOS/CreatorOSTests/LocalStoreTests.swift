@@ -275,7 +275,12 @@ import Testing
 /// MockCreatorAPI with a network switch. Offline, every call throws
 /// `.offline`, like LiveCreatorAPI with no signal.
 nonisolated struct SwitchableRemote: CreatorAPI {
-    let base = MockCreatorAPI(latency: .zero)
+    let base: MockCreatorAPI
+
+    /// The mock's initializer is main-actor isolated (it reads SampleData).
+    @MainActor init() {
+        base = MockCreatorAPI(latency: .zero)
+    }
     private let network = NetworkSwitch()
 
     func setOnline(_ online: Bool) async { network.set(online) }
@@ -301,6 +306,7 @@ nonisolated struct SwitchableRemote: CreatorAPI {
     func healthScore() async throws -> HealthScore { try check(); return try await base.healthScore() }
     func listPublishedVideos() async throws -> [PublishedVideo] { try check(); return try await base.listPublishedVideos() }
     func listRooms() async throws -> [VideoRoom] { try check(); return try await base.listRooms() }
+    func getRoom(id: VideoRoom.ID) async throws -> VideoRoom { try check(); return try await base.getRoom(id: id) }
     func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom { try check(); return try await base.createRoom(room) }
     func updateRoom(_ room: VideoRoom) async throws -> VideoRoom { try check(); return try await base.updateRoom(room) }
     func deleteRoom(id: VideoRoom.ID) async throws { try check(); try await base.deleteRoom(id: id) }

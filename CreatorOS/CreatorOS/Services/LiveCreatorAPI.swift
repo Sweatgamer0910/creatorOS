@@ -24,6 +24,25 @@
 //    GET    /health-score          -> HealthScore
 //    GET    /videos/published      -> [PublishedVideo]
 //
+//    The team (src/app/api/v1/team.contract.test.ts):
+//    GET    /rooms                 -> [VideoRoom]
+//    POST   /rooms                 NewVideoRoom -> 201 VideoRoom
+//    GET    /rooms/{id}            -> VideoRoom
+//    PATCH  /rooms/{id}            VideoRoom (whole) -> VideoRoom
+//    DELETE /rooms/{id}            -> 204 (contributions and handoffs too)
+//    GET    /rooms/{id}/contributions   -> [Contribution]
+//    POST   /rooms/{id}/contributions   NewContribution -> 201 Contribution
+//    PATCH  /contributions/{id}    Contribution (body, status change) -> Contribution
+//    DELETE /contributions/{id}    -> 204
+//    GET    /rooms/{id}/handoffs   -> [Handoff]
+//    POST   /rooms/{id}/handoffs   NewHandoff -> 201 Handoff
+//    GET    /memory                -> [ChannelMemoryEntry]
+//    POST   /memory                NewMemoryEntry -> 201 ChannelMemoryEntry
+//    PATCH  /memory/{id}           entry (category, text change) -> entry
+//    DELETE /memory/{id}           -> 204
+//    The server applies the evidence rule to contributions, as
+//    Contribution's decoding does.
+//
 //  What the real JSON looks like, and why it decodes:
 //  - Lists are bare arrays; single records are bare objects.
 //  - Records carry keys the models don't declare (`series`, `idea`,
@@ -132,45 +151,81 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("GET", "videos", "published")
     }
 
-    // MARK: The team (not live yet)
-    //
-    // TODO(prompt 32): The web repo now serves these routes; wire them then.
-    // Expected
-    // shape, matching the rest of /api/v1:
-    //   /rooms, /rooms/{id}, /rooms/{id}/contributions, /contributions/{id},
-    //   /rooms/{id}/handoffs, /memory, /memory/{id}
-    // Bodies and responses are the Models.swift types; Contribution decoding
-    // already applies the evidence rule. Rooms carry `researchNotes`
-    // ({id, text, link?, addedAt}) and decode fine without it. Until then every call throws
-    // `notAvailableYet`, so signed-in screens say so instead of faking data.
+    // MARK: Video Rooms
 
-    func listRooms() async throws -> [VideoRoom] { throw CreatorAPIError.notAvailableYet }
-    func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom { throw CreatorAPIError.notAvailableYet }
-    func updateRoom(_ room: VideoRoom) async throws -> VideoRoom { throw CreatorAPIError.notAvailableYet }
-    func deleteRoom(id: VideoRoom.ID) async throws { throw CreatorAPIError.notAvailableYet }
+    func listRooms() async throws -> [VideoRoom] {
+        try await send("GET", "rooms")
+    }
+
+    func getRoom(id: VideoRoom.ID) async throws -> VideoRoom {
+        try await send("GET", "rooms", id)
+    }
+
+    func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom {
+        try await send("POST", "rooms", body: room)
+    }
+
+    /// Sends the whole room; the server replaces every editable field (a
+    /// missing link means unlinked) and ignores id and dates.
+    func updateRoom(_ room: VideoRoom) async throws -> VideoRoom {
+        try await send("PATCH", "rooms", room.id, body: room)
+    }
+
+    /// The server deletes the room's contributions and handoffs with it.
+    func deleteRoom(id: VideoRoom.ID) async throws {
+        _ = try await data("DELETE", ["rooms", id], body: nil)
+    }
+
+    // MARK: Contributions
 
     func listContributions(roomID: VideoRoom.ID) async throws -> [Contribution] {
-        throw CreatorAPIError.notAvailableYet
+        try await send("GET", "rooms", roomID, "contributions")
     }
+
+    /// The server re-applies the evidence rule, and Contribution's decoding
+    /// applies it again, so a Fact without evidence comes back as an
+    /// exploratory Hypothesis either way.
     func createContribution(_ contribution: NewContribution) async throws -> Contribution {
-        throw CreatorAPIError.notAvailableYet
+        try await send("POST", "rooms", contribution.roomID, "contributions", body: contribution)
     }
+
+    /// Sends the whole contribution; only `body` and `status` change.
     func updateContribution(_ contribution: Contribution) async throws -> Contribution {
-        throw CreatorAPIError.notAvailableYet
+        try await send("PATCH", "contributions", contribution.id, body: contribution)
     }
-    func deleteContribution(id: Contribution.ID) async throws { throw CreatorAPIError.notAvailableYet }
 
-    func listHandoffs(roomID: VideoRoom.ID) async throws -> [Handoff] { throw CreatorAPIError.notAvailableYet }
-    func createHandoff(_ handoff: NewHandoff) async throws -> Handoff { throw CreatorAPIError.notAvailableYet }
+    func deleteContribution(id: Contribution.ID) async throws {
+        _ = try await data("DELETE", ["contributions", id], body: nil)
+    }
 
-    func listMemory() async throws -> [ChannelMemoryEntry] { throw CreatorAPIError.notAvailableYet }
+    // MARK: Handoffs
+
+    func listHandoffs(roomID: VideoRoom.ID) async throws -> [Handoff] {
+        try await send("GET", "rooms", roomID, "handoffs")
+    }
+
+    func createHandoff(_ handoff: NewHandoff) async throws -> Handoff {
+        try await send("POST", "rooms", handoff.roomID, "handoffs", body: handoff)
+    }
+
+    // MARK: Channel Memory
+
+    func listMemory() async throws -> [ChannelMemoryEntry] {
+        try await send("GET", "memory")
+    }
+
     func createMemoryEntry(_ entry: NewMemoryEntry) async throws -> ChannelMemoryEntry {
-        throw CreatorAPIError.notAvailableYet
+        try await send("POST", "memory", body: entry)
     }
+
+    /// Sends the whole entry; only `category` and `text` change.
     func updateMemoryEntry(_ entry: ChannelMemoryEntry) async throws -> ChannelMemoryEntry {
-        throw CreatorAPIError.notAvailableYet
+        try await send("PATCH", "memory", entry.id, body: entry)
     }
-    func deleteMemoryEntry(id: ChannelMemoryEntry.ID) async throws { throw CreatorAPIError.notAvailableYet }
+
+    func deleteMemoryEntry(id: ChannelMemoryEntry.ID) async throws {
+        _ = try await data("DELETE", ["memory", id], body: nil)
+    }
 
     // MARK: Transport
 
@@ -306,10 +361,23 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
-            try container.encode(date.formatted(fractionalISO8601))
+            try container.encode(iso8601String(date))
         }
         return encoder
     }()
+
+    /// "2026-12-12T09:30:00.123Z", rounded to the millisecond. The format
+    /// style truncates, and a decoded ".123" is stored as 0.12299…, so
+    /// formatting it directly would send ".122" back: dates sent in a whole
+    /// room (research notes) would drift a millisecond on every save.
+    static func iso8601String(_ date: Date) -> String {
+        let milliseconds = Int64((date.timeIntervalSince1970 * 1000).rounded())
+        let (seconds, fraction) = milliseconds.quotientAndRemainder(dividingBy: 1000)
+        let (wholeSeconds, remainder) = fraction < 0 ? (seconds - 1, fraction + 1000) : (seconds, fraction)
+        let whole = Date(timeIntervalSince1970: TimeInterval(wholeSeconds)).formatted(.iso8601)
+        // .iso8601 ends in "Z" (UTC); put the milliseconds before it.
+        return whole.dropLast() + "." + String(format: "%03lld", remainder) + "Z"
+    }
 
     private static let fractionalISO8601 = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 }

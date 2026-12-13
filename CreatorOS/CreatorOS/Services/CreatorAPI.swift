@@ -48,6 +48,7 @@ protocol CreatorAPI: Sendable {
     // The team: Video Rooms
     /// Most recently updated first.
     func listRooms() async throws -> [VideoRoom]
+    func getRoom(id: VideoRoom.ID) async throws -> VideoRoom
     func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom
     func updateRoom(_ room: VideoRoom) async throws -> VideoRoom
     /// Also deletes the room's contributions.
@@ -82,9 +83,6 @@ nonisolated enum CreatorAPIError: LocalizedError, Equatable {
     case server(status: Int)
     /// The server answered with something the app couldn't read.
     case unexpectedResponse
-    /// The backend doesn't have this route yet (the team's rooms,
-    /// contributions and Channel Memory).
-    case notAvailableYet
 
     var errorDescription: String? {
         switch self {
@@ -94,7 +92,6 @@ nonisolated enum CreatorAPIError: LocalizedError, Equatable {
         case .offline: "You're offline. Check your connection and try again."
         case .server: "CreatorOS is having trouble right now. Try again in a moment."
         case .unexpectedResponse: "Something went wrong talking to CreatorOS. Try again."
-        case .notAvailableYet: "This part of CreatorOS isn't available for your account yet."
         }
     }
 }
@@ -263,6 +260,14 @@ actor MockCreatorAPI: CreatorAPI {
     func listRooms() async throws -> [VideoRoom] {
         try await simulateNetwork()
         return rooms.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    func getRoom(id: VideoRoom.ID) async throws -> VideoRoom {
+        try await simulateNetwork()
+        guard let room = rooms.first(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        return room
     }
 
     func createRoom(_ newRoom: NewVideoRoom) async throws -> VideoRoom {

@@ -13,7 +13,7 @@ private struct SignInWithMemoryOffer: ViewModifier {
     @Binding var isPresented: Bool
 
     /// Set only when the interview is actually shown, so a failed check
-    /// (offline, or the backend route not live yet) tries again next time.
+    /// (offline, say) tries again next time.
     @AppStorage("memoryInterviewOffered") private var hasOffered = false
     @State private var isShowingInterview = false
 

@@ -127,7 +127,12 @@ struct StageSyncTests {
 
 /// MockCreatorAPI whose card moves always fail, as if offline.
 nonisolated private struct FailingMoveAPI: CreatorAPI {
-    let base = MockCreatorAPI(latency: .zero)
+    let base: MockCreatorAPI
+
+    /// The mock's initializer is main-actor isolated (it reads SampleData).
+    @MainActor init() {
+        base = MockCreatorAPI(latency: .zero)
+    }
 
     func listIdeas() async throws -> [Idea] { try await base.listIdeas() }
     func createIdea(_ idea: NewIdea) async throws -> Idea { try await base.createIdea(idea) }
@@ -146,6 +151,7 @@ nonisolated private struct FailingMoveAPI: CreatorAPI {
     func healthScore() async throws -> HealthScore { try await base.healthScore() }
     func listPublishedVideos() async throws -> [PublishedVideo] { try await base.listPublishedVideos() }
     func listRooms() async throws -> [VideoRoom] { try await base.listRooms() }
+    func getRoom(id: VideoRoom.ID) async throws -> VideoRoom { try await base.getRoom(id: id) }
     func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom { try await base.createRoom(room) }
     func updateRoom(_ room: VideoRoom) async throws -> VideoRoom { try await base.updateRoom(room) }
     func deleteRoom(id: VideoRoom.ID) async throws { try await base.deleteRoom(id: id) }

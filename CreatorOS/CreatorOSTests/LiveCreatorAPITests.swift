@@ -280,22 +280,264 @@ struct LiveCreatorAPIErrorTests {
     @Test func everyErrorHasAMessageForTheUser() {
         let errors: [CreatorAPIError] = [
             .notFound, .invalid("Check it"), .signedOut, .offline, .server(status: 503),
-            .unexpectedResponse, .notAvailableYet,
+            .unexpectedResponse,
         ]
         for error in errors {
             #expect(error.errorDescription?.isEmpty == false)
         }
     }
+}
 
-    /// Until prompt 32 wires the team routes, these say so instead of
-    /// faking data, and never hit the network.
-    @Test func teamMethodsAreNotAvailableYet() async throws {
-        let server = StubServer([:])
+// MARK: - The team
+
+@Suite("Team API")
+struct LiveCreatorAPITeamTests {
+
+    /// 2026-12-12T09:30:00.123Z
+    private static let teamDate = Date(timeIntervalSince1970: 1_797_067_800.123)
+
+    private static func isTeamDate(_ date: Date) -> Bool {
+        abs(date.timeIntervalSince(teamDate)) < 0.001
+    }
+
+    // Rooms
+
+    @Test func roomsDecodeFromABareArrayWithOlderRoomsFilledIn() async throws {
+        let server = StubServer(["GET /api/v1/rooms": .json(200, ContractFixtures.rooms)])
+        let rooms = try await server.api().listRooms()
+
+        #expect(rooms.map(\.id) == ["r2", "r1", "r3"])
+
+        let inUse = rooms[0]
+        #expect(inUse.stage == .filming)
+        #expect(inUse.ideaID == "i1")
+        #expect(inUse.scriptID == "s1")
+        #expect(inUse.contentItemID == "c1")
+        #expect(inUse.titleOptions == ["A", "B"])
+        #expect(inUse.thumbnailBrief == "Desk, warm light")
+        #expect(inUse.researchNotes.map(\.id) == ["n1", "n2"])
+        #expect(inUse.researchNotes[0].link == URL(string: "https://example.com/a"))
+        #expect(inUse.researchNotes[1].link == nil)
+        #expect(Self.isTeamDate(inUse.researchNotes[0].addedAt))
+        #expect(inUse.filmingChecklist.map(\.isDone) == [true])
+        #expect(Self.isTeamDate(inUse.updatedAt))
+
+        #expect(rooms[1].ideaID == nil)
+
+        let older = rooms[2]
+        #expect(older.thumbnailBrief.isEmpty)
+        #expect(older.researchNotes.isEmpty)
+        #expect(older.filmingChecklist.isEmpty)
+    }
+
+    @Test func oneRoomDecodes() async throws {
+        let server = StubServer([
+            "GET /api/v1/rooms/r2": .json(200, ContractFixtures.roomInUse),
+            "GET /api/v1/rooms/gone": .json(404, #"{"error":"Not found"}"#),
+        ])
         let api = server.api()
-        await #expect(throws: CreatorAPIError.notAvailableYet) { try await api.listRooms() }
-        await #expect(throws: CreatorAPIError.notAvailableYet) { try await api.listContributions(roomID: "r1") }
-        await #expect(throws: CreatorAPIError.notAvailableYet) { try await api.listHandoffs(roomID: "r1") }
-        await #expect(throws: CreatorAPIError.notAvailableYet) { try await api.listMemory() }
-        #expect(server.requests.isEmpty)
+        #expect(try await api.getRoom(id: "r2").title == "Desk setup")
+        await #expect(throws: CreatorAPIError.notFound) { try await api.getRoom(id: "gone") }
+    }
+
+    @Test func createRoomPostsANewVideoRoomAndDecodesThe201() async throws {
+        let server = StubServer(["POST /api/v1/rooms": .json(201, ContractFixtures.room)])
+        let note = ResearchNote(id: "n1", text: "Saved", link: URL(string: "https://example.com/a"), addedAt: Self.teamDate)
+        let room = try await server.api().createRoom(NewVideoRoom(
+            title: "Room", stage: .idea, ideaID: "i1", researchNotes: [note]
+        ))
+
+        #expect(room.id == "r1")
+        let request = try #require(server.requests.first)
+        #expect(request.method == "POST")
+        #expect(request.contentType == "application/json")
+        let body = try #require(request.bodyObject)
+        #expect(body["title"] as? String == "Room")
+        #expect(body["stage"] as? String == "idea")
+        #expect(body["ideaId"] as? String == "i1")
+        let notes = try #require(body["researchNotes"] as? [[String: Any]])
+        #expect(notes.first?["addedAt"] as? String == "2026-12-12T09:30:00.123Z")
+    }
+
+    @Test func updateRoomSendsTheWholeRoom() async throws {
+        let server = StubServer(["PATCH /api/v1/rooms/r2": .json(200, ContractFixtures.roomInUse)])
+        let api = server.api()
+        let decoded = try await StubServer(["GET /api/v1/rooms/r2": .json(200, ContractFixtures.roomInUse)])
+            .api().getRoom(id: "r2")
+
+        let saved = try await api.updateRoom(decoded)
+
+        #expect(saved.id == "r2")
+        let body = try #require(server.requests.first?.bodyObject)
+        for key in ["title", "stage", "ideaId", "scriptId", "contentItemId", "brief", "titleOptions",
+                    "shotList", "thumbnailBrief", "researchNotes", "filmingChecklist"] {
+            #expect(body[key] != nil, "PATCH /rooms is missing \(key)")
+        }
+        let checklist = try #require(body["filmingChecklist"] as? [[String: Any]])
+        #expect(checklist.first?["isDone"] as? Bool == true)
+        // Dates in the room go back exactly as they came.
+        let notes = try #require(body["researchNotes"] as? [[String: Any]])
+        #expect(notes.map { $0["addedAt"] as? String } == ["2026-12-12T09:30:00.123Z", "2026-12-12T09:30:00.123Z"])
+    }
+
+    @Test(arguments: [
+        "2026-12-12T09:30:00.123Z", "2026-12-12T09:30:00.000Z", "2026-12-12T09:30:00.999Z",
+        "1969-12-31T23:59:59.500Z",
+    ])
+    func datesRoundTripToTheMillisecond(_ string: String) throws {
+        let date = try Date(string, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        #expect(LiveCreatorAPI.iso8601String(date) == string)
+    }
+
+    @Test func deleteRoomAcceptsA204() async throws {
+        let server = StubServer(["DELETE /api/v1/rooms/r1": .json(204, "")])
+        try await server.api().deleteRoom(id: "r1")
+        #expect(server.requests.map(\.method) == ["DELETE"])
+    }
+
+    // Contributions
+
+    @Test func contributionsDecodeWithTheirLabelsAndTargets() async throws {
+        let server = StubServer(["GET /api/v1/rooms/r1/contributions": .json(200, ContractFixtures.contributions)])
+        let contributions = try await server.api().listContributions(roomID: "r1")
+
+        #expect(contributions.map(\.id) == ["k1", "k2", "k3"])
+        #expect(contributions[0].target == .script(.hook))
+        #expect(contributions[0].status == .proposed)
+        #expect(Self.isTeamDate(contributions[0].createdAt))
+
+        // The server already downgraded the unsupported Fact.
+        #expect(contributions[1].kind == .hypothesis)
+        #expect(contributions[1].confidence == .exploratory)
+
+        #expect(contributions[2].kind == .fact)
+        #expect(contributions[2].confidence == .high)
+        #expect(contributions[2].evidence == ["1,204 views on day 7"])
+        #expect(contributions[2].status == .accepted)
+    }
+
+    /// Even if a response claimed a Fact with no evidence, the app would
+    /// never show it as one.
+    @Test func anUnsupportedFactFromTheServerIsStillDowngraded() async throws {
+        let claim = ContractFixtures.downgradedFact
+            .replacingOccurrences(of: #""kind":"hypothesis","confidence":"exploratory""#, with: #""kind":"fact","confidence":"high""#)
+        let server = StubServer(["GET /api/v1/rooms/r1/contributions": .json(200, "[\(claim)]")])
+        let contribution = try #require(try await server.api().listContributions(roomID: "r1").first)
+        #expect(contribution.kind == .hypothesis)
+        #expect(contribution.confidence == .exploratory)
+    }
+
+    @Test func createContributionPostsUnderItsRoom() async throws {
+        let server = StubServer(["POST /api/v1/rooms/r1/contributions": .json(201, ContractFixtures.downgradedFact)])
+        let saved = try await server.api().createContribution(NewContribution(
+            roomID: "r1", author: .analyst, kind: .fact, confidence: .high,
+            evidence: [], body: "Short titles do better here.", target: .titleOptions
+        ))
+
+        #expect(saved.id == "k2")
+        #expect(saved.kind == .hypothesis)
+        #expect(saved.confidence == .exploratory)
+        let body = try #require(server.requests.first?.bodyObject)
+        #expect(body["author"] as? String == "analyst")
+        #expect(body["target"] as? String == "titleOptions")
+        #expect(body["evidence"] as? [String] == [])
+    }
+
+    @Test func updateContributionSendsTheWholeContribution() async throws {
+        let server = StubServer(["PATCH /api/v1/contributions/k1": .json(200, ContractFixtures.contribution)])
+        var contribution = try #require(try await StubServer([
+            "GET /api/v1/rooms/r1/contributions": .json(200, "[\(ContractFixtures.contribution)]"),
+        ]).api().listContributions(roomID: "r1").first)
+        contribution.status = .accepted
+        contribution.body = "A colder open."
+
+        _ = try await server.api().updateContribution(contribution)
+
+        let body = try #require(server.requests.first?.bodyObject)
+        #expect(body["status"] as? String == "accepted")
+        #expect(body["body"] as? String == "A colder open.")
+        #expect(body["roomId"] as? String == "r1")
+        #expect(body["kind"] as? String == "recommendation")
+        #expect(body["target"] as? String == "script.hook")
+        #expect(body["createdAt"] as? String == "2026-12-12T09:30:00.123Z")
+    }
+
+    @Test func deleteContributionAcceptsA204() async throws {
+        let server = StubServer(["DELETE /api/v1/contributions/k1": .json(204, "")])
+        try await server.api().deleteContribution(id: "k1")
+        #expect(server.requests.map(\.path) == ["/api/v1/contributions/k1"])
+    }
+
+    // Handoffs
+
+    @Test func handoffsDecodeAndCreateUnderTheirRoom() async throws {
+        let server = StubServer([
+            "GET /api/v1/rooms/r1/handoffs": .json(200, ContractFixtures.handoffs),
+            "POST /api/v1/rooms/r1/handoffs": .json(201, ContractFixtures.handoff),
+        ])
+        let api = server.api()
+
+        let handoffs = try await api.listHandoffs(roomID: "r1")
+        #expect(handoffs.count == 1)
+        #expect(handoffs[0].from == .researcher)
+        #expect(handoffs[0].to == .writer)
+        #expect(handoffs[0].target == .brief)
+        #expect(handoffs[0].roomID == "r1")
+
+        let saved = try await api.createHandoff(NewHandoff(roomID: "r1", from: .researcher, to: .writer, target: .brief))
+        #expect(saved.id == "h1")
+        let body = try #require(server.requests.last?.bodyObject)
+        #expect(body["from"] as? String == "researcher")
+        #expect(body["to"] as? String == "writer")
+    }
+
+    // Channel Memory
+
+    @Test func memoryDecodesWhoWroteEachEntry() async throws {
+        let server = StubServer(["GET /api/v1/memory": .json(200, ContractFixtures.memory)])
+        let memory = try await server.api().listMemory()
+
+        #expect(memory.map(\.id) == ["m1", "m2"])
+        #expect(memory[0].source == .you)
+        #expect(memory[0].category == .voice)
+        #expect(memory[1].source == .teammate(.analyst))
+        #expect(memory[1].category == .lesson)
+        #expect(Self.isTeamDate(memory[1].createdAt))
+    }
+
+    @Test func memoryCreateUpdateAndDelete() async throws {
+        let server = StubServer([
+            "POST /api/v1/memory": .json(201, ContractFixtures.memoryEntry),
+            "PATCH /api/v1/memory/m1": .json(200, ContractFixtures.memoryEntry),
+            "DELETE /api/v1/memory/m1": .json(204, ""),
+        ])
+        let api = server.api()
+
+        var entry = try await api.createMemoryEntry(NewMemoryEntry(category: .voice, text: "Dry humor"))
+        #expect(entry.id == "m1")
+        #expect(server.requests[0].bodyObject?["source"] as? String == "you")
+
+        entry.category = .lesson
+        _ = try await api.updateMemoryEntry(entry)
+        let patch = try #require(server.requests[1].bodyObject)
+        #expect(patch["category"] as? String == "lesson")
+        #expect(patch["text"] as? String == "Dry humor")
+
+        try await api.deleteMemoryEntry(id: "m1")
+        #expect(server.requests.map(\.method) == ["POST", "PATCH", "DELETE"])
+    }
+
+    @Test func emptyTeamListsDecode() async throws {
+        let server = StubServer([
+            "GET /api/v1/rooms": .json(200, "[]"),
+            "GET /api/v1/rooms/r1/contributions": .json(200, "[]"),
+            "GET /api/v1/rooms/r1/handoffs": .json(200, "[]"),
+            "GET /api/v1/memory": .json(200, "[]"),
+        ])
+        let api = server.api()
+        #expect(try await api.listRooms().isEmpty)
+        #expect(try await api.listContributions(roomID: "r1").isEmpty)
+        #expect(try await api.listHandoffs(roomID: "r1").isEmpty)
+        #expect(try await api.listMemory().isEmpty)
     }
 }

@@ -153,6 +153,14 @@ final class CachedCreatorAPI: CreatorAPI {
         return store.values(.room, as: VideoRoom.self).sorted { $0.updatedAt > $1.updatedAt }
     }
 
+    func getRoom(id: VideoRoom.ID) async throws -> VideoRoom {
+        try await ensurePulled(.room)
+        guard let room = store.value(.room, id: store.resolve(id), as: VideoRoom.self) else {
+            throw CreatorAPIError.notFound
+        }
+        return room
+    }
+
     func createRoom(_ new: NewVideoRoom) async throws -> VideoRoom {
         let now = Date.now
         let room = VideoRoom(
@@ -363,14 +371,8 @@ final class CachedCreatorAPI: CreatorAPI {
     private func pull(_ kinds: [RecordKind]) async throws {
         guard let remote else { return }
         for kind in kinds {
-            do {
-                try await pullOne(kind, from: remote)
-                store.markPulled(kind)
-            } catch CreatorAPIError.notAvailableYet {
-                // The server doesn't keep this yet: the local copy is all
-                // there is, and its changes wait in the queue.
-                store.markPulled(kind)
-            }
+            try await pullOne(kind, from: remote)
+            store.markPulled(kind)
         }
     }
 
@@ -406,9 +408,9 @@ final class CachedCreatorAPI: CreatorAPI {
 
     // MARK: Push
 
-    /// Sends each queued change, oldest first. A change the server doesn't
-    /// accept yet (team routes) or refuses (invalid) stays queued; being
-    /// offline or signed out stops the pass.
+    /// Sends each queued change, oldest first. A change the server refuses
+    /// (invalid) stays queued with its reason; being offline or signed out
+    /// stops the pass.
     private func push() async throws {
         guard let remote else { return }
         for record in store.pendingRecords() {
@@ -418,8 +420,6 @@ final class CachedCreatorAPI: CreatorAPI {
             let version = record.localVersion
             do {
                 try await send(record, change: change, version: version, to: remote)
-            } catch CreatorAPIError.notAvailableYet {
-                continue
             } catch CreatorAPIError.invalid(let reason) {
                 store.markFailed(record, reason: reason)
             } catch CreatorAPIError.notFound {

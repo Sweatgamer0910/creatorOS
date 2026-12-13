@@ -114,4 +114,80 @@ enum ContractFixtures {
         [{"id":"dQw4w9WgXcQ","title":"My video","publishedAt":"2026-12-05T15:00:00.000Z","contentItemId":null,\
         "captures":[{"capturedAt":"2026-12-06T09:00:00.000Z","viewCount":120,"likeCount":9,"commentCount":null}]}]
         """
+
+    // MARK: The team (team.contract.test.ts)
+
+    static let teamAt = "2026-12-12T09:30:00.123Z"
+
+    /// `room`, as Prisma returns it: every field present, links null.
+    static let room = """
+        {"id":"r1","title":"Room","stage":"idea","ideaId":null,"scriptId":null,"contentItemId":null,\
+        "brief":"","titleOptions":[],"shotList":[],"thumbnailBrief":"","researchNotes":[],"filmingChecklist":[],\
+        "createdAt":"2026-12-12T09:30:00.123Z","updatedAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    /// A room in use: links, research notes (one without a link) and a
+    /// checklist, plus a key the app doesn't know.
+    static let roomInUse = """
+        {"id":"r2","title":"Desk setup","stage":"filming","ideaId":"i1","scriptId":"s1","contentItemId":"c1",\
+        "brief":"Show the finished desk first.","titleOptions":["A","B"],"shotList":["Wide"],\
+        "thumbnailBrief":"Desk, warm light","workspaceId":"w1",\
+        "researchNotes":[{"id":"n1","text":"Saved","link":"https://example.com/a","addedAt":"2026-12-12T09:30:00.123Z"},\
+        {"id":"n2","text":"No link","link":null,"addedAt":"2026-12-12T09:30:00.123Z"}],\
+        "filmingChecklist":[{"id":"c1","text":"Charge mic","isDone":true}],\
+        "createdAt":"2026-12-12T09:30:00.123Z","updatedAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    /// An older room, before thumbnail briefs, research notes and checklists.
+    static let olderRoom = """
+        {"id":"r3","title":"Old room","stage":"idea","ideaId":null,"scriptId":null,"contentItemId":null,\
+        "brief":"","titleOptions":[],"shotList":[],\
+        "createdAt":"2026-12-12T09:30:00.123Z","updatedAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    static let rooms = "[\(roomInUse),\(room),\(olderRoom)]"
+
+    /// `contribution`.
+    static let contribution = """
+        {"id":"k1","roomId":"r1","author":"writer","kind":"recommendation","confidence":"exploratory",\
+        "evidence":[],"body":"Try a colder open.","target":"script.hook","status":"proposed",\
+        "createdAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    /// What the server returns for a Fact sent without evidence: it has
+    /// already applied the evidence rule.
+    static let downgradedFact = """
+        {"id":"k2","roomId":"r1","author":"analyst","kind":"hypothesis","confidence":"exploratory",\
+        "evidence":[],"body":"Short titles do better here.","target":"titleOptions","status":"proposed",\
+        "createdAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    /// A Fact with evidence, accepted.
+    static let backedFact = """
+        {"id":"k3","roomId":"r1","author":"analyst","kind":"fact","confidence":"high",\
+        "evidence":["1,204 views on day 7"],"body":"Day 7 views were 1,204.","target":"brief","status":"accepted",\
+        "createdAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    static let contributions = "[\(contribution),\(downgradedFact),\(backedFact)]"
+
+    /// The handoff in team.contract.test.ts.
+    static let handoff = """
+        {"id":"h1","roomId":"r1","from":"researcher","to":"writer","target":"brief",\
+        "createdAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    static let handoffs = "[\(handoff)]"
+
+    /// `memoryEntry`, plus one a teammate saved.
+    static let memoryEntry = """
+        {"id":"m1","category":"voice","text":"Dry humor","source":"you","createdAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    static let teammateMemoryEntry = """
+        {"id":"m2","category":"lesson","text":"Shorter intros held viewers","source":"analyst",\
+        "createdAt":"2026-12-12T09:30:00.123Z"}
+        """
+
+    static let memory = "[\(memoryEntry),\(teammateMemoryEntry)]"
 }
