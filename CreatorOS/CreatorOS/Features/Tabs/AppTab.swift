@@ -2,9 +2,7 @@
 //  AppTab.swift
 //  CreatorOS
 //
-//  The app's five native tabs. For now each one shows its route of the
-//  live site; as screens go native, a tab swaps its web page for a
-//  SwiftUI view without the tab bar changing.
+//  The app's five native tabs. ContentView maps each to its screen.
 //
 
 import Foundation
@@ -33,20 +31,5 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .pipeline: "rectangle.split.3x1"
         case .coach: "sparkles"
         }
-    }
-
-    /// The site route this tab shows.
-    var path: String {
-        switch self {
-        case .home: "dashboard"
-        case .ideas: "ideas"
-        case .scripts: "scripts"
-        case .pipeline: "pipeline"
-        case .coach: "coach"
-        }
-    }
-
-    var url: URL {
-        AppConfig.siteURL.appending(path: path)
     }
 }

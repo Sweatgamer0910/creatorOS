@@ -3,16 +3,14 @@
 //  CreatorOS
 //
 //  The app's root: a native tab bar (Home, Ideas, Scripts, Pipeline,
-//  Coach), each tab showing its route of the live site in its own web
-//  view for now, with the launch overlay on top until Home is ready.
+//  Coach), every tab a SwiftUI screen, with the launch overlay fading out
+//  on top. The website only appears for what isn't native yet (Settings >
+//  Account).
 //
 
 import SwiftUI
 
 struct ContentView: View {
-    /// Home's shell lives here, not in its tab, because the launch overlay
-    /// waits on it.
-    @StateObject private var homeShell = WebShell(startURL: AppTab.home.url)
     @State private var selectedTab: AppTab = .home
     @State private var isShowingSettings = false
     @State private var isShowingSignIn = false
@@ -20,11 +18,6 @@ struct ContentView: View {
     @State private var appLock = AppLock()
     private let reminders = Reminders.shared
     private let session = AuthSession.shared
-    @AppStorage(FeatureFlags.nativeIdeaLabKey) private var usesNativeIdeaLab = false
-    @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
-    @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
-    @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
-    @AppStorage(FeatureFlags.nativePipelineKey) private var usesNativePipeline = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -92,75 +85,31 @@ struct ContentView: View {
             // A reminder was tapped: go straight to its tab.
             guard let tab else { return }
             isShowingSettings = false
-            if tab == .home && !usesNativeHome {
-                // Rooms open from native Home; the web dashboard can't, so
-                // the reminder lands on the video in Pipeline instead.
-                reminders.requestedRoom = nil
-                selectedTab = .pipeline
-            } else {
-                selectedTab = tab
-            }
+            selectedTab = tab
             reminders.requestedTab = nil
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView()
         }
         .signInSheet(isPresented: $isShowingSignIn)
-        .onChange(of: homeShell.hasCommittedFirstPage) { _, hasCommitted in
-            // The page is arriving. Give it a moment to paint (its CSS blocks
-            // rendering, and the web view shows the brand background until
-            // then), rather than waiting for every last script and image.
-            guard hasCommitted else { return }
-            Task {
-                try? await Task.sleep(for: .seconds(1.2))
-                finishLaunch()
-            }
-        }
-        .onChange(of: homeShell.hasLoadedFirstPage) { _, hasLoaded in
-            if hasLoaded {
-                finishLaunch()
-            }
-        }
-        .onChange(of: homeShell.failure) { _, failure in
-            if failure != nil {
-                finishLaunch()
-            }
-        }
         .task {
-            if usesNativeHome {
-                // Native Home draws itself; there's no web page to wait for,
-                // and no reason to load /dashboard in the background.
-                finishLaunch()
-                return
-            }
-            homeShell.loadIfNeeded()
-            // Never hold the launch screen longer than this, even on a slow
-            // connection. The page keeps loading behind it either way.
-            try? await Task.sleep(for: .seconds(10))
+            // Home draws itself from the local store, so there's nothing to
+            // wait for: hand off from the launch screen straight away.
             finishLaunch()
         }
     }
 
+    /// Each screen keeps the API it was created with, so `.id` rebuilds it
+    /// (with a fresh model) when the session switches between the account
+    /// and this iPhone.
     @ViewBuilder
     private func page(for tab: AppTab) -> some View {
-        // Native screens are beta, each behind Settings > Labs. Each one
-        // keeps the API it was created with, so `.id` rebuilds it (with a
-        // fresh model) when the session switches between the account and this iPhone.
-        if tab == .home && usesNativeHome {
-            HomeView().id(session.isSignedIn)
-        } else if tab == .home {
-            WebPageView(shell: homeShell, showsProgress: launchPhase == .gone)
-        } else if tab == .ideas && usesNativeIdeaLab {
-            IdeaLabView().id(session.isSignedIn)
-        } else if tab == .scripts && usesNativeScriptStudio {
-            ScriptStudioView().id(session.isSignedIn)
-        } else if tab == .pipeline && usesNativePipeline {
-            PipelineView().id(session.isSignedIn)
-        } else if tab == .coach && usesNativeCoach {
-            CoachView().id(session.isSignedIn)
-        } else {
-            // Each other tab creates its shell the first time it's shown.
-            OwnedWebPageView(url: tab.url)
+        switch tab {
+        case .home: HomeView().id(session.isSignedIn)
+        case .ideas: IdeaLabView().id(session.isSignedIn)
+        case .scripts: ScriptStudioView().id(session.isSignedIn)
+        case .pipeline: PipelineView().id(session.isSignedIn)
+        case .coach: CoachView().id(session.isSignedIn)
         }
     }
 

@@ -3,8 +3,7 @@
 //  CreatorOS
 //
 //  The native Idea Lab: capture an idea in one line, browse, edit and
-//  delete. Shown in the Ideas tab when Settings > Labs > Native Idea Lab is
-//  on; otherwise the tab shows the website's /ideas page.
+//  delete. The Ideas tab.
 //
 
 import SwiftUI

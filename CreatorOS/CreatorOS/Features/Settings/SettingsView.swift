@@ -12,11 +12,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage(AppLock.enabledKey) private var isAppLockEnabled = false
-    @AppStorage(FeatureFlags.nativeIdeaLabKey) private var usesNativeIdeaLab = false
-    @AppStorage(FeatureFlags.nativeScriptStudioKey) private var usesNativeScriptStudio = false
-    @AppStorage(FeatureFlags.nativeHomeKey) private var usesNativeHome = false
-    @AppStorage(FeatureFlags.nativeCoachKey) private var usesNativeCoach = false
-    @AppStorage(FeatureFlags.nativePipelineKey) private var usesNativePipeline = false
     @AppStorage(FeatureFlags.privateCloudComputeKey) private var usesPrivateCloud = false
     @AppStorage(Reminders.enabledKey) private var usesReminders = false
     @State private var method = AppLock.currentMethod()
@@ -42,7 +37,11 @@ struct SettingsView: View {
                 securitySection
                 notificationsSection
                 teamSection
-                labsSection
+                // Only experimental features live in Labs; hidden when
+                // there are none in this build.
+                if FeatureFlags.privateCloudComputeBuildEnabled {
+                    labsSection
+                }
                 AccountSection(showWebAccount: { path.append(Route.account) })
             }
             .scrollContentBackground(.hidden)
@@ -78,11 +77,7 @@ struct SettingsView: View {
         }
         .sensoryFeedback(.selection, trigger: isAppLockEnabled)
         .sensoryFeedback(.selection, trigger: usesReminders)
-        .sensoryFeedback(.selection, trigger: usesNativeIdeaLab)
-        .sensoryFeedback(.selection, trigger: usesNativeScriptStudio)
-        .sensoryFeedback(.selection, trigger: usesNativeHome)
-        .sensoryFeedback(.selection, trigger: usesNativeCoach)
-        .sensoryFeedback(.selection, trigger: usesNativePipeline)
+        .sensoryFeedback(.selection, trigger: usesPrivateCloud)
     }
 
     private var teamSection: some View {
@@ -99,36 +94,15 @@ struct SettingsView: View {
 
     private var labsSection: some View {
         Section {
-            Toggle(isOn: $usesNativeHome) {
-                Label("Native Home (beta)", systemImage: AppTab.home.systemImage)
-            }
-            Toggle(isOn: $usesNativeIdeaLab) {
-                Label("Native Idea Lab (beta)", systemImage: AppTab.ideas.systemImage)
-            }
-            Toggle(isOn: $usesNativeScriptStudio) {
-                Label("Native Script Studio (beta)", systemImage: AppTab.scripts.systemImage)
-            }
-            Toggle(isOn: $usesNativePipeline) {
-                Label("Native Pipeline (beta)", systemImage: AppTab.pipeline.systemImage)
-            }
-            Toggle(isOn: $usesNativeCoach) {
-                Label("Native Coach (beta)", systemImage: AppTab.coach.systemImage)
-            }
-            // Hidden until the build switch is on (it needs the paid
-            // developer program and the Private Cloud Compute entitlement).
-            if FeatureFlags.privateCloudComputeBuildEnabled {
-                Toggle(isOn: $usesPrivateCloud) {
-                    Label("Longer drafts with Private Cloud Compute", systemImage: "cloud")
-                }
+            // The build switch needs the paid developer program and the
+            // Private Cloud Compute entitlement; see FeatureFlags.
+            Toggle(isOn: $usesPrivateCloud) {
+                Label("Longer drafts with Private Cloud Compute", systemImage: "cloud")
             }
         } header: {
             Text("Labs")
         } footer: {
-            Text(
-                session.isSignedIn
-                    ? "Shows native screens in place of the website, tab by tab, including the native teleprompter. They read and save your CreatorOS account."
-                    : "Shows native screens in place of the website, tab by tab, including the native teleprompter. Until you sign in natively they start with sample data and keep what you make on this iPhone. When you sign in, you can upload it to your account."
-            )
+            Text("Experimental. The Writer and Researcher draft on Apple's Private Cloud Compute for longer drafts, and fall back to this iPhone when it isn't available.")
         }
     }
 

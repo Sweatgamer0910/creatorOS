@@ -16,11 +16,8 @@ import SwiftUI
 import UIKit
 
 enum AppConfig {
-    /// Where the app opens. Signed-out users are redirected to /login by the
-    /// site itself (src/proxy.ts), so this works for both states.
-    static let startURL = URL(string: "https://www.creatoros.onl/dashboard")!
-
-    /// The live site's origin. Tab and sheet routes are paths under it.
+    /// The live site's origin. Web pages the app still shows are paths
+    /// under it.
     nonisolated static let siteURL = URL(string: "https://www.creatoros.onl")!
 
     /// Web flows the native sign-in screen links to (they send emails).
@@ -76,21 +73,10 @@ enum AppConfig {
     }
 }
 
-/// Switches for native screens that are still in beta. Each one defaults to
-/// off, so the web version stays what people see until the native one is
-/// backed by the real API. Stored in UserDefaults (bind with @AppStorage).
+/// Switches for features that are still experimental (Settings > Labs).
+/// Each defaults to off. User toggles are stored in UserDefaults (bind
+/// with @AppStorage).
 nonisolated enum FeatureFlags {
-    /// Ideas tab shows the native Idea Lab instead of /ideas.
-    static let nativeIdeaLabKey = "nativeIdeaLabEnabled"
-    /// Scripts tab shows the native Script Studio instead of /scripts.
-    static let nativeScriptStudioKey = "nativeScriptStudioEnabled"
-    /// Home tab shows the native Home instead of /dashboard.
-    static let nativeHomeKey = "nativeHomeEnabled"
-    /// Pipeline tab shows the native board instead of /pipeline.
-    static let nativePipelineKey = "nativePipelineEnabled"
-    /// Coach tab shows the native Analyst instead of /coach.
-    static let nativeCoachKey = "nativeCoachEnabled"
-
     /// Build switch for Private Cloud Compute (iOS 27+): the Writer and
     /// Researcher draft on Apple's servers for longer drafts, falling back
     /// to the on-device model. OFF. Turning it on needs the paid Apple

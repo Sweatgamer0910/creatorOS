@@ -2,8 +2,7 @@
 //  ScriptStudioView.swift
 //  CreatorOS
 //
-//  The native Script Studio list. Shown in the Scripts tab when Settings >
-//  Labs > Native Script Studio is on; otherwise the tab shows /scripts.
+//  The native Script Studio list, in the Scripts tab.
 //
 
 import SwiftUI

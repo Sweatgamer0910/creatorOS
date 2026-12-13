@@ -3,16 +3,14 @@
 //  CreatorOS
 //
 //  One route of the live site with its native chrome: the load progress
-//  bar, the offline screen and the shell's alerts. Used by every tab and
-//  by the settings sheet.
+//  bar, the offline screen and the shell's alerts. The fallback for what
+//  isn't native yet (Settings > Account).
 //
 
 import SwiftUI
 
 struct WebPageView: View {
     @ObservedObject var shell: WebShell
-    /// Off while the launch overlay is covering the page.
-    var showsProgress = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -25,7 +23,7 @@ struct WebPageView: View {
 
             LoadProgressBar(
                 progress: shell.progress,
-                isVisible: shell.isLoading && showsProgress
+                isVisible: shell.isLoading
             )
 
             if let failure = shell.failure {
@@ -67,6 +65,6 @@ struct OwnedWebPageView: View {
 }
 
 #Preview {
-    OwnedWebPageView(url: AppTab.ideas.url)
+    OwnedWebPageView(url: AppConfig.settingsURL)
         .preferredColorScheme(.dark)
 }

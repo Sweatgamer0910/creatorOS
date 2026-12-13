@@ -4,8 +4,7 @@
 //
 //  The Analyst, in the Coach tab: each published video with YouTube's own
 //  counts (tap for the comparison and lessons), then the rule-based channel
-//  insights. Shown when Settings > Labs > Native Coach is on; otherwise the
-//  Coach tab shows /coach.
+//  insights.
 //
 
 import SwiftUI

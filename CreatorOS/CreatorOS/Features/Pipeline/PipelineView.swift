@@ -5,8 +5,7 @@
 //  The native Pipeline: the five stages as columns, paged sideways, with
 //  the next column peeking in so a card can be dropped on it. Drag a card
 //  to move it (a tap of haptics on pick-up and on drop), or use its
-//  "Move to…" menu. Shown when Settings > Labs > Native Pipeline is on;
-//  otherwise the tab shows /pipeline.
+//  "Move to…" menu.
 //
 
 import SwiftUI

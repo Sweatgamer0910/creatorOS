@@ -4,8 +4,8 @@
 //
 //  Created by Ayaan Kumar on 12/1/26.
 //
-//  Test build: the live CreatorOS web app (creatoros.onl) in a native iOS
-//  shell. See AppConfig.swift for how it works.
+//  The native CreatorOS app: SwiftUI tabs on a local store that syncs with
+//  creatoros.onl's API. The website only fills in what isn't native yet.
 //
 
 import AppIntents

@@ -3,8 +3,7 @@
 //  CreatorOS
 //
 //  The native Home tab: the Producer's standup first, then the health
-//  score, what's next, and the channel at a glance. Shown when Settings > Labs > Native Home is on; otherwise the
-//  tab shows /dashboard.
+//  score, what's next, and the channel at a glance.
 //
 
 import SwiftUI
