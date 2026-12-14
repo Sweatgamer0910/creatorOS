@@ -54,6 +54,7 @@ final class PipelineModel {
             scripts = await loadedScripts ?? []
             series = await loadedSeries ?? []
             rooms = await loadedRooms ?? []
+            PerformanceMarks.firstContent()
             phase = .loaded
             hasLoaded = true
         } catch is CancellationError {
@@ -122,6 +123,10 @@ final class PipelineModel {
                 items[current] = saved
             }
             moveCount += 1
+            // The Producer asks about it a week from today.
+            if status == .published {
+                PublishLog.shared.recordMove(toPublished: "item:\(saved.id)")
+            }
             // The video's room moves with its card.
             await TeamDesk.shared.syncRoomStage(for: saved, api: api)
             rooms = (try? await api.listRooms()) ?? rooms

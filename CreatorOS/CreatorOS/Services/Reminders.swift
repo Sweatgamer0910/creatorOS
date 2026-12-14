@@ -8,6 +8,9 @@
 //  Local only: no push, no APNs, nothing that needs the paid developer
 //  program.
 //
+//  Break mode (BreakMode) pauses them: nothing is scheduled for a day
+//  inside a break, and reminders for later days stay put.
+//
 //  Permission is asked for only when the user turns reminders on in
 //  Settings, never at launch. Tapping a reminder opens the video's room on
 //  Home when it has one, otherwise the Pipeline tab.
@@ -99,7 +102,7 @@ final class Reminders: NSObject {
         // Rooms are optional: without them, reminders open the Pipeline.
         let rooms = (try? await api.listRooms()) ?? []
         await removeAll()
-        for plan in Self.plans(for: items, rooms: rooms) {
+        for plan in Self.plans(for: items, rooms: rooms, pausedUntil: BreakMode.shared.until) {
             try? await center.add(plan.request)
         }
     }
@@ -146,10 +149,12 @@ final class Reminders: NSObject {
 
     /// The Producer's due videos (unpublished, with a due date) whose 9 AM
     /// hasn't passed, soonest first. The due date is read as a calendar day
-    /// in the user's time zone.
+    /// in the user's time zone. Nothing fires before `pausedUntil` (the end
+    /// of a break).
     static func plans(
         for items: [ContentItem],
         rooms: [VideoRoom] = [],
+        pausedUntil: Date? = nil,
         now: Date = .now,
         calendar: Calendar = .current
     ) -> [Plan] {
@@ -159,6 +164,7 @@ final class Reminders: NSObject {
                 components.hour = reminderHour
                 components.minute = 0
                 guard let fireAt = calendar.date(from: components), fireAt > now else { return nil }
+                if let pausedUntil, fireAt < pausedUntil { return nil }
                 let room = ProducerStandup.room(for: item, in: rooms)
                 return Plan(
                     id: identifierPrefix + item.id,

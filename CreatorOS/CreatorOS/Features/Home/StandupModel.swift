@@ -7,6 +7,9 @@
 //  engine is ready, the Producer words them. Without it, the same rows show
 //  in code's own words.
 //
+//  On a break (BreakMode), what's due and what's stuck wait: only what the
+//  team drafted is listed, since that's news rather than a nudge.
+//
 
 import Foundation
 
@@ -32,6 +35,8 @@ final class StandupModel {
     private(set) var streamingOpening: String?
     /// The drafts cutoff for this session.
     let since: Date
+    /// True while the creator is on a break: due and stuck rows are held.
+    private(set) var isOnBreak = false
 
     private let api: any CreatorAPI
     private let engine: any TeamEngine
@@ -80,10 +85,11 @@ final class StandupModel {
                 handoffs[room.id] = try? await api.listHandoffs(roomID: room.id)
             }
 
-            rows = ProducerStandup.rows(
+            isOnBreak = BreakMode.shared.isOnBreak
+            rows = Self.visibleRows(ProducerStandup.rows(
                 pipeline: pipeline, rooms: rooms, ideas: ideas,
                 contributions: contributions, handoffs: handoffs, since: since
-            )
+            ), isOnBreak: isOnBreak)
             phase = .loaded
             phraseIfNeeded()
         } catch is CancellationError {
@@ -93,6 +99,11 @@ final class StandupModel {
                 phase = .failed(ChannelMemoryModel.message(for: error))
             }
         }
+    }
+
+    /// On a break, only the drafted rows: nothing due, nothing stuck.
+    nonisolated static func visibleRows(_ rows: [StandupRow], isOnBreak: Bool) -> [StandupRow] {
+        isOnBreak ? rows.filter { $0.section == .drafted } : rows
     }
 
     // MARK: Phrasing

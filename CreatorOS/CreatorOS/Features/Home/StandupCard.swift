@@ -55,7 +55,7 @@ struct StandupCard: View {
         } else if let phrasing = model.phrasing, !phrasing.opening.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.sm) {
                 StreamingText(text: phrasing.opening, isComplete: true)
-                HStack(spacing: Theme.Space.sm) {
+                AdaptiveHStack(spacing: Theme.Space.sm) {
                     InsightBadge(kind: phrasing.kind, confidence: phrasing.confidence)
                     if model.usesSampleAnswers {
                         Text("Sample wording")
@@ -67,7 +67,19 @@ struct StandupCard: View {
         }
     }
 
+    @ViewBuilder
     private var quietDay: some View {
+        if model.isOnBreak {
+            Text("You're on a break. What's due and what's stuck will be here when you're back; anything the team drafts still shows up.")
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            quietDayDetail
+        }
+    }
+
+    private var quietDayDetail: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Text("Nothing due this week, nothing stuck")
                 .font(Theme.Font.h3)
@@ -91,7 +103,7 @@ struct StandupCard: View {
 
 private struct StandupHeader: View {
     var body: some View {
-        HStack(spacing: Theme.Space.sm) {
+        AdaptiveHStack(spacing: Theme.Space.sm) {
             TeammateGlyph(teammate: .producer)
             VStack(alignment: .leading, spacing: 0) {
                 Eyebrow(text: "Today's standup")
