@@ -5,7 +5,8 @@
 //  The app's root: a native tab bar (Home, Ideas, Scripts, Pipeline,
 //  Coach), every tab a SwiftUI screen, with the launch overlay fading out
 //  on top. The website only appears for what isn't native yet (Settings >
-//  Account).
+//  Account). The first time, a short skippable first-run flow follows the
+//  launch screen (FirstRunView).
 //
 
 import SwiftUI
@@ -16,6 +17,8 @@ struct ContentView: View {
     @State private var isShowingSignIn = false
     @State private var launchPhase: LaunchPhase = .showing
     @State private var appLock = AppLock()
+    @State private var isShowingFirstRun = false
+    @AppStorage(FirstRun.completedKey) private var hasCompletedFirstRun = false
     private let reminders = Reminders.shared
     private let session = AuthSession.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -92,6 +95,12 @@ struct ContentView: View {
             SettingsView()
         }
         .signInSheet(isPresented: $isShowingSignIn)
+        .fullScreenCover(isPresented: $isShowingFirstRun) {
+            FirstRunView {
+                hasCompletedFirstRun = true
+                isShowingFirstRun = false
+            }
+        }
         .task {
             // Home draws itself from the local store, so there's nothing to
             // wait for: hand off from the launch screen straight away.
@@ -148,6 +157,18 @@ struct ContentView: View {
         Task {
             try? await Task.sleep(for: .seconds(duration))
             launchPhase = .gone
+            startFirstRunIfNeeded()
+        }
+    }
+
+    /// Once, after the launch screen has gone. Someone already signed in
+    /// has been using the app, so they're marked done instead.
+    private func startFirstRunIfNeeded() {
+        guard !hasCompletedFirstRun else { return }
+        if FirstRun.shouldShow(hasCompleted: hasCompletedFirstRun, isSignedIn: session.isSignedIn) {
+            isShowingFirstRun = true
+        } else {
+            hasCompletedFirstRun = true
         }
     }
 }

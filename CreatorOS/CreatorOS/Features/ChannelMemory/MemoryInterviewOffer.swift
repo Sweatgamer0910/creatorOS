@@ -14,7 +14,7 @@ private struct SignInWithMemoryOffer: ViewModifier {
 
     /// Set only when the interview is actually shown, so a failed check
     /// (offline, say) tries again next time.
-    @AppStorage("memoryInterviewOffered") private var hasOffered = false
+    @AppStorage(FirstRun.interviewOfferedKey) private var hasOffered = false
     @State private var isShowingInterview = false
 
     func body(content: Content) -> some View {

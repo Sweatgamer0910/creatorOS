@@ -32,6 +32,7 @@ struct CoachView: View {
 
 private struct CoachFeed: View {
     @Bindable var model: CoachModel
+    @Environment(\.creatorAPI) private var api
 
     var body: some View {
         ScrollView {
@@ -70,30 +71,41 @@ private struct CoachFeed: View {
                 }
             }
             AnalystHeader()
-            PublishedVideosSection(videos: model.videos, message: model.videosMessage) {
-                Task { await model.load() }
-            }
-            if model.insights.isEmpty {
-                EmptyStateView(
-                    systemImage: "sparkles",
-                    title: "No channel insights yet",
-                    message: "The Analyst looks for patterns in your uploads and views. Connect YouTube and keep publishing; insights appear once there's enough data to say something useful."
-                )
+            if model.channel == .notConnected {
+                ConnectChannelCard.analyst
             } else {
-                Eyebrow(text: "Across your channel")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("Each insight says what kind of claim it is and how sure the Analyst is.")
+                analysis
+            }
+            if isDeviceOnly(api), model.channel != .notConnected {
+                Text("Sample videos and insights until you sign in, not a real channel.")
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(model.insights) { insight in
-                    InsightCard(insight: insight)
-                }
             }
-            Text("Beta: sample videos and insights on this device, not your real channel yet.")
+        }
+    }
+
+    @ViewBuilder
+    private var analysis: some View {
+        PublishedVideosSection(videos: model.videos, message: model.videosMessage) {
+            Task { await model.load() }
+        }
+        if model.insights.isEmpty {
+            EmptyStateView(
+                systemImage: "sparkles",
+                title: "No channel insights yet",
+                message: "The Analyst looks for patterns in your uploads and views. Keep publishing; insights appear once there's enough data to say something useful."
+            )
+        } else {
+            Eyebrow(text: "Across your channel")
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Each insight says what kind of claim it is and how sure the Analyst is.")
                 .font(Theme.Font.caption)
                 .foregroundStyle(Theme.Palette.textMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(model.insights) { insight in
+                InsightCard(insight: insight)
+            }
         }
     }
 
@@ -101,7 +113,7 @@ private struct CoachFeed: View {
 
 private struct AnalystHeader: View {
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.md) {
+        AdaptiveHStack(alignment: .top, spacing: Theme.Space.md) {
             TeammateGlyph(teammate: .analyst)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text("The Analyst")
@@ -130,7 +142,7 @@ private struct PublishedVideosSection: View {
             if let message {
                 InlineErrorBanner(message: "Couldn't load your videos. \(message)", onRetry: onRetry)
             } else if videos.isEmpty {
-                Text("Publish a video and connect YouTube. Its views, likes and comments show here, with the date YouTube reported them.")
+                Text("Publish a video and its views, likes and comments show here, with the date YouTube reported them.")
                     .font(Theme.Font.body)
                     .foregroundStyle(Theme.Palette.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -193,6 +205,17 @@ private struct PublishedVideoRow: View {
             .navigationBarTitleDisplayMode(.inline)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Coach, no channel") {
+    NavigationStack {
+        CoachView()
+            .navigationTitle("Coach")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, hasChannel: false))
     .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
     .preferredColorScheme(.dark)
 }

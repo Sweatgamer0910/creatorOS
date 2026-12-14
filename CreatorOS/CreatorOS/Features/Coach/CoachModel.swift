@@ -4,6 +4,8 @@
 //
 //  The Analyst's screen (the Coach tab): published videos with YouTube's
 //  own counts, and the rule-based channel insights, each one labeled.
+//  Without a YouTube channel there's nothing to read, and the screen says
+//  how to connect instead of failing.
 //
 
 import Foundation
@@ -24,6 +26,7 @@ final class CoachModel {
     /// Why videos couldn't load, while insights still did.
     private(set) var videosMessage: String?
     private(set) var phase: Phase = .loading
+    private(set) var channel: ChannelConnection = .unknown
     /// A refresh that failed while content was already showing. Shown
     /// inline above it, with Retry; cleared by the next successful load.
     private(set) var refreshError: String?
@@ -41,6 +44,19 @@ final class CoachModel {
     }
 
     func load() async {
+        let dashboard = try? await api.dashboardSnapshot()
+        if dashboard != nil || !hasLoaded {
+            channel = ChannelConnection(dashboard: dashboard)
+        }
+        if channel == .notConnected {
+            insights = []
+            videos = []
+            videosMessage = nil
+            phase = .loaded
+            hasLoaded = true
+            refreshError = nil
+            return
+        }
         do {
             async let loadedInsights = api.coachInsights()
             async let loadedVideos = api.listPublishedVideos()

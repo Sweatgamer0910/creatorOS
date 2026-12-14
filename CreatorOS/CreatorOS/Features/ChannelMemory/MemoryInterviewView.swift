@@ -19,8 +19,15 @@ struct MemoryInterviewView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(api: any CreatorAPI, onFinished: @escaping ([ChannelMemoryEntry]) -> Void = { _ in }) {
+    /// `skipsIntro` goes straight to the first question, for when the
+    /// screen before already explained the interview (the first-run flow).
+    init(
+        api: any CreatorAPI,
+        skipsIntro: Bool = false,
+        onFinished: @escaping ([ChannelMemoryEntry]) -> Void = { _ in }
+    ) {
         self.onFinished = onFinished
+        _hasStarted = State(initialValue: skipsIntro)
         _model = State(initialValue: MemoryInterviewModel(api: api))
     }
 

@@ -2,8 +2,11 @@
 //  HomeView.swift
 //  CreatorOS
 //
-//  The native Home tab: the Producer's standup first, then the health
-//  score, what's next, and the channel at a glance.
+//  The native Home tab: a quiet banner while on a break, the Producer's
+//  standup and week-after questions, the videos ready to film against the
+//  creator's target, then the health score, what's next, and the channel
+//  at a glance. Without a YouTube channel, the channel parts say how to
+//  connect and everything else works the same.
 //
 
 import SwiftUI
@@ -40,7 +43,10 @@ private struct HomeContent: View {
     @Environment(\.creatorAPI) private var api
     /// A room opened from a reminder rather than a standup row.
     @State private var remindedRoom: StandupDestination?
+    @State private var askingRetro: ProducerRetro.Video?
+    @AppStorage(FilmingBufferTarget.key) private var bufferTarget = Theme.Buffer.defaultTarget
     private let reminders = Reminders.shared
+    private let breakMode = BreakMode.shared
 
     var body: some View {
         ScrollView {
@@ -57,12 +63,21 @@ private struct HomeContent: View {
         }
         .task { await model.loadIfNeeded() }
         .task { await standup.load() }
+        .onChange(of: breakMode.until) {
+            // A break started or ended: the standup holds or shows nudges.
+            Task { await standup.load() }
+        }
         .onChange(of: TeamDesk.shared.changeCount) {
             // A teammate finished or the creator decided: recount.
             Task { await standup.load() }
         }
         .navigationDestination(for: StandupDestination.self) { RoomScreen(destination: $0) }
         .navigationDestination(item: $remindedRoom) { RoomScreen(destination: $0) }
+        .sheet(item: $askingRetro) { video in
+            ProducerRetroSheet(video: video) { answers, onSaved in
+                try await model.saveRetro(video, answers: answers, onSaved: onSaved)
+            }
+        }
         .onChange(of: reminders.requestedRoom, initial: true) { _, room in
             // A due-date reminder was tapped: open its room.
             guard let room else { return }
@@ -92,17 +107,46 @@ private struct HomeContent: View {
                     Task { await model.load() }
                 }
             }
+            if let returnDay = breakMode.until {
+                BreakBanner(returnDay: returnDay) {
+                    breakMode.end()
+                    Task { await reminders.reschedule(using: api) }
+                }
+            }
             StandupCard(model: standup)
-            if let health = model.health {
+            // A question, so it waits out a break like the other nudges.
+            if let retro = model.retro, !breakMode.isOnBreak {
+                ProducerRetroCard(
+                    video: retro,
+                    onAnswer: { askingRetro = retro },
+                    onSkip: { model.skipRetro(retro) }
+                )
+            }
+            ReadyToFilmCard(
+                status: model.buffer(target: bufferTarget),
+                target: $bufferTarget,
+                isOnBreak: breakMode.isOnBreak
+            )
+            if model.channel == .connected, let health = model.health {
                 HealthScoreCard(health: health)
             }
             NextUpCard(item: model.nextUp)
-            if let dashboard = model.dashboard {
-                if dashboard.channelTitle == nil {
-                    ConnectChannelCard()
-                } else {
+            switch model.channel {
+            case .connected:
+                if let dashboard = model.dashboard {
                     ChannelStatsCard(dashboard: dashboard)
                 }
+            case .notConnected:
+                ConnectChannelCard.home
+            case .unknown where model.isLoadingChannel:
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: Theme.Size.minTapTarget)
+                    .accessibilityLabel("Loading your channel's numbers")
+            case .unknown:
+                Text("Your channel's numbers couldn't load. Pull to refresh to try again.")
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if isDeviceOnly(api) {
                 Text("Channel numbers are samples until you sign in. What you make is kept on this iPhone.")
@@ -115,24 +159,6 @@ private struct HomeContent: View {
 
 }
 
-/// Shown instead of stats until a YouTube channel is connected.
-private struct ConnectChannelCard: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Eyebrow(text: "Your channel")
-            Text("Connect YouTube to see your stats")
-                .font(Theme.Font.h3)
-                .foregroundStyle(Theme.Palette.text)
-            Text("Open Settings › Profile and account and connect your channel. Subscribers, views and trends appear here after the first capture.")
-                .font(Theme.Font.body)
-                .foregroundStyle(Theme.Palette.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .cardSurface()
-        .accessibilityElement(children: .combine)
-    }
-}
-
 #Preview("Home") {
     NavigationStack {
         HomeView()
@@ -140,6 +166,17 @@ private struct ConnectChannelCard: View {
             .navigationBarTitleDisplayMode(.inline)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Home, no channel") {
+    NavigationStack {
+        HomeView()
+            .navigationTitle("Home")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, hasChannel: false))
     .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
     .preferredColorScheme(.dark)
 }

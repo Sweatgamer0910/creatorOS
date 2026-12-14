@@ -828,6 +828,15 @@ nonisolated enum SampleData {
         confidence: .medium
     )
 
+    /// What the server answers with no YouTube channel connected.
+    static let insufficientHealthScore = HealthScore(
+        score: 0,
+        label: .insufficientData,
+        summary: "Connect YouTube and give it a couple of weeks of uploads to get a score.",
+        type: .fact,
+        confidence: .exploratory
+    )
+
     /// Preview fixture: seven daily captures, ending today.
     static let dashboard = DashboardSnapshot(
         channelTitle: "Sample Channel",

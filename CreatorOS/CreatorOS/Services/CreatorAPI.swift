@@ -123,15 +123,22 @@ actor MockCreatorAPI: CreatorAPI {
     private var contributions: [Contribution]
     private var handoffs: [Handoff]
     private var memory: [ChannelMemoryEntry]
+    /// False answers like the server for an account with no YouTube channel:
+    /// no dashboard title or history, no insights or published videos, and
+    /// an "Insufficient Data" health score.
+    private let hasChannel: Bool
 
-    /// Pass `.zero` latency for previews and tests, and `ideas: []` or
-    /// `memory: []` to see empty states.
+    /// Pass `.zero` latency for previews and tests, `ideas: []` or
+    /// `memory: []` to see empty states, and `hasChannel: false` for an
+    /// account without YouTube connected.
     init(
         latency: Duration = .milliseconds(350),
         ideas: [Idea] = SampleData.ideas,
-        memory: [ChannelMemoryEntry] = SampleData.channelMemory
+        memory: [ChannelMemoryEntry] = SampleData.channelMemory,
+        hasChannel: Bool = true
     ) {
         self.latency = latency
+        self.hasChannel = hasChannel
         self.ideas = ideas
         scripts = SampleData.scripts
         pipeline = SampleData.pipeline
@@ -237,22 +244,23 @@ actor MockCreatorAPI: CreatorAPI {
 
     func dashboardSnapshot() async throws -> DashboardSnapshot {
         try await simulateNetwork()
-        return SampleData.dashboard
+        return hasChannel ? SampleData.dashboard : DashboardSnapshot(channelTitle: nil, history: [])
     }
 
     func coachInsights() async throws -> [CoachInsight] {
         try await simulateNetwork()
-        return SampleData.insights
+        return hasChannel ? SampleData.insights : []
     }
 
     func listPublishedVideos() async throws -> [PublishedVideo] {
         try await simulateNetwork()
+        guard hasChannel else { return [] }
         return SampleData.publishedVideos.sorted { $0.publishedAt > $1.publishedAt }
     }
 
     func healthScore() async throws -> HealthScore {
         try await simulateNetwork()
-        return SampleData.healthScore
+        return hasChannel ? SampleData.healthScore : SampleData.insufficientHealthScore
     }
 
     // MARK: The team: Video Rooms
