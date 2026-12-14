@@ -4,7 +4,8 @@
 //
 //  One section of a script. Normal: header, text and "mark complete".
 //  Focused: the text gets more room. Collapsed (another section is in
-//  focus): just the header, tap it to switch focus here.
+//  focus): just the header, tap it to switch focus here. On iOS 18 and
+//  later it reports selected text, for "Tighten this".
 //
 
 import SwiftUI
@@ -17,17 +18,25 @@ struct ScriptSectionCard: View {
     let isFocused: Bool
     let isCollapsed: Bool
     let onToggleFocus: () -> Void
+    /// Called with the selected text (trimmed), or nil when nothing is.
+    var onSelectionChange: (String?) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             header
 
             if !isCollapsed {
-                TextField(section.prompt, text: $text, axis: .vertical)
-                    .font(Theme.Font.bodyLarge)
-                    .foregroundStyle(Theme.Palette.text)
-                    .lineLimit(isFocused ? 12... : 3...)
-                    .accessibilityLabel("\(section.title) text")
+                Group {
+                    if #available(iOS 18, *) {
+                        SelectableSectionField(prompt: section.prompt, text: $text, onSelectionChange: onSelectionChange)
+                    } else {
+                        TextField(section.prompt, text: $text, axis: .vertical)
+                    }
+                }
+                .font(Theme.Font.bodyLarge)
+                .foregroundStyle(Theme.Palette.text)
+                .lineLimit(isFocused ? 12... : 3...)
+                .accessibilityLabel("\(section.title) text")
 
                 Toggle("Mark complete", isOn: $isComplete)
                     .font(Theme.Font.body)
@@ -47,13 +56,17 @@ struct ScriptSectionCard: View {
                     .foregroundStyle(Theme.Palette.teal)
                     .accessibilityHidden(true)
             }
-            Text(section.title)
-                .font(Theme.Font.h3)
-                .foregroundStyle(Theme.Palette.text)
-                .accessibilityAddTraits(.isHeader)
-            Text("\(wordCount) \(wordCount == 1 ? "word" : "words")")
-                .font(Theme.Font.mono)
-                .foregroundStyle(Theme.Palette.textMuted)
+            // The count drops under the title at accessibility sizes, so
+            // the title keeps the width it needs.
+            AdaptiveHStack(spacing: Theme.Space.sm) {
+                Text(section.title)
+                    .font(Theme.Font.h3)
+                    .foregroundStyle(Theme.Palette.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(wordCount) \(wordCount == 1 ? "word" : "words")")
+                    .font(Theme.Font.mono)
+                    .foregroundStyle(Theme.Palette.textMuted)
+            }
             Spacer(minLength: Theme.Space.sm)
             Button(action: onToggleFocus) {
                 Image(systemName: isFocused
@@ -71,6 +84,32 @@ struct ScriptSectionCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityValue(isComplete ? "Complete" : "")
+    }
+}
+
+/// The section's text field, reporting what's selected in it.
+@available(iOS 18, *)
+private struct SelectableSectionField: View {
+    let prompt: String
+    @Binding var text: String
+    let onSelectionChange: (String?) -> Void
+    @State private var selection: TextSelection?
+
+    var body: some View {
+        TextField(text: $text, selection: $selection, prompt: Text(prompt), axis: .vertical) {
+            Text(prompt)
+        }
+        .onChange(of: selection) {
+            onSelectionChange(selectedText)
+        }
+    }
+
+    /// Nil for an insertion point, several ranges, or an empty selection.
+    private var selectedText: String? {
+        guard let selection, case .selection(let range) = selection.indices,
+              !range.isEmpty, range.lowerBound >= text.startIndex, range.upperBound <= text.endIndex else { return nil }
+        let selected = text[range].trimmingCharacters(in: .whitespacesAndNewlines)
+        return selected.isEmpty ? nil : selected
     }
 }
 

@@ -105,6 +105,11 @@ nonisolated extension MockTeamEngine {
                 kind: .hypothesis, confidence: .exploratory, evidence: [],
                 bodies: ["Partly. The hook promises the graph that made you stop, but the outro never shows it again. Bring it back for the last line."]
             )
+        case .fixLine(_, let line, _):
+            return WriterAnswer(evidence: evidence, bodies: [fixed(line)])
+        case .matchStyle(let section, _):
+            let text = request.context.text(of: section)
+            return WriterAnswer(evidence: evidence, bodies: [RuleTightener.tighten(text).text])
         }
     }
 
@@ -128,6 +133,22 @@ nonisolated extension MockTeamEngine {
         case .body: "Then week two happened, and the rough ones started outperforming the polished ones."
         case .outro: "If you try this, try it for a week first. You'll know by day four."
         }
+    }
+
+    /// A flagged sentence without its filler opener or stock phrase.
+    private static func fixed(_ line: String) -> String {
+        var words = line.split(separator: " ").map(String.init)
+        let normalized = GenericLines.normalize(line)
+        if let opener = GenericLines.fillerOpeners.first(where: { normalized.hasPrefix($0 + " ") }) {
+            words.removeFirst(min(words.count, opener.split(separator: " ").count))
+        }
+        var result = words.joined(separator: " ")
+        for phrase in GenericLines.stockPhrases {
+            if let range = result.range(of: phrase, options: .caseInsensitive) { result.removeSubrange(range) }
+        }
+        let trimmed = result.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        guard !trimmed.isEmpty else { return "Here's the part that surprised me." }
+        return trimmed.prefix(1).uppercased() + trimmed.dropFirst() + "."
     }
 
     /// Drops filler words, the way a quick tightening pass would.

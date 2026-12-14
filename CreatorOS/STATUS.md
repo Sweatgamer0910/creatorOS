@@ -124,8 +124,97 @@ Written December 11, 2026, after all 27 prompts in `PROMPTS.md` were built
   transcript is cached next to the take. Older iOS versions and unsupported
   iPhones say that Take Check isn't available. The Simulator has no speech
   model, so only that state can be checked there.
+- **Ready to film and Break mode:**
+  - Home counts the videos that are ready to film against a target you set (1 to 10, kept on this iPhone). A video is ready when its room hasn't moved past Filming, its script has text with every written section marked complete, and the room has a shot list.
+  - Rooms have no "shot list done" flag, so "has a shot list" is the signal used. A `shotListDone` field on rooms would make this exact.
+  - Under target, the Producer adds one forward-looking line labeled Recommendation · Medium. It names the closest video and what finishing it would bring the count to.
+  - Break mode (Settings > Break, 1 to 30 days, kept on this iPhone) skips reminders for break days, holds the standup's Due and Stuck rows, and quiets the buffer line.
+  - While on a break, Home shows "On a break until…". The break ends on its own. There are no streaks and no guilt wording, and a test checks the copy.
+- **The Producer's week-after questions:**
+  - Seven days after a video moves to Published, Home shows a card from the Producer with three questions: what worked, what you'd change next time, and how filming felt.
+  - The questions are fixed text, so they work on every iPhone with no model call.
+  - Each answer is saved word for word to Channel Memory as your own note (source "You", category Lesson). Blank answers are skipped.
+  - "Not This One" means the Producer never asks about that video again. The card waits out a break.
+  - It only asks 7 to 30 days after publishing, one video at a time, so videos published before the app was installed don't flood Home.
+- **Without a YouTube channel:**
+  - On Home, the health score and stats become one "Connect your channel to see this" card. Home now loads even if the health score or dashboard fails; only the Pipeline is required.
+  - The Analyst shows the same kind of card instead of its videos and insights.
+  - Ideas, scripts, rooms, filming and Take Check don't touch YouTube and work the same. Tests cover a mock account with no channel.
+  - The connect button opens creatoros.onl in Safari, because Google blocks its sign-in inside the app's web view.
+- **First run:**
+  - After the launch screen, a first-time visitor sees four skippable pages: what CreatorOS does; Sign In or Continue Without an Account; connect YouTube (optional, opens creatoros.onl in Safari, and only offered when signed in); and the Channel Memory interview offer.
+  - Starting the interview goes straight to its first question.
+  - The offer shares its flag with the sign-in sheet, so the interview is offered only once.
+  - People already signed in when this version arrives skip the first run.
+  - Pages slide with Theme's premiumOut, or cross-fade under Reduce Motion.
+  - The first run asks for no permissions. Notifications are requested from the Settings reminders toggle, and camera and microphone when Filming first starts.
 - **Private Cloud Compute:** written, but switched off by a build flag (see
   section 4).
+
+### Script Studio tools (December 2026)
+
+Everything is under the editor's Tools menu (the wand). Each tool works
+without AI, and the Writer adds to it when Apple Intelligence is ready.
+Every rewrite is a proposal: the creator's text changes only on Accept.
+
+- **Beat Outline:** every paragraph is a beat under its section. Drag to
+  reorder, within a section or across sections. The text is rearranged in
+  code and never reworded. VoiceOver users get Move Up and Move Down.
+- **Flag Generic Lines:** rules find stock phrases, filler openers and
+  repeated words, labeled Fact · High. "Cut the Opener" is a rules fix,
+  and "Ask the Writer" proposes a rewrite of that line (`WriterTask.fixLine`).
+- **Tighten This:** select text (iOS 18 and later). "Cut Filler (Rules)"
+  removes filler words and wordy phrases with no AI, and "Ask the Writer"
+  proposes a shorter version. On iOS 17, the Writer's "Tighten a
+  Paragraph" menu is still there.
+- **Match My Style:** code compares a section with the creator's past
+  scripts (sentence length, contractions, "you", questions), labeled
+  Fact · High. The Writer rewrites the section using excerpts from the two
+  most recently edited past scripts: about 600 characters each at full
+  size, less at smaller prompt levels. The examples guide voice only; a
+  number copied from them still counts as made up. With fewer than two
+  past scripts, the sheet explains what's needed.
+- **Version History:** every save keeps a version on this iPhone, newest 50
+  per script, saved off the main thread. Tap one to preview it, then
+  Restore. The current text is kept as a version first. The account's
+  versions are deleted on sign-out.
+
+### Accessibility and performance pass (December 2026)
+
+- **Accessibility audit, every screen:**
+  - Dynamic Type checked at AX 5. Headers and badge rows stack instead of
+    squeezing (`AdaptiveHStack`), and `InsightBadge` goes to two lines.
+  - Contrast checked against the Theme palette (WCAG AA):
+    - Tinted label fills went from 0.12 to `Theme.Tint.labelFill` (0.08).
+    - Dismissed cards no longer dim to 0.6.
+    - Teleprompter controls stay full strength under Increase Contrast.
+  - Reduce Transparency gives solid backdrops in Filming and Pipeline.
+  - Reduce Motion: buttons only dim (no scale), and banners fade.
+- **Launch:** Home shows the creator's work from the local store first,
+  then fills in channel numbers. It no longer waits for the network (or
+  the 350 ms sample delay when signed out). `PerformanceMarks` puts a
+  "Launch to first content" signpost in Instruments and MetricKit.
+- **Profiled in the Simulator** (iPhone 17e, Release, xctrace):
+  - Init to first content takes 0.26 to 2.2 s, and the system's part of
+    launch before init takes 1.2 to 2.5 s. Both swing with load on the
+    Mac. The app's own main-thread work is small. The biggest single
+    item is opening the SwiftData store (`LocalStore.init`, about 33 to
+    48 ms).
+  - Scrolling, using a build with 400 ideas, 150 scripts and 200 cards
+    (`PERF_SEED`, never in normal builds):
+    - Scripts and Pipeline: no dropped frames.
+    - Ideas: 1 long frame out of 1,165, worst 33 ms. A first run after
+      install had 13, from cold caches.
+  - Simulator numbers aren't device numbers, and the Hitches instrument
+    doesn't run in the Simulator. The under-one-second launch goal still
+    needs checking on a real iPhone: Instruments App Launch and Animation
+    Hitches, plus MetricKit's daily launch histogram.
+- **MetricKit:** `DiagnosticsLog` saves hang, crash and daily metric
+  reports as JSON on the iPhone (newest 30) and logs a summary. Settings ›
+  Diagnostics lists them, and each can be shared. No third-party
+  analytics, and nothing is uploaded. Works on a device without the paid
+  program. To test, use Xcode › Debug › Simulate MetricKit Payloads on a
+  device.
 
 ---
 
@@ -177,6 +266,17 @@ These aren't crashes. Each one shows an honest error state instead.
   `{id, roomId, durationSeconds, source: "recorded"|"imported", createdAt,
 videoUrl}`, plus file upload (signed upload URLs) and storage. That costs
   money, so it waits until there is revenue.
+- **When a video was published.** Pipeline items have no `publishedAt`, so
+  the app records the day on this iPhone. It uses YouTube's publish date
+  when the video is linked, otherwise the day it was moved in the app, and
+  otherwise the card's `updatedAt` the first time the app sees it in
+  Published. A `publishedAt` field on `/pipeline` items (set when status
+  becomes `"published"`) would make the Producer's week-after questions
+  exact on every device.
+- **Connecting YouTube natively.** Connecting happens on creatoros.onl in
+  Safari. A mobile flow like sign-in would keep it in the app:
+  `/api/v1/youtube/connect?state=<uuid>` opened in `ASWebAuthenticationSession`,
+  returning to `creatoros://youtube-callback?state=…` (or `error=`).
 - **Native Free Health Check.** Optional; it can stay on the web.
 - **Localization.** English only.
 - **App Store materials:** privacy policy link, privacy "nutrition labels",
@@ -240,4 +340,4 @@ videoUrl}`, plus file upload (signed upload URLs) and storage. That costs
   countdown.
 - **Teleprompter camera overlay:** record while reading.
 - **iPad layout:** not needed for version 1.
-- **Localization** and a full accessibility audit before launch.
+- **Localization** before launch, and a VoiceOver run on a real device.

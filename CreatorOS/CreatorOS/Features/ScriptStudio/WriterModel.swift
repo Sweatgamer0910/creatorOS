@@ -180,15 +180,16 @@ final class WriterModel {
         let updated: String
 
         switch proposal.task {
-        case .alternateHooks:
+        case .alternateHooks, .matchStyle:
+            // Both replace the whole section.
             updated = draft
-        case .tighten(_, let paragraph):
+        case .tighten(_, let paragraph), .fixLine(_, let paragraph, _):
             if let range = current.range(of: paragraph) {
                 updated = current.replacingCharacters(in: range, with: draft)
             } else if forEditing {
                 updated = Self.appending(draft, to: current)
             } else {
-                errorMessage = "That paragraph changed after the Writer read it, so Accept can't swap it in safely. Tap Edit to add the draft below your text instead."
+                errorMessage = "That text changed after the Writer read it, so Accept can't swap it in safely. Tap Edit to add the draft below your text instead."
                 Haptics.error()
                 return false
             }

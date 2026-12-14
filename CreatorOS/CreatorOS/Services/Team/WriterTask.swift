@@ -27,12 +27,20 @@ nonisolated enum WriterTask: Hashable, Sendable {
     case pacingNote(ScriptSection)
     /// A margin note on whether the outro delivers what the hook promised.
     case payoffNote
+    /// A new version of one sentence the rules flagged as generic
+    /// (GenericLines). `issue` says what was found, in code's words.
+    case fixLine(ScriptSection, line: String, issue: String)
+    /// The whole section rewritten to sound like the creator's past
+    /// scripts. `examples` are short excerpts from two of them
+    /// (StyleExamples), clipped further at smaller prompt levels.
+    case matchStyle(ScriptSection, examples: [String])
 
     /// The section whose margin the result appears in.
     var section: ScriptSection {
         switch self {
         case .outline(let section), .nextBeat(let section),
-             .tighten(let section, _), .pacingNote(let section):
+             .tighten(let section, _), .pacingNote(let section),
+             .fixLine(let section, _, _), .matchStyle(let section, _):
             section
         case .alternateHooks: .hook
         case .payoffNote: .outro
@@ -58,6 +66,8 @@ nonisolated enum WriterTask: Hashable, Sendable {
         case .tighten: "tightening a paragraph in"
         case .pacingNote: "reading the pacing of"
         case .payoffNote: "checking the payoff in"
+        case .fixLine: "rewriting a flagged line in"
+        case .matchStyle: "restyling"
         }
     }
 
@@ -76,6 +86,8 @@ nonisolated enum WriterTask: Hashable, Sendable {
         case .tighten: "Tightened paragraph"
         case .pacingNote: "Pacing note"
         case .payoffNote: "Payoff note"
+        case .fixLine: "Line rewrite"
+        case .matchStyle: "In your style"
         }
     }
 }
@@ -167,6 +179,16 @@ nonisolated enum WriterPrompt {
         if let note = request.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
             instruction += " The creator adds: \(clip(note, to: 200))"
         }
+        // Examples from other scripts are for voice only. They stay out of
+        // `context`, which TeamHonesty treats as the facts the Writer may
+        // use, so a number copied from another video still counts as made up.
+        if case .matchStyle(_, let examples) = request.task, !examples.isEmpty {
+            let limit = StyleExamples.characterLimits[min(level, StyleExamples.characterLimits.count - 1)]
+            let lines = examples.enumerated().map { index, example in
+                "Example \(index + 1) of how the creator writes (another video, for voice only): \(clip(example, to: limit))"
+            }
+            return Built(context: context, prompt: "\(context)\n\n\(lines.joined(separator: "\n"))\n\nJob: \(instruction)")
+        }
         return Built(context: context, prompt: "\(context)\n\nJob: \(instruction)")
     }
 
@@ -195,6 +217,10 @@ nonisolated enum WriterPrompt {
         case .payoffNote:
             lines.append(sectionLine(.hook, text: context.hook, limit: limits.sectionCharacters / 2, keepEnd: false))
             lines.append(sectionLine(.outro, text: context.outro, limit: limits.sectionCharacters / 2, keepEnd: false))
+        case .fixLine(let section, let line, _):
+            lines.append("Sentence from the \(section.title.lowercased()): \(clip(line, to: limits.sectionCharacters))")
+        case .matchStyle(let section, _):
+            lines.append(sectionLine(section, text: context.text(of: section), limit: limits.sectionCharacters, keepEnd: false))
         }
         return lines
     }
@@ -258,6 +284,13 @@ nonisolated enum WriterPrompt {
         case .payoffNote:
             "Leave a short margin note: does the outro pay off what the hook promised? " +
             "Say yes or no, why, and one specific fix if not. Under 50 words."
+        case .fixLine(_, _, let issue):
+            "Rewrite the sentence so it sounds specific and like the creator, not generic: \(issue). " +
+            "Keep its meaning. Reply with only the new sentence."
+        case .matchStyle(let section, _):
+            "Rewrite the \(section.title.lowercased()) so it sounds like the creator's examples: " +
+            "the same sentence length, tone, and way of talking to the viewer. " +
+            "Keep every point it makes and add nothing new. Reply with only the rewritten \(section.title.lowercased())."
         }
     }
 

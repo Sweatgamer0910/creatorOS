@@ -3,7 +3,8 @@
 //  CreatorOS
 //
 //  One script being edited. Autosaves a moment after typing stops, like
-//  the web Script Studio, and tracks which section is in focus.
+//  the web Script Studio, and tracks which section is in focus. Every
+//  save also keeps a version on this iPhone (ScriptVersionStore).
 //
 
 import Foundation
@@ -31,14 +32,33 @@ final class ScriptEditorModel {
     /// The expanded section in focus mode; nil shows every section.
     private(set) var focusedSection: ScriptSection?
 
-    private let api: any CreatorAPI
+    let api: any CreatorAPI
+    let versions: ScriptVersionStore
     private let onSaved: (Script) -> Void
     private var saveTask: Task<Void, Never>?
 
-    init(script: Script, api: any CreatorAPI, onSaved: @escaping (Script) -> Void) {
+    init(
+        script: Script,
+        api: any CreatorAPI,
+        versions: ScriptVersionStore? = nil,
+        onSaved: @escaping (Script) -> Void
+    ) {
         self.draft = script
         self.api = api
+        self.versions = versions ?? ScriptVersionStore.store(isDeviceOnly: isDeviceOnly(api))
         self.onSaved = onSaved
+    }
+
+    // MARK: Version history
+
+    /// Puts an earlier version back. The text as it is now is kept as a
+    /// version first, so restoring can itself be undone. Autosave then
+    /// saves the restored text like any edit.
+    func restore(_ version: ScriptVersion) async {
+        await versions.record(draft)
+        var restored = version.script
+        restored.updatedAt = draft.updatedAt
+        draft = restored
     }
 
     // MARK: Focus mode
@@ -91,6 +111,7 @@ final class ScriptEditorModel {
         do {
             let stored = try await api.updateScript(snapshot)
             onSaved(stored)
+            await versions.record(stored)
             // Typing during the save already scheduled the next one.
             if draft == snapshot {
                 saveState = .saved

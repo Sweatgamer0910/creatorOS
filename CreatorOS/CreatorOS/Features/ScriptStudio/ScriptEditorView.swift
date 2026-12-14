@@ -4,6 +4,8 @@
 //
 //  Edit one script: title, the four sections with word counts and "mark
 //  complete", focus mode, autosave, and the way into the teleprompter.
+//  The Tools menu holds the beat outline, generic-line flags, Match My
+//  Style and version history; selecting text offers "Tighten this".
 //
 
 import SwiftUI
@@ -16,11 +18,12 @@ struct ScriptEditorView: View {
     @Environment(\.teamEngine) private var engine
     @State private var model: ScriptEditorModel?
     @State private var writer: WriterModel?
+    @State private var tools: ScriptToolsModel?
 
     var body: some View {
         Group {
-            if let model, let writer {
-                ScriptEditor(model: model, writer: writer)
+            if let model, let writer, let tools {
+                ScriptEditor(model: model, writer: writer, tools: tools)
             } else {
                 Theme.Palette.background.ignoresSafeArea()
             }
@@ -29,6 +32,7 @@ struct ScriptEditorView: View {
             if model == nil {
                 let editor = ScriptEditorModel(script: script, api: api, onSaved: onSaved)
                 writer = WriterModel(editor: editor, api: api, engine: engine)
+                tools = ScriptToolsModel(editor: editor)
                 model = editor
             }
         }
@@ -38,8 +42,10 @@ struct ScriptEditorView: View {
 private struct ScriptEditor: View {
     @Bindable var model: ScriptEditorModel
     @Bindable var writer: WriterModel
+    @Bindable var tools: ScriptToolsModel
 
     @State private var isShowingTeleprompter = false
+    @State private var openTool: ScriptTool?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -79,6 +85,21 @@ private struct ScriptEditor: View {
                     Button("Show All") { toggleFocus(on: nil) }
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                ScriptToolsMenu(showsFlags: $tools.showsFlags, open: { openTool = $0 })
+            }
+        }
+        .sheet(item: $openTool) { tool in
+            switch tool {
+            case .outline: BeatOutlineSheet(editor: model)
+            case .style: MatchStyleSheet(tools: tools, writer: writer)
+            case .versions: VersionHistorySheet(editor: model)
+            }
+        }
+        .alert("Script tools", isPresented: isShowingToolsMessage, presenting: tools.message) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { message in
+            Text(message)
         }
         .onChange(of: model.draft) {
             model.draftChanged()
@@ -97,6 +118,13 @@ private struct ScriptEditor: View {
         }
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.proposals.count)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.isBusy)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.showsFlags)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.ruleProposals)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.selection)
+    }
+
+    private var isShowingToolsMessage: Binding<Bool> {
+        Binding(get: { tools.message != nil }, set: { if !$0 { tools.message = nil } })
     }
 
     /// One section, with the Writer's margin under it unless it's collapsed.
@@ -110,9 +138,15 @@ private struct ScriptEditor: View {
                 wordCount: model.draft.wordCount(of: section),
                 isFocused: model.focusedSection == section,
                 isCollapsed: isCollapsed,
-                onToggleFocus: { toggleFocus(on: section) }
+                onToggleFocus: { toggleFocus(on: section) },
+                onSelectionChange: { text in
+                    // A tap elsewhere clears the selection; the bar stays
+                    // until it's used or closed, so its buttons can be tapped.
+                    if let text { tools.selection = .init(section: section, text: text) }
+                }
             )
             if !isCollapsed {
+                SectionToolsInline(section: section, tools: tools, writer: writer)
                 WriterMargin(section: section, script: model.draft, writer: writer)
             }
         }
@@ -130,6 +164,35 @@ private struct ScriptEditor: View {
                 model.exitFocus()
             }
         }
+    }
+}
+
+/// The sheets in the Tools menu.
+private enum ScriptTool: String, Identifiable {
+    case outline, style, versions
+    var id: Self { self }
+}
+
+/// Every script tool. Each works without AI; Match My Style and the
+/// Writer's rewrites add to that when Apple Intelligence is ready.
+private struct ScriptToolsMenu: View {
+    @Binding var showsFlags: Bool
+    let open: (ScriptTool) -> Void
+
+    var body: some View {
+        Menu {
+            Button("Beat Outline", systemImage: "list.bullet.indent") { open(.outline) }
+            Toggle(isOn: $showsFlags) {
+                Label("Flag Generic Lines", systemImage: "flag")
+            }
+            Button("Match My Style", systemImage: "person.text.rectangle") { open(.style) }
+            Divider()
+            Button("Version History", systemImage: "clock.arrow.circlepath") { open(.versions) }
+        } label: {
+            Image(systemName: "wand.and.stars")
+                .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
+        }
+        .accessibilityLabel("Script tools")
     }
 }
 
@@ -153,12 +216,12 @@ private struct ScriptEditorHeader: View {
                     .foregroundStyle(Theme.Palette.textMuted)
             }
 
-            HStack(spacing: Theme.Space.sm) {
+            AdaptiveHStack(spacing: Theme.Space.sm) {
                 SectionProgress(script: model.draft)
                 Text("\(model.draft.completedSectionCount) of \(ScriptSection.allCases.count) complete")
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
-                Spacer()
+                Spacer(minLength: 0)
                 SaveStatusView(state: model.saveState) {
                     Task { await model.saveNow() }
                 }
