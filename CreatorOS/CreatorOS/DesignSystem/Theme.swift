@@ -50,6 +50,21 @@ enum Theme {
         }
     }
 
+    // MARK: Tint fills (soft colored backgrounds behind labels)
+    //
+    // Measured against `surface`: at these strengths even `textMuted` on
+    // top keeps WCAG AA (4.5:1) for small text. Stronger fills fail it.
+
+    enum Tint {
+        /// Behind InsightBadge and presence pills.
+        static let labelFill: Double = 0.08
+        /// Behind a teammate's glyph (no text on it).
+        static let glyphFill: Double = 0.14
+        /// A Pipeline column that isn't a drop target. Solid `surface`
+        /// under Reduce Transparency.
+        static let columnFill: Double = 0.4
+    }
+
     // MARK: Spacing (design-tokens.ts `spacing`)
 
     enum Space {
@@ -140,6 +155,12 @@ enum Theme {
         static let promptHeight: Double = 0.28
         /// The panel's background, dark enough to read over any picture.
         static let promptBackdropOpacity: Double = 0.62
+
+        /// What sits behind text and buttons over the camera. Solid under
+        /// Reduce Transparency, so nothing on screen shows through.
+        static func backdrop(reduceTransparency: Bool) -> Color {
+            reduceTransparency ? Palette.background : Palette.background.opacity(promptBackdropOpacity)
+        }
         /// Opacity of the rule-of-thirds lines.
         static let gridOpacity: Double = 0.35
         static let gridLineWidth: CGFloat = 0.5
@@ -153,6 +174,28 @@ enum Theme {
         static let meterHeight: CGFloat = 4
         /// How long "Take saved" stays up.
         static let savedNoticeSeconds: Double = 2.5
+    }
+
+    // MARK: Filming buffer (Home: videos ready to film against a target)
+
+    enum Buffer {
+        /// Targets the creator can pick.
+        static let targets: ClosedRange<Int> = 1...10
+        static let defaultTarget = 3
+        /// One slot per targeted video in the meter.
+        static let slotHeight: CGFloat = 6
+        /// Most "closest to ready" videos listed under the count.
+        static let almostShown = 3
+    }
+
+    // MARK: Onboarding (the first-run flow)
+
+    enum Onboarding {
+        /// The step dots under each page; the current one stretches.
+        static let dot: CGFloat = 6
+        static let activeDotWidth: CGFloat = 20
+        /// Keeps the welcome page's feature symbols in one column.
+        static let symbolColumn: CGFloat = 32
     }
 
     // MARK: Take Check (a take's player above its check against the script)
@@ -205,6 +248,10 @@ enum Theme {
         static let soft = Animation.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.6)
         /// Default for taps, toggles and list changes.
         static let snappy = Animation.snappy(duration: 0.25)
+        /// A pressed button gives a little (scale), or only dims under
+        /// Reduce Motion.
+        static let pressedScale: CGFloat = 0.97
+        static let pressedOpacity: Double = 0.9
 
         /// One sweep of the presence pill's shimmer ("Writer is drafting…").
         static let shimmer: Double = 1.8

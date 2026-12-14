@@ -57,7 +57,7 @@ struct SignInView: View {
     private var errorBanner: some View {
         if let message = model.errorMessage {
             SignInErrorBanner(message: message)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
         }
     }
 

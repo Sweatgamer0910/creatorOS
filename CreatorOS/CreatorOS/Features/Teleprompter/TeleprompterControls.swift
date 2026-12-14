@@ -20,6 +20,14 @@ struct TeleprompterControls: View {
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Dimmed controls fall to about 2.9:1 contrast, so they stay at full
+    /// strength for anyone who asked for less transparency or more contrast.
+    private var dimsWhilePlaying: Bool {
+        isPlaying && !reduceTransparency && contrast != .increased
+    }
 
     var body: some View {
         VStack {
@@ -28,7 +36,7 @@ struct TeleprompterControls: View {
             bottomPanel
         }
         .padding(Theme.Space.base)
-        .opacity(isPlaying ? Theme.Teleprompter.playingControlsOpacity : 1)
+        .opacity(dimsWhilePlaying ? Theme.Teleprompter.playingControlsOpacity : 1)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: isPlaying)
     }
 

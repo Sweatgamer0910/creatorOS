@@ -18,6 +18,10 @@ struct CreatorOSApp: App {
     @State private var session = AuthSession.shared
 
     init() {
+        PerformanceMarks.launchBegan()
+        // Hang and crash reports from MetricKit, kept on this iPhone. Off
+        // the main thread: it may read and write files.
+        Task.detached(priority: .utility) { DiagnosticsLog.shared.install() }
         // Receive reminder taps, including one that launches the app.
         // This never asks for notification permission.
         Reminders.shared.install()
@@ -28,6 +32,9 @@ struct CreatorOSApp: App {
         // and read its current API when they run.
         let session = AuthSession.shared
         AppDependencyManager.shared.add(dependency: session)
+        #if PERF_SEED
+        PerfSeed.startAutoScrollIfRequested()
+        #endif
     }
 
     var body: some Scene {

@@ -113,9 +113,22 @@ private struct ChannelMemoryContent: View {
 private struct MemoryExplainer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            HStack(spacing: Theme.Space.xs) {
-                ForEach(Teammate.allCases) { TeammateGlyph(teammate: $0) }
+            // Six glyphs grow with text size; two rows of three when one
+            // row won't fit.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.xs) {
+                    ForEach(Teammate.allCases) { TeammateGlyph(teammate: $0) }
+                }
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    HStack(spacing: Theme.Space.xs) {
+                        ForEach(Teammate.allCases.prefix(3)) { TeammateGlyph(teammate: $0) }
+                    }
+                    HStack(spacing: Theme.Space.xs) {
+                        ForEach(Teammate.allCases.dropFirst(3)) { TeammateGlyph(teammate: $0) }
+                    }
+                }
             }
+            .accessibilityHidden(true)
             Text("Every teammate reads all of this before they write.")
                 .font(Theme.Font.h3)
                 .foregroundStyle(Theme.Palette.text)

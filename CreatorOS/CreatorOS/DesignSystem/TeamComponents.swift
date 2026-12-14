@@ -29,7 +29,7 @@ struct TeammateGlyph: View {
             .font(Theme.Font.caption.weight(.semibold))
             .foregroundStyle(teammate.tint)
             .frame(width: size, height: size)
-            .background(Circle().fill(teammate.tint.opacity(0.14)))
+            .background(Circle().fill(teammate.tint.opacity(Theme.Tint.glyphFill)))
             .accessibilityHidden(true)
     }
 }
@@ -61,7 +61,9 @@ struct ContributionCard: View {
             InsightBadge(kind: contribution.kind, confidence: contribution.confidence)
             Text(contribution.body)
                 .font(Theme.Font.bodyLarge)
-                .foregroundStyle(Theme.Palette.text)
+                // Dismissed reads as set aside, but every line stays above
+                // 4.5:1 (dimming the whole card took muted text to 2.9:1).
+                .foregroundStyle(contribution.status == .dismissed ? Theme.Palette.textMuted : Theme.Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
             EvidenceLine(evidence: contribution.evidence)
             if isProposed {
@@ -79,7 +81,6 @@ struct ContributionCard: View {
             }
         }
         .cardSurface()
-        .opacity(contribution.status == .dismissed ? 0.6 : 1)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: contribution.status)
         // Haptics follow the real state change, not the tap, so a failed
         // save doesn't buzz as if it worked.
@@ -255,7 +256,7 @@ struct TeammatePresence: View {
         .modifier(PresenceMotion(reduceMotion: reduceMotion))
         .padding(.horizontal, Theme.Space.md)
         .padding(.vertical, Theme.Space.xs)
-        .background(Capsule().fill(teammate.tint.opacity(0.12)))
+        .background(Capsule().fill(teammate.tint.opacity(Theme.Tint.labelFill)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(text)
         .accessibilityAddTraits(.updatesFrequently)

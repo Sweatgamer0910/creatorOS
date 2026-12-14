@@ -50,6 +50,9 @@ final class AuthSession {
 
     private init() {
         DeviceData.seedIfNeeded(LocalStore.device)
+        #if PERF_SEED
+        PerfSeed.seedIfNeeded(LocalStore.device)
+        #endif
         let hasToken = TokenStore.read() != nil
         isSignedIn = hasToken
         api = Self.deviceAPI
@@ -141,6 +144,7 @@ final class AuthSession {
         if let previousOwner, previousOwner != owner {
             LocalStore.account.wipe()
             TakeLibrary.account.wipe()
+            await ScriptVersionStore.account.deleteAll()
         }
         if let owner {
             defaults.set(owner, forKey: Self.ownerKey)
@@ -157,6 +161,7 @@ final class AuthSession {
         if wipingAccountData {
             LocalStore.account.wipe()
             TakeLibrary.account.wipe()
+            Task { await ScriptVersionStore.account.deleteAll() }
             UserDefaults.standard.removeObject(forKey: Self.ownerKey)
         }
     }

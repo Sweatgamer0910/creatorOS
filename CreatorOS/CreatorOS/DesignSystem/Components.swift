@@ -67,14 +67,12 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.Palette.onAccent)
             .padding(.vertical, Theme.Space.md)
             .padding(.horizontal, Theme.Space.lg)
-            .frame(minHeight: 44)
+            .frame(minHeight: Theme.Size.minTapTarget)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
                     .fill(Theme.Palette.accent)
             )
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.snappy(duration: Theme.Motion.fast), value: configuration.isPressed)
+            .modifier(PressFeedback(isPressed: configuration.isPressed, dims: true))
     }
 }
 
@@ -86,7 +84,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.Palette.text)
             .padding(.vertical, Theme.Space.md)
             .padding(.horizontal, Theme.Space.lg)
-            .frame(minHeight: 44)
+            .frame(minHeight: Theme.Size.minTapTarget)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
                     .fill(Theme.Palette.surface)
@@ -95,8 +93,22 @@ struct SecondaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
                     .strokeBorder(Theme.Palette.border, lineWidth: 1)
             )
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: Theme.Motion.fast), value: configuration.isPressed)
+            .modifier(PressFeedback(isPressed: configuration.isPressed, dims: false))
+    }
+}
+
+/// A press gives under the finger. With Reduce Motion it doesn't shrink;
+/// it only dims, so the press still shows.
+private struct PressFeedback: ViewModifier {
+    let isPressed: Bool
+    let dims: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isPressed && !reduceMotion ? Theme.Motion.pressedScale : 1)
+            .opacity(isPressed && (dims || reduceMotion) ? Theme.Motion.pressedOpacity : 1)
+            .animation(.snappy(duration: Theme.Motion.fast), value: isPressed)
     }
 }
 
@@ -131,18 +143,34 @@ struct InsightBadge: View {
     let kind: InsightKind
     let confidence: InsightConfidence
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            Text(kind.label)
-            Text("·").foregroundStyle(Theme.Palette.textMuted)
-            Text(confidence.label)
-                .foregroundStyle(Theme.Palette.textMuted)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // Two short lines rather than letters split across lines.
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(kind.label)
+                    Text(confidence.label).foregroundStyle(Theme.Palette.textMuted)
+                }
+            } else {
+                HStack(spacing: Theme.Space.xs) {
+                    Text(kind.label)
+                    Text("·").foregroundStyle(Theme.Palette.textMuted)
+                    Text(confidence.label)
+                        .foregroundStyle(Theme.Palette.textMuted)
+                }
+                // A label is never squeezed: neighbors wrap around it.
+                .fixedSize()
+            }
         }
         .font(Theme.Font.eyebrow)
         .foregroundStyle(kind.tint)
         .padding(.horizontal, Theme.Space.sm)
         .padding(.vertical, Theme.Space.xs)
-        .background(Capsule().fill(kind.tint.opacity(0.12)))
+        .background(
+            RoundedRectangle(cornerRadius: Theme.Radius.sm).fill(kind.tint.opacity(Theme.Tint.labelFill))
+        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(kind.label), \(confidence.label) confidence")
     }
@@ -248,4 +276,25 @@ struct InlineErrorBanner: View {
     }
     .background(Theme.Palette.background)
     .preferredColorScheme(.dark)
+}
+
+// MARK: - Adaptive row
+
+/// A row that becomes a column at accessibility text sizes, so an icon,
+/// badge or count beside text never squeezes that text into a sliver (or
+/// breaks words mid-letter). Use it wherever two things sit side by side
+/// and either can grow with Dynamic Type.
+struct AdaptiveHStack<Content: View>: View {
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = Theme.Space.sm
+    @ViewBuilder let content: Content
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
+    }
 }

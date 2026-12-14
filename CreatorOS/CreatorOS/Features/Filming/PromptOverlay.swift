@@ -20,6 +20,7 @@ struct PromptOverlay: View {
     @State private var contentHeight: Double = 0
     @State private var lastDragHeight: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         GeometryReader { proxy in
@@ -47,7 +48,7 @@ struct PromptOverlay: View {
                 sizeButtons
             }
         }
-        .background(Theme.Palette.background.opacity(Theme.Filming.promptBackdropOpacity))
+        .background(Theme.Filming.backdrop(reduceTransparency: reduceTransparency))
         .onChange(of: isRecording) { _, recording in
             // Recording starts the script; stopping holds its place.
             if recording {

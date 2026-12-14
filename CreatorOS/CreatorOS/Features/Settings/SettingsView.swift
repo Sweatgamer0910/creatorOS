@@ -14,6 +14,7 @@ struct SettingsView: View {
     @AppStorage(AppLock.enabledKey) private var isAppLockEnabled = false
     @AppStorage(FeatureFlags.privateCloudComputeKey) private var usesPrivateCloud = false
     @AppStorage(Reminders.enabledKey) private var usesReminders = false
+    @State private var breakDays = BreakMode.defaultDays
     @State private var method = AppLock.currentMethod()
     @State private var isConfirmingChange = false
     @State private var isChangingReminders = false
@@ -23,12 +24,14 @@ struct SettingsView: View {
     @Environment(\.creatorAPI) private var api
     private let reminders = Reminders.shared
     private let session = AuthSession.shared
+    private let breakMode = BreakMode.shared
 
     @State private var path: [Route] = []
 
     private enum Route: Hashable {
         case account
         case channelMemory
+        case diagnostics
     }
 
     var body: some View {
@@ -36,6 +39,7 @@ struct SettingsView: View {
             List {
                 securitySection
                 notificationsSection
+                breakSection
                 teamSection
                 // Only experimental features live in Labs; hidden when
                 // there are none in this build.
@@ -43,6 +47,7 @@ struct SettingsView: View {
                     labsSection
                 }
                 AccountSection(showWebAccount: { path.append(Route.account) })
+                diagnosticsSection
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Palette.background)
@@ -56,6 +61,8 @@ struct SettingsView: View {
                         .navigationBarTitleDisplayMode(.inline)
                 case .channelMemory:
                     ChannelMemoryView()
+                case .diagnostics:
+                    DiagnosticsView()
                 }
             }
             .toolbar {
@@ -78,6 +85,48 @@ struct SettingsView: View {
         .sensoryFeedback(.selection, trigger: isAppLockEnabled)
         .sensoryFeedback(.selection, trigger: usesReminders)
         .sensoryFeedback(.selection, trigger: usesPrivateCloud)
+        .sensoryFeedback(.selection, trigger: breakMode.until)
+    }
+
+    /// Break mode: pause reminders and the Producer's nudges for a while.
+    private var breakSection: some View {
+        Section {
+            if let returnDay = breakMode.until {
+                LabeledContent {
+                    Text(BreakMode.label(for: BreakMode.lastDay(before: returnDay)))
+                } label: {
+                    Label("On a break until", systemImage: "moon.zzz")
+                }
+                Button("End Break") {
+                    breakMode.end()
+                    Task { await reminders.reschedule(using: api) }
+                }
+            } else {
+                Picker(selection: $breakDays) {
+                    ForEach(BreakMode.dayOptions, id: \.self) { days in
+                        Text(days == 1 ? "Today only" : "\(days) days").tag(days)
+                    }
+                } label: {
+                    Label("Length", systemImage: "moon.zzz")
+                }
+                Button("Start Break") {
+                    breakMode.start(days: breakDays)
+                    Task { await reminders.reschedule(using: api) }
+                }
+            }
+        } header: {
+            Text("Break")
+        } footer: {
+            Text(breakFooter)
+        }
+    }
+
+    private var breakFooter: String {
+        if let returnDay = breakMode.until {
+            return "Due-date reminders and the Producer's nudges are paused. They pick up on \(BreakMode.label(for: returnDay)). Your work is all still here."
+        }
+        let returnDay = BreakMode.returnDay(afterDays: breakDays, from: .now)
+        return "Pauses due-date reminders and the Producer's nudges on Home until \(BreakMode.label(for: returnDay)). Nothing is deleted or moved."
     }
 
     private var teamSection: some View {
@@ -89,6 +138,16 @@ struct SettingsView: View {
             Text("Your team")
         } footer: {
             Text("What every teammate knows about your channel. You can see, change or delete all of it.")
+        }
+    }
+
+    private var diagnosticsSection: some View {
+        Section {
+            NavigationLink(value: Route.diagnostics) {
+                Label("Diagnostics", systemImage: "stethoscope")
+            }
+        } footer: {
+            Text("Hang and crash reports from iOS, kept on this iPhone. Nothing is sent anywhere unless you share a report.")
         }
     }
 

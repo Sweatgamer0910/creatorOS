@@ -132,6 +132,11 @@ private struct PipelineColumn: View {
 
     @State private var isTargeted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var columnFill: Color {
+        reduceTransparency ? Theme.Palette.surface : Theme.Palette.surface.opacity(Theme.Tint.columnFill)
+    }
 
     private var items: [ContentItem] { model.items(in: status) }
 
@@ -169,7 +174,7 @@ private struct PipelineColumn: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: Theme.Radius.xl)
-                .fill(isTargeted ? Theme.Palette.surfaceRaised : Theme.Palette.surface.opacity(0.4))
+                .fill(isTargeted ? Theme.Palette.surfaceRaised : columnFill)
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.xl)

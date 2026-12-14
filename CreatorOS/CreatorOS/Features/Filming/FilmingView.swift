@@ -109,7 +109,7 @@ struct FilmingView: View {
                 Spacer()
                 if let savedNotice {
                     SavedNotice(take: savedNotice, number: model.takes.count)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
                 } else if let hint = model.hint, !model.isRecording {
                     SharpnessHintCard(hint: hint)
                         .padding(.horizontal, Theme.Space.base)

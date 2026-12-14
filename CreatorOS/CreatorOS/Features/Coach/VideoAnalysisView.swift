@@ -244,7 +244,7 @@ private struct LessonsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            HStack(spacing: Theme.Space.sm) {
+            AdaptiveHStack(spacing: Theme.Space.sm) {
                 TeammateGlyph(teammate: .analyst)
                 Eyebrow(text: "Lessons from the Analyst")
             }
@@ -310,7 +310,7 @@ private struct LessonCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            HStack(spacing: Theme.Space.sm) {
+            AdaptiveHStack(spacing: Theme.Space.sm) {
                 InsightBadge(kind: lesson.kind, confidence: lesson.confidence)
                 if isSample {
                     Text("Sample")

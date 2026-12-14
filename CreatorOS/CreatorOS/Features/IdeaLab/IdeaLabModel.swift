@@ -52,6 +52,7 @@ final class IdeaLabModel {
             async let loadedIdeas = api.listIdeas()
             async let loadedSeries = api.listSeries()
             (ideas, series) = try await (loadedIdeas, loadedSeries)
+            PerformanceMarks.firstContent()
             phase = .loaded
             hasLoaded = true
             refreshError = nil

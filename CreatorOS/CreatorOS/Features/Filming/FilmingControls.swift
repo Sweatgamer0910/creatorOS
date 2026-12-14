@@ -51,6 +51,7 @@ struct FilmingTopBar: View {
 /// Time since the take started, in red mono like a camera.
 private struct RecordingTimer: View {
     let startedAt: Date
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         TimelineView(.periodic(from: startedAt, by: 1)) { context in
@@ -60,7 +61,7 @@ private struct RecordingTimer: View {
                 .foregroundStyle(Theme.Palette.danger)
                 .padding(.horizontal, Theme.Space.sm)
                 .padding(.vertical, Theme.Space.xs)
-                .background(Capsule().fill(Theme.Palette.background.opacity(Theme.Filming.promptBackdropOpacity)))
+                .background(Capsule().fill(Theme.Filming.backdrop(reduceTransparency: reduceTransparency)))
                 .accessibilityLabel("Recording, \(FilmingModel.formatted(duration: elapsed))")
         }
     }
@@ -218,6 +219,7 @@ struct FilmingIconButton: View {
     let label: String
     var isOn: Bool?
     let action: () -> Void
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Button(action: action) {
@@ -225,7 +227,7 @@ struct FilmingIconButton: View {
                 .font(Theme.Font.h3)
                 .foregroundStyle(isOn == true ? Theme.Palette.accent : Theme.Palette.text)
                 .frame(width: Theme.Size.minTapTarget, height: Theme.Size.minTapTarget)
-                .background(Circle().fill(Theme.Palette.background.opacity(Theme.Filming.promptBackdropOpacity)))
+                .background(Circle().fill(Theme.Filming.backdrop(reduceTransparency: reduceTransparency)))
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn == true ? .isSelected : [])

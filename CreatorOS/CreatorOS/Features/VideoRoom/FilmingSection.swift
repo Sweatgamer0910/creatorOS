@@ -253,6 +253,8 @@ private struct ChecklistRow: View {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(item.isDone ? Theme.Palette.teal : Theme.Palette.textMuted)
+                    // The value says done or not; the symbol's name adds noise.
+                    .accessibilityHidden(true)
                 Text(item.text)
                     .font(Theme.Font.body)
                     .foregroundStyle(item.isDone ? Theme.Palette.textMuted : Theme.Palette.text)

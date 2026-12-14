@@ -42,6 +42,7 @@ final class ScriptStudioModel {
         do {
             scripts = try await api.listScripts()
             rooms = (try? await api.listRooms()) ?? []
+            PerformanceMarks.firstContent()
             phase = .loaded
             hasLoaded = true
             refreshError = nil
