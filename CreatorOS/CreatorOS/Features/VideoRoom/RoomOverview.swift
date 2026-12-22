@@ -96,9 +96,11 @@ enum RoomRoute: Hashable {
 }
 
 /// The room's script: progress at a glance, and a way into the editor
-/// (where the Writer works in the margin).
+/// (where the Writer works in the margin). Without one, Start Script.
 struct RoomScriptSection: View {
     let script: Script?
+    var isStarting = false
+    var onStart: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
@@ -118,10 +120,16 @@ struct RoomScriptSection: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the script. The Writer works in its margin.")
             } else {
-                Text("No script for this video yet. When one is started for its idea, it shows here, and the Writer can help in its margin.")
+                Text("No script for this video yet. Start one and the Writer can help in its margin.")
                     .font(Theme.Font.body)
                     .foregroundStyle(Theme.Palette.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
+                Button(action: onStart) {
+                    Label("Start Script", systemImage: "doc.badge.plus")
+                }
+                .buttonStyle(.creatorSecondary)
+                .disabled(isStarting)
+                .accessibilityHint("Creates this video's script, linked to its card, and opens it")
             }
         }
     }

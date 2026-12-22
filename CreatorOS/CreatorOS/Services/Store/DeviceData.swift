@@ -39,15 +39,19 @@ enum DeviceData {
     /// What the creator made on this iPhone, as the sign-in offer says it.
     struct Summary: Equatable {
         var ideas = 0
+        var scripts = 0
+        var cards = 0
         var rooms = 0
         var notes = 0
 
-        var isEmpty: Bool { ideas + rooms + notes == 0 }
+        var isEmpty: Bool { ideas + scripts + cards + rooms + notes == 0 }
 
-        /// "2 ideas, 1 video room and 3 Channel Memory notes"
+        /// "2 ideas, 1 script, 2 pipeline cards, 1 video room and 3 Channel Memory notes"
         var description: String {
             var parts: [String] = []
             if ideas > 0 { parts.append(ideas == 1 ? "1 idea" : "\(ideas) ideas") }
+            if scripts > 0 { parts.append(scripts == 1 ? "1 script" : "\(scripts) scripts") }
+            if cards > 0 { parts.append(cards == 1 ? "1 pipeline card" : "\(cards) pipeline cards") }
             if rooms > 0 { parts.append(rooms == 1 ? "1 video room" : "\(rooms) video rooms") }
             if notes > 0 { parts.append(notes == 1 ? "1 Channel Memory note" : "\(notes) Channel Memory notes") }
             return parts.formatted(.list(type: .and))
@@ -58,6 +62,8 @@ enum DeviceData {
     static func summary(of device: LocalStore) -> Summary? {
         let summary = Summary(
             ideas: madeHere(.idea, in: device).count,
+            scripts: madeHere(.script, in: device).count,
+            cards: madeHere(.contentItem, in: device).count,
             rooms: madeHere(.room, in: device).count,
             notes: madeHere(.memory, in: device).count
         )
@@ -67,9 +73,13 @@ enum DeviceData {
     /// Moves what the creator made into the account store, queued to
     /// upload, and takes it off the device store. Contributions and
     /// handoffs go with their room. Links to sample data (a sample series,
-    /// a sample script) are dropped, because the account doesn't have them.
+    /// a sample idea) are dropped, because the account doesn't have them.
+    /// Links between uploaded records keep their local ids: the queue sends
+    /// parents first and moves every link to the server's id as it goes.
     static func upload(from device: LocalStore, to account: LocalStore) {
         let ideas = madeHere(.idea, in: device)
+        let scripts = madeHere(.script, in: device)
+        let cards = madeHere(.contentItem, in: device)
         let rooms = madeHere(.room, in: device)
         let notes = madeHere(.memory, in: device)
         let roomIDs = Set(rooms.map(\.recordID))
@@ -78,11 +88,28 @@ enum DeviceData {
                 record.pending != .delete && record.parentID.map(roomIDs.contains) == true
             }
         }
-        let uploadedIdeaIDs = Set(ideas.map(\.recordID))
+        let uploaded: [RecordKind: Set<String>] = [
+            .idea: Set(ideas.map(\.recordID)),
+            .script: Set(scripts.map(\.recordID)),
+            .contentItem: Set(cards.map(\.recordID)),
+        ]
 
         func exists(_ kind: RecordKind, _ id: Any?) -> Bool {
             guard let id = id as? String else { return false }
             return account.record(kind, id: id) != nil
+        }
+
+        /// Keeps each link that points at something uploaded with it or
+        /// already in the account; drops the rest.
+        func keepingLinks(of record: StoredRecord) -> Data {
+            editing(record.payload) { object in
+                for link in record.kind.links {
+                    guard let id = object[link.key] as? String else { continue }
+                    if uploaded[link.target]?.contains(id) != true, !exists(link.target, id) {
+                        object[link.key] = nil
+                    }
+                }
+            }
         }
 
         for idea in ideas {
@@ -93,21 +120,15 @@ enum DeviceData {
                 }
             })
         }
-        for room in rooms {
-            account.insertForUpload(room, payload: editing(room.payload) { object in
-                if let ideaID = object["ideaId"] as? String, !uploadedIdeaIDs.contains(ideaID), !exists(.idea, ideaID) {
-                    object["ideaId"] = nil
-                }
-                if !exists(.script, object["scriptId"]) { object["scriptId"] = nil }
-                if !exists(.contentItem, object["contentItemId"]) { object["contentItemId"] = nil }
-            })
+        for record in scripts + cards + rooms {
+            account.insertForUpload(record, payload: keepingLinks(of: record))
         }
         for record in notes + children {
             account.insertForUpload(record, payload: record.payload)
         }
         account.commit()
         TakeLibrary.library(for: device.owner).moveTakes(for: roomIDs, to: .library(for: account.owner))
-        device.remove(ideas + rooms + notes + children)
+        device.remove(ideas + scripts + cards + rooms + notes + children)
     }
 
     /// Records the creator made here: not samples, not deleted.

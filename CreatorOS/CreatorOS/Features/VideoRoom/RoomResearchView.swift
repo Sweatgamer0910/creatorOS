@@ -48,6 +48,8 @@ struct RoomResearchView: View {
 private struct RoomResearchContent: View {
     @Bindable var model: RoomResearchModel
     @State private var editing: Contribution?
+    /// A script just started here, opened with the cursor in the hook.
+    @State private var startedScript: Script?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -68,6 +70,9 @@ private struct RoomResearchContent: View {
                         ScriptEditorView(script: script, onSaved: { _ in Task { await model.load() } })
                     }
                 }
+            }
+            .navigationDestination(item: $startedScript) { script in
+                ScriptEditorView(script: script, startsWriting: true, onSaved: { _ in Task { await model.load() } })
             }
             .alert("Something went wrong", isPresented: isShowingError, presenting: model.errorMessage) { _ in
                 Button("OK", role: .cancel) {}
@@ -113,7 +118,9 @@ private struct RoomResearchContent: View {
                     }
                     BriefSection(model: model, onEdit: { editing = $0 })
                     ResearchNotesSection(model: model)
-                    RoomScriptSection(script: model.script)
+                    RoomScriptSection(script: model.script, isStarting: model.isStartingScript) {
+                        Task { startedScript = await model.startScript() }
+                    }
                     PackagingSection(model: model, onEdit: { editing = $0 })
                     FilmingSection(model: model, onEdit: { editing = $0 })
                     ActivitySection(items: model.activity)

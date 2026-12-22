@@ -141,10 +141,17 @@ final class LocalStore {
         owner == .account && pendingKeys.contains(StoredRecord.key(kind, resolve(id)))
     }
 
-    /// The outgoing queue: everything waiting to sync, oldest change first.
+    /// The outgoing queue: everything waiting to sync. Parents come before
+    /// the records that link to them (ideas, then scripts, then cards,
+    /// then rooms, then a room's contributions and handoffs), so a new
+    /// parent has its server id before a child sends the link. Within a
+    /// kind, the oldest change goes first.
     func pendingRecords() -> [StoredRecord] {
         let all = (try? context.fetch(FetchDescriptor<StoredRecord>(predicate: #Predicate { $0.pendingRaw != nil }))) ?? []
-        return all.sorted { ($0.pendingSince ?? .distantPast) < ($1.pendingSince ?? .distantPast) }
+        return all.sorted {
+            if $0.kind.syncRank != $1.kind.syncRank { return $0.kind.syncRank < $1.kind.syncRank }
+            return ($0.pendingSince ?? .distantPast) < ($1.pendingSince ?? .distantPast)
+        }
     }
 
     var isEmpty: Bool {
@@ -330,11 +337,9 @@ final class LocalStore {
         record.key = StoredRecord.key(record.kind, newID)
         record.payload = rewriting(record.payload, keys: ["id"], from: oldID, to: newID)
 
-        let references: [(RecordKind, String)] = switch record.kind {
-        case .idea: [(.script, "ideaId"), (.contentItem, "ideaId"), (.room, "ideaId")]
-        case .room: [(.contribution, "roomId"), (.handoff, "roomId")]
-        case .script: [(.contentItem, "scriptId"), (.room, "scriptId")]
-        default: []
+        // Everything that links to this kind, by JSON key.
+        let references = RecordKind.allCases.flatMap { kind in
+            kind.links.filter { $0.target == record.kind }.map { (kind, $0.key) }
         }
         for (kind, field) in references {
             for other in records(kind) {
@@ -343,6 +348,61 @@ final class LocalStore {
             }
         }
     }
+
+    // MARK: Links
+
+    /// Checks a queued record's links just before it's sent. A link to
+    /// something made here that has since synced takes the server's id; a
+    /// link to something made here that no longer exists (deleted before
+    /// it synced) is dropped. Returns false while a link still points at a
+    /// record that hasn't reached the server: that record goes first, and
+    /// this one waits for the next pass.
+    func prepareLinks(of record: StoredRecord) -> Bool {
+        guard var object = (try? JSONSerialization.jsonObject(with: record.payload)) as? [String: Any] else { return true }
+        var isReady = true
+        var touched = false
+        for link in record.kind.links {
+            guard let id = object[link.key] as? String, Self.isLocalID(id) else { continue }
+            let resolved = resolve(id)
+            if resolved != id {
+                object[link.key] = resolved
+                touched = true
+            }
+            guard Self.isLocalID(resolved) else { continue }
+            if self.record(link.target, id: resolved) != nil {
+                isReady = false
+            } else if link.isOptional {
+                object[link.key] = NSNull()
+                touched = true
+            } else {
+                isReady = false
+            }
+        }
+        if touched, let data = try? JSONSerialization.data(withJSONObject: object) {
+            record.payload = data
+            try? context.save()
+        }
+        return isReady
+    }
+
+    /// A value with its id and links moved to the server's ids, for a
+    /// screen that saves something it loaded before that record synced.
+    func resolvingIDs<Value: Codable>(_ value: Value, kind: RecordKind) -> Value {
+        let data = encode(value)
+        guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return value }
+        var touched = false
+        for key in ["id"] + kind.links.map(\.key) {
+            if let id = object[key] as? String, resolve(id) != id {
+                object[key] = resolve(id)
+                touched = true
+            }
+        }
+        guard touched, let rewritten = try? JSONSerialization.data(withJSONObject: object) else { return value }
+        return decode(Value.self, from: rewritten) ?? value
+    }
+
+    /// Ids made on this iPhone (CachedCreatorAPI.newLocalID).
+    nonisolated static func isLocalID(_ id: String) -> Bool { id.hasPrefix("local-") }
 
     private func rewriting(_ payload: Data, keys: [String], from old: String, to new: String) -> Data {
         guard var object = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any] else { return payload }

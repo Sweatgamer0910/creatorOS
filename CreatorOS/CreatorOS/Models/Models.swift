@@ -108,6 +108,31 @@ nonisolated struct Script: Identifiable, Codable, Hashable, Sendable {
     var ideaId: String?
     var updatedAt: Date
 
+    /// A script with nothing written yet, as POST /scripts makes it.
+    static func empty(id: String, title: String, ideaId: String?, updatedAt: Date = .now) -> Script {
+        Script(
+            id: id, title: title, hook: "", intro: "", body: "", outro: "",
+            hookComplete: false, introComplete: false, bodyComplete: false, outroComplete: false,
+            ideaId: ideaId, updatedAt: updatedAt
+        )
+    }
+
+    /// Whether anything has been written or marked complete (a new script
+    /// has neither).
+    var hasWriting: Bool {
+        !(hook + intro + body + outro).isEmpty || hookComplete || introComplete || bodyComplete || outroComplete
+    }
+
+    /// The same script under another id (a local id the server replaced).
+    func withID(_ newID: String) -> Script {
+        Script(
+            id: newID, title: title, hook: hook, intro: intro, body: body, outro: outro,
+            hookComplete: hookComplete, introComplete: introComplete,
+            bodyComplete: bodyComplete, outroComplete: outroComplete,
+            ideaId: ideaId, updatedAt: updatedAt
+        )
+    }
+
     /// ~150 words per minute, always presented as an estimate.
     var estimatedReadMinutes: Double {
         let words = [hook, intro, body, outro]

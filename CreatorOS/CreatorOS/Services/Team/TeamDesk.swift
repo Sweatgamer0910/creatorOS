@@ -73,15 +73,23 @@ final class TeamDesk {
     /// Why the last job in a room didn't finish, until the next one starts.
     private(set) var failures: [VideoRoom.ID: String] = [:]
     /// Goes up whenever a room's team work changes, so open screens reload.
-    private(set) var changeCount = 0
+    /// Set only here and in TeamDesk+Videos.swift.
+    var changeCount = 0
 
     private var queue: Task<Void, Never>?
+    /// A card or script being made for an idea, by resolved idea id, so two
+    /// callers at once (the room opening and Start Script) share one.
+    @ObservationIgnored var cardsInFlight: [Idea.ID: Task<ContentItem, Error>] = [:]
+    @ObservationIgnored var scriptsInFlight: [Idea.ID: Task<Script, Error>] = [:]
 
     // MARK: Rooms for new ideas
 
     /// Creates the room for a newly saved idea, with anything that was
     /// shared alongside it as research notes, then queues the Researcher.
-    /// Returns nil if the room couldn't be created (the idea is still saved).
+    /// The idea also gets its Pipeline card, in the Idea stage, linked to
+    /// the room (TeamDesk+Videos.swift). An idea that already has a room
+    /// keeps it, and gets its card if it has none. Returns nil if the room
+    /// couldn't be created (the idea is still saved).
     @discardableResult
     func openRoom(
         for idea: Idea,
@@ -89,10 +97,19 @@ final class TeamDesk {
         api: any CreatorAPI,
         engine: any TeamEngine
     ) async -> VideoRoom? {
+        let ideaID = resolvedID(idea.id, in: api)
+        // A card failing to save (refused, say) doesn't stop the room.
+        let card = try? await card(forIdea: ideaID, title: idea.title, api: api)
+        if let existing = try? await api.listRooms().first(where: { $0.ideaID == ideaID }) {
+            return await link(existing, script: nil, card: card, api: api)
+        }
+        let script = try? await api.listScripts().first { $0.ideaId == ideaID }
         guard let room = try? await api.createRoom(NewVideoRoom(
             title: idea.title,
-            stage: .idea,
-            ideaID: idea.id,
+            stage: card?.status ?? .idea,
+            ideaID: ideaID,
+            scriptID: script?.id,
+            contentItemID: card?.id,
             researchNotes: notes
         )) else { return nil }
         changeCount += 1

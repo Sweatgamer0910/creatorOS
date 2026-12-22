@@ -113,9 +113,19 @@ final class CachedCreatorAPI: CreatorAPI {
         return script
     }
 
+    func createScript(title: String, ideaID: Idea.ID?) async throws -> Script {
+        let script = Script.empty(
+            id: Self.newLocalID(), title: try RecordValidation.title(title), ideaId: ideaID.map(store.resolve)
+        )
+        store.saveLocal(script, kind: .script, id: script.id, isNew: true)
+        schedulePush()
+        return script
+    }
+
     func updateScript(_ script: Script) async throws -> Script {
         guard store.value(.script, id: script.id, as: Script.self) != nil else { throw CreatorAPIError.notFound }
-        var stored = script
+        // An editor opened before the script synced still has its local id.
+        var stored = store.resolvingIDs(script, kind: .script)
         stored.title = try RecordValidation.title(script.title)
         stored.updatedAt = .now
         store.saveLocal(stored, kind: .script, id: stored.id, isNew: false)
@@ -130,9 +140,29 @@ final class CachedCreatorAPI: CreatorAPI {
         return store.values(.contentItem, as: ContentItem.self)
     }
 
+    func createContentItem(title: String, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        let item = ContentItem(
+            id: Self.newLocalID(), title: try RecordValidation.title(title), status: .idea,
+            ideaId: ideaID.map(store.resolve), scriptId: scriptID.map(store.resolve), updatedAt: .now
+        )
+        store.saveLocal(item, kind: .contentItem, id: item.id, isNew: true)
+        schedulePush()
+        return item
+    }
+
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem {
         guard var item = store.value(.contentItem, id: id, as: ContentItem.self) else { throw CreatorAPIError.notFound }
         item.status = status
+        item.updatedAt = .now
+        store.saveLocal(item, kind: .contentItem, id: item.id, isNew: false)
+        schedulePush()
+        return item
+    }
+
+    func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        guard var item = store.value(.contentItem, id: id, as: ContentItem.self) else { throw CreatorAPIError.notFound }
+        item.ideaId = ideaID.map(store.resolve)
+        item.scriptId = scriptID.map(store.resolve)
         item.updatedAt = .now
         store.saveLocal(item, kind: .contentItem, id: item.id, isNew: false)
         schedulePush()
@@ -168,8 +198,8 @@ final class CachedCreatorAPI: CreatorAPI {
             title: try RecordValidation.title(new.title),
             stage: new.stage,
             ideaID: new.ideaID.map(store.resolve),
-            scriptID: new.scriptID,
-            contentItemID: new.contentItemID,
+            scriptID: new.scriptID.map(store.resolve),
+            contentItemID: new.contentItemID.map(store.resolve),
             brief: new.brief,
             titleOptions: [],
             shotList: [],
@@ -184,7 +214,9 @@ final class CachedCreatorAPI: CreatorAPI {
 
     func updateRoom(_ room: VideoRoom) async throws -> VideoRoom {
         guard store.value(.room, id: room.id, as: VideoRoom.self) != nil else { throw CreatorAPIError.notFound }
-        var stored = room
+        // A room loaded before it (or what it links to) synced keeps the
+        // local ids; save it under the server's.
+        var stored = store.resolvingIDs(room, kind: .room)
         stored.title = try RecordValidation.title(room.title)
         stored.updatedAt = .now
         store.saveLocal(stored, kind: .room, id: stored.id, isNew: false)
@@ -409,15 +441,18 @@ final class CachedCreatorAPI: CreatorAPI {
 
     // MARK: Push
 
-    /// Sends each queued change, oldest first. A change the server refuses
-    /// (invalid) stays queued with its reason; being offline or signed out
-    /// stops the pass.
+    /// Sends each queued change, parents before the records that link to
+    /// them (LocalStore.pendingRecords). A change whose link still points
+    /// at something not yet on the server waits for a later pass. A change
+    /// the server refuses (invalid) stays queued with its reason; being
+    /// offline or signed out stops the pass.
     private func push() async throws {
         guard let remote else { return }
         for record in store.pendingRecords() {
             // A record can be removed by an earlier change in this pass
             // (a deleted room takes its contributions).
             guard record.modelContext != nil, let change = record.pending else { continue }
+            guard change == .delete || store.prepareLinks(of: record) else { continue }
             let version = record.localVersion
             do {
                 try await send(record, change: change, version: version, to: remote)
@@ -448,13 +483,36 @@ final class CachedCreatorAPI: CreatorAPI {
             let saved = try await remote.updateIdea(try decode(Idea.self, payload))
             store.markSynced(record, as: saved, newID: nil, updatedAt: saved.updatedAt, sentVersion: version)
 
+        case (.script, .create):
+            let script = try decode(Script.self, payload)
+            let saved = try await remote.createScript(title: script.title, ideaID: script.ideaId)
+            store.markCreated(record, newID: saved.id)
+            var final = saved
+            if script.hasWriting {
+                // Written before it synced: send the text under its new id.
+                final = try await remote.updateScript(script.withID(saved.id))
+            }
+            store.markSynced(record, as: final, newID: nil, updatedAt: final.updatedAt, sentVersion: version)
         case (.script, .update):
             let saved = try await remote.updateScript(try decode(Script.self, payload))
             store.markSynced(record, as: saved, newID: nil, updatedAt: saved.updatedAt, sentVersion: version)
 
+        case (.contentItem, .create):
+            let item = try decode(ContentItem.self, payload)
+            let saved = try await remote.createContentItem(title: item.title, ideaID: item.ideaId, scriptID: item.scriptId)
+            store.markCreated(record, newID: saved.id)
+            var final = saved
+            if item.status != saved.status {
+                // Moved before it synced.
+                final = try await remote.moveContentItem(id: saved.id, to: item.status)
+            }
+            store.markSynced(record, as: final, newID: nil, updatedAt: final.updatedAt, sentVersion: version)
         case (.contentItem, .update):
             let item = try decode(ContentItem.self, payload)
-            let saved = try await remote.moveContentItem(id: item.id, to: item.status)
+            var saved = try await remote.moveContentItem(id: item.id, to: item.status)
+            if saved.ideaId != item.ideaId || saved.scriptId != item.scriptId {
+                saved = try await remote.linkContentItem(id: item.id, ideaID: item.ideaId, scriptID: item.scriptId)
+            }
             store.markSynced(record, as: saved, newID: nil, updatedAt: saved.updatedAt, sentVersion: version)
 
         case (.room, .create):
@@ -519,7 +577,7 @@ final class CachedCreatorAPI: CreatorAPI {
 
         default:
             // Nothing the app can change locally maps here (series are
-            // read-only; scripts and cards aren't created on the phone).
+            // read-only; scripts and cards aren't deleted on the phone).
             store.clearPending(record)
         }
     }

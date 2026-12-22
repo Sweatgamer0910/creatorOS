@@ -20,6 +20,14 @@ final class IdeaLabModel {
 
     private(set) var ideas: [Idea] = []
     private(set) var series: [Series] = []
+    /// For each idea's Start Script or Open Script, and Add to Pipeline.
+    /// Empty if they couldn't load (those menu items then don't show).
+    private(set) var scripts: [Script] = []
+    private(set) var cards: [ContentItem] = []
+    private(set) var rooms: [VideoRoom] = []
+    private(set) var hasLoadedLinks = false
+    /// A script to open in the editor (just started, or the idea's own).
+    var openedScript: OpenedScript?
     private(set) var phase: Phase = .loading
     private(set) var isCapturing = false
     /// The quick-capture field's text.
@@ -29,6 +37,13 @@ final class IdeaLabModel {
     /// A refresh that failed while ideas were already showing. Shown inline
     /// above them, with Retry; cleared by the next successful load.
     private(set) var refreshError: String?
+
+    struct OpenedScript: Identifiable, Hashable {
+        let script: Script
+        /// Just started: the editor puts the cursor in the hook.
+        let isNew: Bool
+        var id: Script.ID { script.id }
+    }
 
     private let api: any CreatorAPI
     private let engine: any TeamEngine
@@ -52,6 +67,7 @@ final class IdeaLabModel {
             async let loadedIdeas = api.listIdeas()
             async let loadedSeries = api.listSeries()
             (ideas, series) = try await (loadedIdeas, loadedSeries)
+            await loadLinks()
             PerformanceMarks.firstContent()
             phase = .loaded
             hasLoaded = true
@@ -95,6 +111,55 @@ final class IdeaLabModel {
         } catch {
             report(error)
             return false
+        }
+    }
+
+    // MARK: Scripts and cards
+
+    private func loadLinks() async {
+        guard let loadedScripts = try? await api.listScripts(),
+              let loadedCards = try? await api.listPipeline() else { return }
+        scripts = loadedScripts
+        cards = loadedCards
+        rooms = (try? await api.listRooms()) ?? []
+        hasLoadedLinks = true
+    }
+
+    func script(for idea: Idea) -> Script? {
+        scripts.first { $0.ideaId == idea.id }
+    }
+
+    /// Only once links have loaded, so a failed load never offers a
+    /// second card.
+    func needsCard(_ idea: Idea) -> Bool {
+        hasLoadedLinks && TeamDesk.existingCard(forIdea: idea.id, in: cards, rooms: rooms) == nil
+    }
+
+    /// Starts the idea's script (linked to its card and room) and opens it.
+    func startScript(for idea: Idea) async {
+        do {
+            let script = try await TeamDesk.shared.startScript(for: idea, api: api)
+            await loadLinks()
+            Haptics.success()
+            openedScript = OpenedScript(script: script, isNew: !script.hasWriting)
+        } catch {
+            report(error)
+        }
+    }
+
+    func openScript(for idea: Idea) {
+        guard let script = script(for: idea) else { return }
+        openedScript = OpenedScript(script: script, isNew: false)
+    }
+
+    /// For ideas saved before every idea got a card.
+    func addToPipeline(_ idea: Idea) async {
+        do {
+            try await TeamDesk.shared.addToPipeline(idea, api: api)
+            await loadLinks()
+            Haptics.success()
+        } catch {
+            report(error)
         }
     }
 

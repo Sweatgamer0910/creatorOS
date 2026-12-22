@@ -142,7 +142,16 @@ nonisolated private struct FailingMoveAPI: CreatorAPI {
     func listScripts() async throws -> [Script] { try await base.listScripts() }
     func getScript(id: Script.ID) async throws -> Script { try await base.getScript(id: id) }
     func updateScript(_ script: Script) async throws -> Script { try await base.updateScript(script) }
+    func createScript(title: String, ideaID: Idea.ID?) async throws -> Script {
+        try await base.createScript(title: title, ideaID: ideaID)
+    }
     func listPipeline() async throws -> [ContentItem] { try await base.listPipeline() }
+    func createContentItem(title: String, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try await base.createContentItem(title: title, ideaID: ideaID, scriptID: scriptID)
+    }
+    func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try await base.linkContentItem(id: id, ideaID: ideaID, scriptID: scriptID)
+    }
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem {
         throw CreatorAPIError.offline
     }

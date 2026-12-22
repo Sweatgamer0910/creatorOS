@@ -16,9 +16,13 @@
 //    GET    /series                -> [Series]
 //    GET    /scripts               -> [Script]
 //    GET    /scripts/{id}          -> Script
+//    POST   /scripts               {title, ideaId?} -> 201 Script
 //    PATCH  /scripts/{id}          Script -> Script
 //    GET    /pipeline              -> [ContentItem]
+//    POST   /pipeline              {title, ideaId?, scriptId?} -> 201 ContentItem
 //    PATCH  /pipeline/{id}         {"status": PipelineStatus} -> ContentItem
+//    PATCH  /pipeline/{id}         {"link": {ideaId, scriptId}} -> ContentItem
+//                                  (both keys always sent; null unlinks)
 //    GET    /dashboard             -> DashboardSnapshot
 //    GET    /coach/insights        -> [CoachInsight]
 //    GET    /health-score          -> HealthScore
@@ -114,6 +118,10 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("GET", "scripts", id)
     }
 
+    func createScript(title: String, ideaID: Idea.ID?) async throws -> Script {
+        try await send("POST", "scripts", body: NewScriptBody(title: title, ideaId: ideaID))
+    }
+
     func updateScript(_ script: Script) async throws -> Script {
         try await send("PATCH", "scripts", script.id, body: script)
     }
@@ -124,8 +132,16 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("GET", "pipeline")
     }
 
+    func createContentItem(title: String, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try await send("POST", "pipeline", body: NewCardBody(title: title, ideaId: ideaID, scriptId: scriptID))
+    }
+
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem {
         try await send("PATCH", "pipeline", id, body: StatusChange(status: status))
+    }
+
+    func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try await send("PATCH", "pipeline", id, body: LinkChange(link: CardLink(ideaId: ideaID, scriptId: scriptID)))
     }
 
     // MARK: Home and Coach
@@ -231,6 +247,38 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
 
     private struct StatusChange: Encodable {
         let status: PipelineStatus
+    }
+
+    /// Optional keys are left out when nil (the server treats a missing
+    /// link as none).
+    struct NewScriptBody: Encodable {
+        let title: String
+        let ideaId: String?
+    }
+
+    struct NewCardBody: Encodable {
+        let title: String
+        let ideaId: String?
+        let scriptId: String?
+    }
+
+    struct LinkChange: Encodable {
+        let link: CardLink
+    }
+
+    /// Both keys are always sent: an explicit null unlinks, and a missing
+    /// key would be refused.
+    struct CardLink: Encodable {
+        let ideaId: String?
+        let scriptId: String?
+
+        enum CodingKeys: String, CodingKey { case ideaId, scriptId }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(ideaId, forKey: .ideaId)
+            try container.encode(scriptId, forKey: .scriptId)
+        }
     }
 
     private struct ErrorBody: Decodable {

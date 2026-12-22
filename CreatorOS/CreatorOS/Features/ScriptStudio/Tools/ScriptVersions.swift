@@ -86,6 +86,16 @@ actor ScriptVersionStore {
         return true
     }
 
+    /// A script made offline got the server's id: its versions follow.
+    func moveVersions(from oldID: Script.ID, to newID: Script.ID) {
+        guard oldID != newID else { return }
+        let moved = versions(of: oldID)
+        guard !moved.isEmpty else { return }
+        let merged = (versions(of: newID) + moved).sorted { $0.savedAt > $1.savedAt }
+        write(Array(merged.prefix(Self.keepNewest)), for: newID)
+        try? FileManager.default.removeItem(at: url(for: oldID))
+    }
+
     /// Everything this store holds (sign-out of the account).
     func deleteAll() {
         try? FileManager.default.removeItem(at: folder)

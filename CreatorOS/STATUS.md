@@ -14,8 +14,9 @@ Written December 11, 2026, and extended as prompts were built.
   no warnings, and every preview rendered.
 - Signed in, the app is wired to real data through `/api/v1`, with an
   offline store in front (not yet walked through on a real account). Signed out, it keeps your work on this iPhone.
-- Three gaps block the main path: the app can't create a script, a pipeline
-  card or a due date (prompts 42 and 43).
+- Prompt 42 is built: a saved idea gets its pipeline card, and a script can
+  be started from an idea, a room or the Scripts tab, offline too. One gap
+  still blocks the main path: due dates (prompt 43).
 - The native screens (Home, Ideas, Scripts, Pipeline, Coach and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -222,6 +223,40 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   program. To test, use Xcode › Debug › Simulate MetricKit Payloads on a
   device.
 
+### Start a video and its script (prompt 42)
+
+- **Data:** `createScript(title:ideaID:)` (`POST /scripts`),
+  `createContentItem(title:ideaID:scriptID:)` (`POST /pipeline`) and
+  `linkContentItem(id:ideaID:scriptID:)` (`PATCH /pipeline/{id}` with
+  `{link: {ideaId, scriptId}}`, both keys always sent, null to unlink) on
+  `CreatorAPI` and all its implementations.
+- **One place makes cards and scripts:** `TeamDesk+Videos.swift`. Saving an
+  idea (Idea Lab, share sheet, Siri) opens its room through
+  `TeamDesk.openRoom`, which also makes the card in the Idea stage and links
+  it to the room. An idea never gets a second card or a second script: code
+  looks for one linked to the idea or its room first, and two requests at
+  the same moment share one.
+- **Screens:** Start Script in the Video Room's script section and in an
+  idea's context menu (Open Script once it has one), and a + in the Scripts
+  tab with From an Idea or Blank Script. The editor opens with the cursor in
+  the hook. Older ideas without a card get Add to Pipeline in their context
+  menu. The Scripts empty state no longer sends people to the web.
+- **Offline:** both creates use local ids and the outgoing queue. The queue
+  now sends parents first (ideas, scripts, cards, rooms, then a room's
+  contributions and handoffs), and a record whose link still points at an
+  unsent local id waits for the next pass. When a local id becomes a server
+  id, every link follows, including a room's `contentItemId` (missed
+  before). A link to something deleted before it synced is dropped. Saves
+  from a screen that still holds a local id land on the server record, and
+  an open editor switches to the server id (its version history moves too).
+  Scripts and cards made signed out join "Upload what you made".
+- **Tests:** `VideoStartTests` (16): the airplane-mode walkthrough syncing
+  once with no duplicates, id re-linking, sync order, waiting children,
+  dropped links, the one-card and one-script rules, upload, and what the
+  three requests send.
+- **Not checked here:** the walkthrough by hand in the Simulator, and the
+  routes against the real server.
+
 ---
 
 ## 2. What's broken (or will break the moment it touches real data)
@@ -257,8 +292,6 @@ These aren't crashes. Each one shows an honest error state instead.
     regularly; without one, the Analyst has nothing real to compare.
 - **Pull to refresh on the Pipeline board.** The side-scrolling layout
   doesn't support it, so the board only reloads when you open the tab.
-- **Script version history.** The web app has saved versions; the native
-  editor doesn't yet.
 - **Contribution target `"takes"`.** Take Check summaries are posted with
   `target: "takes"`. If the server only accepts the older targets, it will
   reject them with a 400 and the room will show the summary as failed to

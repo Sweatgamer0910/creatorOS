@@ -20,6 +20,11 @@ struct ScriptSectionCard: View {
     let onToggleFocus: () -> Void
     /// Called with the selected text (trimmed), or nil when nothing is.
     var onSelectionChange: (String?) -> Void = { _ in }
+    /// Puts the cursor in this section when it appears (a script that was
+    /// just started opens ready to write its hook).
+    var startsEditing = false
+
+    @FocusState private var isEditing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
@@ -36,7 +41,11 @@ struct ScriptSectionCard: View {
                 .font(Theme.Font.bodyLarge)
                 .foregroundStyle(Theme.Palette.text)
                 .lineLimit(isFocused ? 12... : 3...)
+                .focused($isEditing)
                 .accessibilityLabel("\(section.title) text")
+                .task {
+                    if startsEditing { isEditing = true }
+                }
 
                 Toggle("Mark complete", isOn: $isComplete)
                     .font(Theme.Font.body)

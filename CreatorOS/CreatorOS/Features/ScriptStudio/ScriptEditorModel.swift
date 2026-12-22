@@ -110,10 +110,16 @@ final class ScriptEditorModel {
         let snapshot = draft
         do {
             let stored = try await api.updateScript(snapshot)
+            if stored.id != draft.id {
+                // Made offline and synced since: carry on under the
+                // server's id, so the next save and the history match.
+                await versions.moveVersions(from: draft.id, to: stored.id)
+                draft = draft.withID(stored.id)
+            }
             onSaved(stored)
             await versions.record(stored)
             // Typing during the save already scheduled the next one.
-            if draft == snapshot {
+            if draft == snapshot.withID(stored.id) {
                 saveState = .saved
             }
         } catch is CancellationError {

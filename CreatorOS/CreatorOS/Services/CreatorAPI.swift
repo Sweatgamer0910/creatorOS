@@ -29,12 +29,18 @@ protocol CreatorAPI: Sendable {
     // Script Studio
     func listScripts() async throws -> [Script]
     func getScript(id: Script.ID) async throws -> Script
+    /// A new, empty script, linked to the idea it's for (POST /scripts).
+    func createScript(title: String, ideaID: Idea.ID?) async throws -> Script
     /// Saves every section and its completion state. Returns the stored script.
     func updateScript(_ script: Script) async throws -> Script
 
     // Pipeline
     func listPipeline() async throws -> [ContentItem]
+    /// A new card in the Idea stage (POST /pipeline).
+    func createContentItem(title: String, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem
+    /// Sets both links at once; nil unlinks (PATCH /pipeline/{id} `link`).
+    func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem
 
     // Home and Coach
     func dashboardSnapshot() async throws -> DashboardSnapshot
@@ -212,6 +218,14 @@ actor MockCreatorAPI: CreatorAPI {
         return script
     }
 
+    func createScript(title: String, ideaID: Idea.ID?) async throws -> Script {
+        try await simulateNetwork()
+        try requireLinks(ideaID: ideaID, scriptID: nil)
+        let script = Script.empty(id: UUID().uuidString, title: try Self.validatedTitle(title), ideaId: ideaID)
+        scripts.append(script)
+        return script
+    }
+
     func updateScript(_ script: Script) async throws -> Script {
         try await simulateNetwork()
         guard let index = scripts.firstIndex(where: { $0.id == script.id }) else {
@@ -231,12 +245,35 @@ actor MockCreatorAPI: CreatorAPI {
         return pipeline
     }
 
+    func createContentItem(title: String, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try await simulateNetwork()
+        try requireLinks(ideaID: ideaID, scriptID: scriptID)
+        let item = ContentItem(
+            id: UUID().uuidString, title: try Self.validatedTitle(title), status: .idea,
+            ideaId: ideaID, scriptId: scriptID, updatedAt: .now
+        )
+        pipeline.append(item)
+        return item
+    }
+
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem {
         try await simulateNetwork()
         guard let index = pipeline.firstIndex(where: { $0.id == id }) else {
             throw CreatorAPIError.notFound
         }
         pipeline[index].status = status
+        return pipeline[index]
+    }
+
+    func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try await simulateNetwork()
+        guard let index = pipeline.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        try requireLinks(ideaID: ideaID, scriptID: scriptID)
+        pipeline[index].ideaId = ideaID
+        pipeline[index].scriptId = scriptID
+        pipeline[index].updatedAt = .now
         return pipeline[index]
     }
 
@@ -447,6 +484,17 @@ actor MockCreatorAPI: CreatorAPI {
             try await Task.sleep(for: latency)
         }
         try Task.checkCancellation()
+    }
+
+    /// Like the server, a link has to point at something that exists, so an
+    /// id made on the phone (never sent) is refused.
+    private func requireLinks(ideaID: Idea.ID?, scriptID: Script.ID?) throws {
+        if let ideaID, !ideas.contains(where: { $0.id == ideaID }) {
+            throw CreatorAPIError.invalid("That idea doesn't exist.")
+        }
+        if let scriptID, !scripts.contains(where: { $0.id == scriptID }) {
+            throw CreatorAPIError.invalid("That script doesn't exist.")
+        }
     }
 
     /// Mirrors the web app's rule: a title can't be blank.

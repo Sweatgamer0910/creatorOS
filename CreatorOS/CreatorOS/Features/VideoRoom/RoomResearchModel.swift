@@ -174,6 +174,28 @@ final class RoomResearchModel {
 
     func askForBrief() { enqueue(.research(.brief)) }
 
+    // MARK: Script
+
+    private(set) var isStartingScript = false
+
+    /// Starts the video's script, linked to the room and its card. Returns
+    /// it for the editor to open, or nil (with the error shown) if it failed.
+    func startScript() async -> Script? {
+        guard let room, !isStartingScript else { return nil }
+        isStartingScript = true
+        defer { isStartingScript = false }
+        do {
+            let started = try await desk.startScript(in: room, api: api)
+            await load()
+            Haptics.success()
+            return started
+        } catch {
+            errorMessage = ChannelMemoryModel.message(for: error)
+            Haptics.error()
+            return nil
+        }
+    }
+
     // MARK: Director
 
     func askForShots() {

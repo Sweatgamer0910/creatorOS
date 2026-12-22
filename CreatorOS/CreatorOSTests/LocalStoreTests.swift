@@ -282,6 +282,8 @@ nonisolated struct SwitchableRemote: CreatorAPI {
         base = MockCreatorAPI(latency: .zero)
     }
     private let network = NetworkSwitch()
+    /// Every create and link request that reached the server, in order.
+    let log = RequestLog()
 
     func setOnline(_ online: Bool) async { network.set(online) }
 
@@ -290,16 +292,27 @@ nonisolated struct SwitchableRemote: CreatorAPI {
     }
 
     func listIdeas() async throws -> [Idea] { try check(); return try await base.listIdeas() }
-    func createIdea(_ idea: NewIdea) async throws -> Idea { try check(); return try await base.createIdea(idea) }
+    func createIdea(_ idea: NewIdea) async throws -> Idea { try check(); log.add("createIdea"); return try await base.createIdea(idea) }
     func updateIdea(_ idea: Idea) async throws -> Idea { try check(); return try await base.updateIdea(idea) }
     func deleteIdea(id: Idea.ID) async throws { try check(); try await base.deleteIdea(id: id) }
     func listSeries() async throws -> [Series] { try check(); return try await base.listSeries() }
     func listScripts() async throws -> [Script] { try check(); return try await base.listScripts() }
     func getScript(id: Script.ID) async throws -> Script { try check(); return try await base.getScript(id: id) }
     func updateScript(_ script: Script) async throws -> Script { try check(); return try await base.updateScript(script) }
+    func createScript(title: String, ideaID: Idea.ID?) async throws -> Script {
+        try check(); log.add("createScript"); return try await base.createScript(title: title, ideaID: ideaID)
+    }
     func listPipeline() async throws -> [ContentItem] { try check(); return try await base.listPipeline() }
+    func createContentItem(title: String, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try check(); log.add("createContentItem")
+        return try await base.createContentItem(title: title, ideaID: ideaID, scriptID: scriptID)
+    }
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem {
         try check(); return try await base.moveContentItem(id: id, to: status)
+    }
+    func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
+        try check(); log.add("linkContentItem")
+        return try await base.linkContentItem(id: id, ideaID: ideaID, scriptID: scriptID)
     }
     func dashboardSnapshot() async throws -> DashboardSnapshot { try check(); return try await base.dashboardSnapshot() }
     func coachInsights() async throws -> [CoachInsight] { try check(); return try await base.coachInsights() }
@@ -307,7 +320,7 @@ nonisolated struct SwitchableRemote: CreatorAPI {
     func listPublishedVideos() async throws -> [PublishedVideo] { try check(); return try await base.listPublishedVideos() }
     func listRooms() async throws -> [VideoRoom] { try check(); return try await base.listRooms() }
     func getRoom(id: VideoRoom.ID) async throws -> VideoRoom { try check(); return try await base.getRoom(id: id) }
-    func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom { try check(); return try await base.createRoom(room) }
+    func createRoom(_ room: NewVideoRoom) async throws -> VideoRoom { try check(); log.add("createRoom"); return try await base.createRoom(room) }
     func updateRoom(_ room: VideoRoom) async throws -> VideoRoom { try check(); return try await base.updateRoom(room) }
     func deleteRoom(id: VideoRoom.ID) async throws { try check(); try await base.deleteRoom(id: id) }
     func listContributions(roomID: VideoRoom.ID) async throws -> [Contribution] {
@@ -330,6 +343,15 @@ nonisolated struct SwitchableRemote: CreatorAPI {
         try check(); return try await base.updateMemoryEntry(entry)
     }
     func deleteMemoryEntry(id: ChannelMemoryEntry.ID) async throws { try check(); try await base.deleteMemoryEntry(id: id) }
+}
+
+/// What reached the server, shared by copies of the struct.
+nonisolated final class RequestLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String] = []
+
+    var all: [String] { lock.withLock { entries } }
+    func add(_ entry: String) { lock.withLock { entries.append(entry) } }
 }
 
 /// The switch itself, shared by copies of the struct.

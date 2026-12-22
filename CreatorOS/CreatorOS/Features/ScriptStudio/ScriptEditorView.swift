@@ -12,6 +12,8 @@ import SwiftUI
 
 struct ScriptEditorView: View {
     let script: Script
+    /// True for a script that was just started: the hook gets the cursor.
+    var startsWriting = false
     let onSaved: (Script) -> Void
 
     @Environment(\.creatorAPI) private var api
@@ -23,7 +25,7 @@ struct ScriptEditorView: View {
     var body: some View {
         Group {
             if let model, let writer, let tools {
-                ScriptEditor(model: model, writer: writer, tools: tools)
+                ScriptEditor(model: model, writer: writer, tools: tools, startsWriting: startsWriting)
             } else {
                 Theme.Palette.background.ignoresSafeArea()
             }
@@ -43,6 +45,7 @@ private struct ScriptEditor: View {
     @Bindable var model: ScriptEditorModel
     @Bindable var writer: WriterModel
     @Bindable var tools: ScriptToolsModel
+    let startsWriting: Bool
 
     @State private var isShowingTeleprompter = false
     @State private var openTool: ScriptTool?
@@ -143,7 +146,8 @@ private struct ScriptEditor: View {
                     // A tap elsewhere clears the selection; the bar stays
                     // until it's used or closed, so its buttons can be tapped.
                     if let text { tools.selection = .init(section: section, text: text) }
-                }
+                },
+                startsEditing: startsWriting && section == .hook
             )
             if !isCollapsed {
                 SectionToolsInline(section: section, tools: tools, writer: writer)
@@ -263,6 +267,18 @@ private struct SaveStatusView: View {
 #Preview("Editor") {
     NavigationStack {
         ScriptEditorView(script: SampleData.scripts[0], onSaved: { _ in })
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Just started") {
+    NavigationStack {
+        ScriptEditorView(
+            script: .empty(id: "preview-new", title: "Desk tour", ideaId: nil),
+            startsWriting: true,
+            onSaved: { _ in }
+        )
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
     .preferredColorScheme(.dark)

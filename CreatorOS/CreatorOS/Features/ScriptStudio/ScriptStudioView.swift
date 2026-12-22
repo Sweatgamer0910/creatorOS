@@ -2,7 +2,8 @@
 //  ScriptStudioView.swift
 //  CreatorOS
 //
-//  The native Script Studio list, in the Scripts tab.
+//  The native Script Studio list, in the Scripts tab. The + button starts
+//  a script from an idea or a blank one (NewScriptMenu.swift).
 //
 
 import SwiftUI
@@ -36,6 +37,7 @@ struct ScriptStudioView: View {
 private struct ScriptList: View {
     @Bindable var model: ScriptStudioModel
     @Environment(\.creatorAPI) private var api
+    @State private var isPickingIdea = false
 
     var body: some View {
         List {
@@ -58,6 +60,38 @@ private struct ScriptList: View {
                 ScriptEditorView(script: script, onSaved: model.didSave)
             }
         }
+        .navigationDestination(item: $model.started) { script in
+            ScriptEditorView(script: script, startsWriting: true, onSaved: model.didSave)
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NewScriptMenu(
+                    isStarting: model.isStarting,
+                    onFromIdea: { isPickingIdea = true },
+                    onBlank: startBlank
+                )
+            }
+        }
+        .sheet(isPresented: $isPickingIdea) {
+            IdeaPickerSheet(
+                ideas: model.ideasWithoutScript,
+                onPick: { idea in Task { await model.startScript(for: idea) } },
+                onBlank: startBlank
+            )
+        }
+        .alert("Couldn't start the script", isPresented: isShowingError, presenting: model.errorMessage) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { message in
+            Text(message)
+        }
+    }
+
+    private func startBlank() {
+        Task { await model.startBlankScript() }
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
     }
 
     @ViewBuilder
@@ -81,7 +115,9 @@ private struct ScriptList: View {
             EmptyStateView(
                 systemImage: "doc.text",
                 title: "No scripts yet",
-                message: "Scripts are written in four parts: hook, intro, body and outro. Start one from an idea in CreatorOS on the web and it shows up here, ready to edit and read from the teleprompter."
+                message: "Scripts are written in four parts: hook, intro, body and outro. Start one from an idea, or a blank one, and read it from the teleprompter when it's ready.",
+                actionTitle: "Start a Script",
+                action: { isPickingIdea = true }
             )
             .listRowBackground(Color.clear)
         case .loaded:

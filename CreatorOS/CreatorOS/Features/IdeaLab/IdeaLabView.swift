@@ -72,6 +72,9 @@ private struct IdeaList: View {
         .navigationDestination(item: $researching) { idea in
             RoomResearchView(idea: idea)
         }
+        .navigationDestination(item: $model.openedScript) { opened in
+            ScriptEditorView(script: opened.script, startsWriting: opened.isNew, onSaved: { _ in })
+        }
         .sheet(item: $editing) { idea in
             IdeaEditorSheet(
                 idea: idea,
@@ -147,6 +150,18 @@ private struct IdeaList: View {
                 .contextMenu {
                     Button("Open Video Room", systemImage: "door.left.hand.open") { researching = idea }
                     Button("Edit Idea", systemImage: "pencil") { editing = idea }
+                    if model.script(for: idea) != nil {
+                        Button("Open Script", systemImage: "doc.text") { model.openScript(for: idea) }
+                    } else {
+                        Button("Start Script", systemImage: "doc.badge.plus") {
+                            Task { await model.startScript(for: idea) }
+                        }
+                    }
+                    if model.needsCard(idea) {
+                        Button("Add to Pipeline", systemImage: "rectangle.stack.badge.plus") {
+                            Task { await model.addToPipeline(idea) }
+                        }
+                    }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     // No destructive role: that would animate the row away

@@ -20,6 +20,44 @@ nonisolated enum RecordKind: String, CaseIterable, Codable, Sendable {
     case idea, series, script, contentItem, room, contribution, handoff, memory
 }
 
+nonisolated extension RecordKind {
+    /// One link from a record of this kind to another record, by JSON key.
+    struct Link: Sendable {
+        let key: String
+        let target: RecordKind
+        /// False for a room's own contributions and handoffs, which can't
+        /// exist without it.
+        var isOptional = true
+    }
+
+    /// What this kind links to. When a local id becomes a server id, every
+    /// link here follows it (LocalStore.replace).
+    var links: [Link] {
+        switch self {
+        case .script: [Link(key: "ideaId", target: .idea)]
+        case .contentItem: [Link(key: "ideaId", target: .idea), Link(key: "scriptId", target: .script)]
+        case .room: [
+            Link(key: "ideaId", target: .idea), Link(key: "scriptId", target: .script),
+            Link(key: "contentItemId", target: .contentItem),
+        ]
+        case .contribution, .handoff: [Link(key: "roomId", target: .room, isOptional: false)]
+        case .idea, .series, .memory: []
+        }
+    }
+
+    /// Sync order: everything a kind links to has a lower rank.
+    var syncRank: Int {
+        switch self {
+        case .series: 0
+        case .idea, .memory: 1
+        case .script: 2
+        case .contentItem: 3
+        case .room: 4
+        case .contribution, .handoff: 5
+        }
+    }
+}
+
 /// The change a record is waiting to send.
 nonisolated enum PendingChange: String, Codable, Sendable {
     case create, update, delete
