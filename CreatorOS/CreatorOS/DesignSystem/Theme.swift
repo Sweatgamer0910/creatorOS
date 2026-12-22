@@ -222,13 +222,52 @@ enum Theme {
         static let body = SwiftUI.Font.system(.subheadline, design: .default)
         static let caption = SwiftUI.Font.system(.footnote, design: .default)
         static let muted = SwiftUI.Font.system(.caption, design: .default)
-        /// Eyebrow labels ("STAGE 01 — IDEA", "FREE PREVIEW"): mono, tracked.
+        /// Section titles (`SectionHeader`): headline weight, title case.
+        static let section = SwiftUI.Font.system(.headline, design: .default)
+        /// The widget's small labels only (`Eyebrow`). Retired from screens.
         static let eyebrow = SwiftUI.Font.system(.caption2, design: .monospaced).weight(.semibold)
+        /// Full monospace: timecodes and script counts only.
         static let mono = SwiftUI.Font.system(.footnote, design: .monospaced)
-        /// Big numbers: the health score, headline stats.
-        static let metric = SwiftUI.Font.system(.title, design: .monospaced).weight(.semibold)
+        /// Big numbers: the health score, headline stats. SF Pro with
+        /// digits of equal width, so a refreshing number doesn't jitter.
+        static let metric = SwiftUI.Font.system(.title, design: .default).weight(.semibold).monospacedDigit()
         /// Smaller numbers in rows.
-        static let metricSmall = SwiftUI.Font.system(.title3, design: .monospaced).weight(.semibold)
+        static let metricSmall = SwiftUI.Font.system(.title3, design: .default).weight(.semibold).monospacedDigit()
+
+        /// The creator's own words (script text, the brief, an accepted
+        /// draft): New York. Never app copy, buttons, numbers or a
+        /// teammate's unaccepted proposal.
+        static let writing = SwiftUI.Font.system(.body, design: .serif)
+        /// The creator's words where they're the hero (focus mode, a title).
+        static let writingLarge = SwiftUI.Font.system(.title3, design: .serif)
+    }
+
+    // MARK: Lines and states
+
+    enum Stroke {
+        /// Separators and borders.
+        static let hairline: CGFloat = 1
+    }
+
+    enum Emphasis {
+        /// A disabled control's content. Clearly off, still legible.
+        static let disabled: Double = 0.45
+        /// A disabled text-only button: dimmer, since it has no fill or
+        /// border to lose.
+        static let disabledQuiet: Double = 0.3
+    }
+
+    // MARK: Stage Track (Idea → Published, the app's signature)
+
+    enum StageTrack {
+        /// The thin line under a row.
+        static let compactHeight: CGFloat = 3
+        /// The track above the stage name.
+        static let regularHeight: CGFloat = 6
+        /// The bar inside each 44 pt target of the interactive track.
+        static let interactiveHeight: CGFloat = 8
+        /// Gap between segments.
+        static let gap: CGFloat = 3
     }
 
     // MARK: Motion (design-tokens.ts `motion` + `easing`)

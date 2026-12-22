@@ -1,0 +1,139 @@
+//
+//  Studio.swift
+//  CreatorOS
+//
+//  Two Studio pieces (DESIGN.md): `studioGlass`, the only way to put
+//  custom glass on a control, and `RowGroup`, one surface holding several
+//  rows with hairline separators, so screens don't stack a card per item.
+//
+
+import SwiftUI
+
+// MARK: - Glass
+
+/// Which glass a control floats on.
+enum StudioGlassStyle {
+    /// Everywhere glass is allowed: the Writer bar, teleprompter controls
+    /// and the room's next-step bar.
+    case regular
+    /// Over the live camera only, so the picture stays visible.
+    case clear
+}
+
+extension View {
+    /// Liquid Glass behind a control on iOS 26 and later. On iOS 17 and 18,
+    /// and under Reduce Transparency, a solid `surfaceRaised` with a
+    /// hairline border instead.
+    ///
+    /// Only for the four places DESIGN.md allows (the Writer bar, the
+    /// teleprompter and filming controls, the room's next-step bar). Never
+    /// on cards, charts, rows, badges or text. Put neighboring glass
+    /// controls in one `GlassEffectContainer`.
+    func studioGlass<S: InsettableShape>(
+        _ style: StudioGlassStyle = .regular,
+        in shape: S,
+        interactive: Bool = false
+    ) -> some View {
+        modifier(StudioGlass(style: style, shape: shape, interactive: interactive))
+    }
+}
+
+private struct StudioGlass<S: InsettableShape>: ViewModifier {
+    let style: StudioGlassStyle
+    let shape: S
+    let interactive: Bool
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), !reduceTransparency {
+            content.glassEffect(glass, in: shape)
+        } else {
+            content
+                .background(shape.fill(Theme.Palette.surfaceRaised))
+                .overlay(shape.strokeBorder(Theme.Palette.border, lineWidth: Theme.Stroke.hairline))
+        }
+    }
+
+    @available(iOS 26, *)
+    private var glass: Glass {
+        let base: Glass = style == .clear ? .clear : .regular
+        return base.interactive(interactive)
+    }
+}
+
+// MARK: - Row group
+
+/// One surface holding rows, with hairline separators between them (the
+/// Settings pattern). Use it instead of a card per item.
+///
+///     RowGroup(ideas) { idea in IdeaRow(idea: idea) }
+struct RowGroup<Data: RandomAccessCollection, ID: Hashable, Row: View>: View {
+    let data: Data
+    let id: KeyPath<Data.Element, ID>
+    @ViewBuilder let row: (Data.Element) -> Row
+
+    init(_ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder row: @escaping (Data.Element) -> Row) {
+        self.data = data
+        self.id = id
+        self.row = row
+    }
+
+    var body: some View {
+        let firstID = data.first?[keyPath: id]
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(data, id: id) { element in
+                if element[keyPath: id] != firstID {
+                    RowSeparator()
+                }
+                row(element)
+                    .padding(.horizontal, Theme.Space.base)
+                    .padding(.vertical, Theme.Space.md)
+                    .frame(maxWidth: .infinity, minHeight: Theme.Size.minTapTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+        }
+        .cardSurface(padding: 0)
+    }
+}
+
+extension RowGroup where Data.Element: Identifiable, ID == Data.Element.ID {
+    init(_ data: Data, @ViewBuilder row: @escaping (Data.Element) -> Row) {
+        self.init(data, id: \.id, row: row)
+    }
+}
+
+/// The hairline between rows, inset to line up with the rows' text.
+private struct RowSeparator: View {
+    var body: some View {
+        Rectangle()
+            .fill(Theme.Palette.border)
+            .frame(height: Theme.Stroke.hairline)
+            .padding(.leading, Theme.Space.base)
+            .accessibilityHidden(true)
+    }
+}
+
+#Preview("Glass and rows") {
+    VStack(alignment: .leading, spacing: Theme.Space.lg) {
+        SectionHeader("Scripts")
+        RowGroup(SampleData.scripts) { script in
+            Text(script.title)
+                .font(Theme.Font.bodyLarge)
+                .foregroundStyle(Theme.Palette.text)
+        }
+        HStack(spacing: Theme.Space.sm) {
+            Label("Tighten", systemImage: "scissors")
+                .padding(Theme.Space.md)
+                .studioGlass(in: Capsule(), interactive: true)
+            Label("Record", systemImage: "record.circle")
+                .padding(Theme.Space.md)
+                .studioGlass(.clear, in: Capsule())
+        }
+        .foregroundStyle(Theme.Palette.text)
+    }
+    .padding(Theme.Space.base)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .background(Theme.Palette.background)
+    .preferredColorScheme(.dark)
+}

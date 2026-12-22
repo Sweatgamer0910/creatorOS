@@ -101,7 +101,7 @@ private struct InterviewIntro: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.lg) {
-                Eyebrow(text: "Channel Memory")
+                SectionHeader("Channel Memory")
                 Text("Teach your team your channel")
                     .font(Theme.Font.display)
                     .foregroundStyle(Theme.Palette.text)
@@ -166,7 +166,10 @@ private struct QuestionContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.base) {
-            Eyebrow(text: model.progressLabel)
+            // Progress, not a section: a plain muted line.
+            Text(model.progressLabel)
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
             Text(model.question.prompt)
                 .font(Theme.Font.display)
                 .foregroundStyle(Theme.Palette.text)

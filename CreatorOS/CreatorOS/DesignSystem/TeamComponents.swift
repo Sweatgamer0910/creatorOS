@@ -198,10 +198,7 @@ private struct ContributionActions: View {
                 .buttonStyle(SecondaryButtonStyle())
         }
         Button("Dismiss", action: onDismiss)
-            .font(Theme.Font.h3)
-            .foregroundStyle(Theme.Palette.textMuted)
-            .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
-            .padding(.horizontal, Theme.Space.sm)
+            .buttonStyle(.creatorQuiet)
     }
 }
 

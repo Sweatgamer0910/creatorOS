@@ -18,6 +18,9 @@ Written December 11, 2026, and extended as prompts were built.
   be started from an idea, a room or the Scripts tab, offline too.
 - Prompt 43 is built: due dates can be set, changed and removed from a
   pipeline card, the Video Room header and Home, offline too.
+- Prompt 44 is built: the design system matches DESIGN.md (Stage Track,
+  section headers, New York for the creator's words, glass, row groups,
+  quiet buttons and badges). Screens haven't been redesigned yet.
 - The native screens (Home, Ideas, Scripts, Pipeline, Coach and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -295,6 +298,45 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
 - **Not checked here:** a walkthrough by hand, the route against the real
   server, a reminder actually firing, the widget on a Home Screen, and
   iOS 17/18 (no simulators installed).
+
+### Studio design system (prompt 44)
+
+- **StageTrack** (`DesignSystem/StageChip.swift`, shared with the widget):
+  five segments, done teal, current amber, upcoming `border`. A published
+  video is all teal (nothing left to do, so no amber). Compact, regular
+  (with the stage name) and interactive (44 pt segments, named when they
+  fit; VoiceOver reads "Stage: Filming, 3 of 5" and offers "Move to …"
+  actions). The fill animates on a stage change; a cross-fade under
+  Reduce Motion. It replaces the room's old `StageStrip`, which is gone.
+- **SectionHeader** (`Components.swift`): headline, `text` color, title
+  case, optional quiet trailing action (read as "Edit Shot List"); the
+  action moves under the title at accessibility sizes. Every `Eyebrow` on
+  app screens was replaced, except "Video room" in the room header and
+  "CreatorOS" on sign-in, which were removed, and the Channel Memory
+  interview's "Question 2 of 6", which is now a plain muted line (it's
+  progress, not a section). `Eyebrow` stays for the widget only.
+- **Type:** `Theme.Font.writing` and `writingLarge` (New York via
+  `design: .serif`). `metric` and `metricSmall` are SF Pro with
+  monospaced digits. Not yet applied to the script editor or brief.
+- **studioGlass(\_:in:interactive:)** (`DesignSystem/Studio.swift`):
+  `glassEffect` on iOS 26+, solid `surfaceRaised` with a hairline on iOS
+  17/18 and under Reduce Transparency; `.clear` for over the camera. Not
+  yet used by any screen.
+- **RowGroup** (`Studio.swift`): one surface, hairline separators. Not yet
+  used by any screen.
+- **Buttons:** `.creatorQuiet` (text only, 44 pt) added and used for the
+  hand-built Dismiss buttons (contribution cards, the Analyst's lessons)
+  and the reminder offer's Not Now. All three styles have a disabled look:
+  primary loses its amber.
+- **InsightBadge:** muted text and a symbol per kind, no box, no amber or
+  teal; reads "Pattern · Medium confidence". `textMuted` is 5.0:1 on
+  `surfaceRaised` and 5.6:1 on `surface`.
+- **EmptyStateView:** the symbol is `textMuted`.
+- **Checked:** the Design Gallery at default size and AX5, the component
+  previews at AX5, the sheet at Increase Contrast, Home and the Video
+  Room. 253 tests pass.
+- **Not checked here:** Reduce Transparency (no preview variant), VoiceOver
+  by hand, iOS 17/18 (no simulators installed).
 
 ---
 

@@ -20,7 +20,7 @@ struct ProducerRetroCard: View {
             AdaptiveHStack(alignment: .top, spacing: Theme.Space.sm) {
                 TeammateGlyph(teammate: .producer)
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Eyebrow(text: "A week since it went out")
+                    SectionHeader("One Week Later")
                     Text(video.title)
                         .font(Theme.Font.h3)
                         .foregroundStyle(Theme.Palette.text)

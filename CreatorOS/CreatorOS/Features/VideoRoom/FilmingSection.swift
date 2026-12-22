@@ -123,14 +123,7 @@ private struct ShotsBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            HStack {
-                Eyebrow(text: "Shot list")
-                Spacer()
-                Button("Edit", action: onEditList)
-                    .font(Theme.Font.caption.weight(.medium))
-                    .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
-                    .accessibilityLabel("Edit the shot list")
-            }
+            SectionHeader("Shot List", actionTitle: "Edit", action: onEditList)
             if model.shots.isEmpty {
                 Text("No shots yet. Add your own with Edit, or ask the Director.")
                     .font(Theme.Font.body)
@@ -213,14 +206,7 @@ private struct ChecklistBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            HStack {
-                Eyebrow(text: "Filming checklist")
-                Spacer()
-                Button("Edit", action: onEdit)
-                    .font(Theme.Font.caption.weight(.medium))
-                    .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
-                    .accessibilityLabel("Edit the filming checklist")
-            }
+            SectionHeader("Filming Checklist", actionTitle: "Edit", action: onEdit)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 ForEach(model.checklist) { item in
                     ChecklistRow(item: item) { Task { await model.toggle(item) } }

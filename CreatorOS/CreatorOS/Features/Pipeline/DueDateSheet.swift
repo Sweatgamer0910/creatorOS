@@ -200,7 +200,7 @@ private struct ReminderOffer: View {
                         .foregroundStyle(Theme.Palette.text)
                     Button("Turn On Reminders") { turnOn() }
                     Button("Not Now") { state = .hidden }
-                        .foregroundStyle(Theme.Palette.textMuted)
+                        .buttonStyle(.creatorQuiet)
                 }
             case .on:
                 Section {

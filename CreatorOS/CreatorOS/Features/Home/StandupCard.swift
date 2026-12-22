@@ -106,7 +106,7 @@ private struct StandupHeader: View {
         AdaptiveHStack(spacing: Theme.Space.sm) {
             TeammateGlyph(teammate: .producer)
             VStack(alignment: .leading, spacing: 0) {
-                Eyebrow(text: "Today's standup")
+                SectionHeader("Today's Standup")
                 Text(Teammate.producer.roleName)
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)

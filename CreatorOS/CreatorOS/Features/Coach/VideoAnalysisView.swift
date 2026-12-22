@@ -86,7 +86,7 @@ private struct YouTubeCountsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Eyebrow(text: "YouTube's numbers")
+            SectionHeader("YouTube's Numbers")
             if let latest = model.video.latest {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Theme.Space.lg) { tiles(latest) }
@@ -183,7 +183,7 @@ private struct ComparisonCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Eyebrow(text: "First \(VideoComparison.windowDays) days, versus your earlier videos")
+            SectionHeader("First \(VideoComparison.windowDays) Days, Versus Your Earlier Videos")
             if let ready = model.comparisonDate, ready > .now {
                 note("This video isn't \(VideoComparison.windowDays) days old yet. The comparison appears after \(ready.formatted(date: .abbreviated, time: .omitted)).")
             } else if model.comparisons.isEmpty {
@@ -246,7 +246,7 @@ private struct LessonsSection: View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             AdaptiveHStack(spacing: Theme.Space.sm) {
                 TeammateGlyph(teammate: .analyst)
-                Eyebrow(text: "Lessons from the Analyst")
+                SectionHeader("Lessons from the Analyst")
             }
             if !model.availability.isReady {
                 TeamUnavailableView(availability: model.availability)
@@ -350,10 +350,7 @@ private struct LessonCard: View {
         Button("Edit", action: onEdit)
             .buttonStyle(SecondaryButtonStyle())
         Button("Dismiss", action: onDismiss)
-            .font(Theme.Font.h3)
-            .foregroundStyle(Theme.Palette.textMuted)
-            .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
-            .padding(.horizontal, Theme.Space.sm)
+            .buttonStyle(.creatorQuiet)
     }
 }
 

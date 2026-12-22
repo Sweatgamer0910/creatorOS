@@ -37,7 +37,7 @@ private struct TitlesBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Eyebrow(text: "Titles")
+            SectionHeader("Titles")
             if !kept.isEmpty {
                 KeptTitles(titles: kept)
             }
@@ -99,7 +99,7 @@ private struct ThumbnailBriefBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Eyebrow(text: "Thumbnail brief")
+            SectionHeader("Thumbnail Brief")
             if !current.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.sm) {
                     Label("Your thumbnail brief", systemImage: "checkmark.circle")
@@ -170,7 +170,7 @@ struct ThumbnailCheckView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Eyebrow(text: "Thumbnail check")
+            SectionHeader("Thumbnail Check")
             Text("Measured on this iPhone with Vision, not by AI: how big the text is and how much it stands out. The image isn't uploaded or saved.")
                 .font(Theme.Font.caption)
                 .foregroundStyle(Theme.Palette.textMuted)

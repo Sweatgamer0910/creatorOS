@@ -164,7 +164,7 @@ private struct WriterProposalView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Eyebrow(text: proposal.task.label)
+            SectionHeader(proposal.task.label)
             ContributionCard(
                 contribution: proposal.contribution,
                 isSample: writer.usesSampleAnswers,

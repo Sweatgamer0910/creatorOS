@@ -17,7 +17,7 @@ struct ChannelStatsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.base) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Eyebrow(text: dashboard.channelTitle ?? "Your channel")
+                SectionHeader(dashboard.channelTitle ?? "Your Channel")
                 if let first = history.first, history.count >= 2 {
                     Text("\(history.count) captures since \(first.capturedAt.formatted(.dateTime.month(.abbreviated).day()))")
                         .font(Theme.Font.caption)

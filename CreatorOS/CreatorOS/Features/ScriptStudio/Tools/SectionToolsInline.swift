@@ -45,7 +45,7 @@ private struct TightenSelectionBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             HStack(alignment: .firstTextBaseline) {
-                Eyebrow(text: "Tighten this")
+                SectionHeader("Tighten This")
                 Spacer(minLength: Theme.Space.sm)
                 Button {
                     tools.selection = nil
@@ -95,7 +95,7 @@ private struct RuleProposalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             AdaptiveHStack(spacing: Theme.Space.sm) {
-                Eyebrow(text: "Rules · no AI")
+                SectionHeader("Tightened by Rules, Not AI")
                 InsightBadge(kind: .recommendation, confidence: .medium)
             }
             Text(proposal.result.text)
@@ -133,7 +133,7 @@ private struct FlagsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             AdaptiveHStack(spacing: Theme.Space.sm) {
-                Eyebrow(text: flags.isEmpty ? "No generic lines" : "\(flags.count) generic \(flags.count == 1 ? "line" : "lines")")
+                SectionHeader(flags.isEmpty ? "No Generic Lines" : "\(flags.count) Generic \(flags.count == 1 ? "Line" : "Lines")")
                 if !flags.isEmpty {
                     // What the rules found is counted, not guessed.
                     InsightBadge(kind: .fact, confidence: .high)

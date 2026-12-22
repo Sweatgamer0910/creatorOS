@@ -30,7 +30,7 @@ struct TakesBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Eyebrow(text: "Takes")
+            SectionHeader("Takes")
             if takes.isEmpty {
                 Text("No takes yet. Start Filming records one with the script over the camera, or import a video you already shot.")
                     .font(Theme.Font.body)

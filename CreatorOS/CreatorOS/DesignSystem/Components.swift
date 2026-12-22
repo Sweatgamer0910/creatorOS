@@ -2,10 +2,11 @@
 //  Components.swift
 //  CreatorOS
 //
-//  Reusable building blocks for native screens. Mirrors the web app's
-//  Card (flat/glass), primary/secondary buttons, eyebrow labels, empty
+//  Reusable building blocks for native screens: the card surface, the
+//  three button styles (primary, secondary, quiet), section headers, empty
 //  states and the Fact / Pattern / Recommendation / Hypothesis insight
 //  badge that every AI-ish claim in CreatorOS must carry.
+//  Shared with the widget extension (which still uses `Eyebrow`).
 //
 
 import SwiftUI
@@ -59,29 +60,35 @@ extension View {
 
 // MARK: - Buttons
 
-/// Amber, high-emphasis. One per screen region.
+/// Amber, high-emphasis. One per screen region. Disabled, it loses its
+/// amber entirely: a dimmed amber still reads as "do this".
 struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Font.h3)
-            .foregroundStyle(Theme.Palette.onAccent)
+            .foregroundStyle(isEnabled ? Theme.Palette.onAccent : Theme.Palette.textMuted)
             .padding(.vertical, Theme.Space.md)
             .padding(.horizontal, Theme.Space.lg)
             .frame(minHeight: Theme.Size.minTapTarget)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
-                    .fill(Theme.Palette.accent)
+                    .fill(isEnabled ? Theme.Palette.accent : Theme.Palette.surfaceRaised)
             )
             .modifier(PressFeedback(isPressed: configuration.isPressed, dims: true))
     }
 }
 
-/// Quiet, bordered. For everything that isn't the main action.
+/// Bordered. For everything that isn't the main action. Disabled, the
+/// label fades and the border stays, so the button's place is kept.
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Font.h3)
-            .foregroundStyle(Theme.Palette.text)
+            .foregroundStyle(isEnabled ? Theme.Palette.text : Theme.Palette.textMuted.opacity(Theme.Emphasis.disabled))
             .padding(.vertical, Theme.Space.md)
             .padding(.horizontal, Theme.Space.lg)
             .frame(minHeight: Theme.Size.minTapTarget)
@@ -91,9 +98,25 @@ struct SecondaryButtonStyle: ButtonStyle {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
-                    .strokeBorder(Theme.Palette.border, lineWidth: 1)
+                    .strokeBorder(Theme.Palette.border, lineWidth: Theme.Stroke.hairline)
             )
             .modifier(PressFeedback(isPressed: configuration.isPressed, dims: false))
+    }
+}
+
+/// Text only: Dismiss, Not Now, Skip. Still a full 44 pt target.
+/// Disabled, the text fades further.
+struct QuietButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.Font.h3)
+            .foregroundStyle(Theme.Palette.textMuted.opacity(isEnabled ? 1 : Theme.Emphasis.disabledQuiet))
+            .padding(.horizontal, Theme.Space.sm)
+            .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
+            .contentShape(Rectangle())
+            .modifier(PressFeedback(isPressed: configuration.isPressed, dims: true))
     }
 }
 
@@ -120,9 +143,56 @@ extension ButtonStyle where Self == SecondaryButtonStyle {
     static var creatorSecondary: SecondaryButtonStyle { SecondaryButtonStyle() }
 }
 
-// MARK: - Eyebrow
+extension ButtonStyle where Self == QuietButtonStyle {
+    static var creatorQuiet: QuietButtonStyle { QuietButtonStyle() }
+}
 
-/// Small mono, tracked, amber label above a heading ("STAGE 01 — IDEA").
+// MARK: - Section header
+
+/// A section's title: headline weight, `text` color, title case. With an
+/// optional quiet action at the trailing edge ("See All", "Edit").
+struct SectionHeader: View {
+    let title: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    init(_ title: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+        self.title = title
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        // At accessibility sizes the action goes under the title, so
+        // neither is squeezed into a sliver.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.sm))
+        layout {
+            Text(title)
+                .font(Theme.Font.section)
+                .foregroundStyle(Theme.Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.creatorQuiet)
+                    .fixedSize()
+                    // "Edit Shot List", not a bare "Edit".
+                    .accessibilityLabel("\(actionTitle) \(title)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Eyebrow (widget only)
+
+/// Small mono, tracked, amber label. Retired from app screens (use
+/// `SectionHeader`); kept for the home screen widget, where it still fits.
 struct Eyebrow: View {
     let text: String
 
@@ -139,6 +209,9 @@ struct Eyebrow: View {
 
 /// Every AI or rule-based insight is labeled with what kind of claim it is
 /// and how confident the system is. Never show an insight without this.
+/// Quiet on purpose: muted text and a small symbol per kind, no box and no
+/// brand color, so the label informs without competing with the insight.
+/// `textMuted` keeps at least 5:1 contrast on every surface.
 struct InsightBadge: View {
     let kind: InsightKind
     let confidence: InsightConfidence
@@ -148,31 +221,48 @@ struct InsightBadge: View {
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                // Two short lines rather than letters split across lines.
+                // Two short lines rather than words split across lines.
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kind.label)
-                    Text(confidence.label).foregroundStyle(Theme.Palette.textMuted)
+                    Label(kind.label, systemImage: kind.systemImage)
+                    Text("\(confidence.label) confidence")
                 }
             } else {
-                HStack(spacing: Theme.Space.xs) {
-                    Text(kind.label)
-                    Text("·").foregroundStyle(Theme.Palette.textMuted)
-                    Text(confidence.label)
-                        .foregroundStyle(Theme.Palette.textMuted)
+                Label {
+                    Text("\(kind.label) · \(confidence.label) confidence")
+                } icon: {
+                    Image(systemName: kind.systemImage)
                 }
                 // A label is never squeezed: neighbors wrap around it.
                 .fixedSize()
             }
         }
-        .font(Theme.Font.eyebrow)
-        .foregroundStyle(kind.tint)
-        .padding(.horizontal, Theme.Space.sm)
-        .padding(.vertical, Theme.Space.xs)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.sm).fill(kind.tint.opacity(Theme.Tint.labelFill))
-        )
-        .accessibilityElement(children: .combine)
+        .labelStyle(BadgeLabelStyle())
+        .font(Theme.Font.muted)
+        .foregroundStyle(Theme.Palette.textMuted)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(kind.label), \(confidence.label) confidence")
+    }
+}
+
+/// Symbol and text close together, aligned on the text's baseline.
+private struct BadgeLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+            configuration.icon.accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}
+
+extension InsightKind {
+    /// A small symbol per kind, so the kind reads at a glance without color.
+    var systemImage: String {
+        switch self {
+        case .fact: "checkmark.circle"
+        case .pattern: "chart.line.uptrend.xyaxis"
+        case .recommendation: "arrow.forward.circle"
+        case .hypothesis: "questionmark.circle"
+        }
     }
 }
 
@@ -190,7 +280,7 @@ struct EmptyStateView: View {
         VStack(spacing: Theme.Space.md) {
             Image(systemName: systemImage)
                 .font(.system(.largeTitle))
-                .foregroundStyle(Theme.Palette.accent)
+                .foregroundStyle(Theme.Palette.textMuted)
                 .accessibilityHidden(true)
             Text(title)
                 .font(Theme.Font.h2)
@@ -248,7 +338,7 @@ struct InlineErrorBanner: View {
 #Preview("Components") {
     ScrollView {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Eyebrow(text: "Stage 01 — Idea")
+            SectionHeader("Stage 01: Idea", actionTitle: "See All") {}
             Text("Every video starts as one object.")
                 .font(Theme.Font.h1)
                 .foregroundStyle(Theme.Palette.text)
@@ -262,6 +352,7 @@ struct InlineErrorBanner: View {
             HStack {
                 Button("Sign up") {}.buttonStyle(.creatorPrimary)
                 Button("Log in") {}.buttonStyle(.creatorSecondary)
+                Button("Dismiss") {}.buttonStyle(.creatorQuiet)
             }
             EmptyStateView(
                 systemImage: "lightbulb",

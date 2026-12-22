@@ -121,7 +121,6 @@ struct SignInView: View {
 private struct SignInHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Eyebrow(text: "CreatorOS")
             Text("Sign in")
                 .font(Theme.Font.display)
                 .foregroundStyle(Theme.Palette.text)

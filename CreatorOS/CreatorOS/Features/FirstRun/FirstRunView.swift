@@ -144,7 +144,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
                         .foregroundStyle(Theme.Palette.accent)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Theme.Space.sm) {
-                        Eyebrow(text: eyebrow)
+                        SectionHeader(eyebrow)
                         Text(title)
                             .font(Theme.Font.h1)
                             .foregroundStyle(Theme.Palette.text)
@@ -206,7 +206,7 @@ private struct AccountPage: View {
     var body: some View {
         FirstRunPage(
             systemImage: "person.crop.circle",
-            eyebrow: "Your account",
+            eyebrow: "Your Account",
             title: isSignedIn ? "You're signed in" : "Sign in, or start right away",
             message: isSignedIn
                 ? "Your work syncs with creatoros.onl, and keeps working offline."

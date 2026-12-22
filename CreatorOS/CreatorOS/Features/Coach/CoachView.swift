@@ -97,7 +97,7 @@ private struct CoachFeed: View {
                 message: "The Analyst looks for patterns in your uploads and views. Keep publishing; insights appear once there's enough data to say something useful."
             )
         } else {
-            Eyebrow(text: "Across your channel")
+            SectionHeader("Across Your Channel")
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("Each insight says what kind of claim it is and how sure the Analyst is.")
                 .font(Theme.Font.caption)
@@ -138,7 +138,7 @@ private struct PublishedVideosSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Eyebrow(text: "Published videos")
+            SectionHeader("Published Videos")
             if let message {
                 InlineErrorBanner(message: "Couldn't load your videos. \(message)", onRetry: onRetry)
             } else if videos.isEmpty {

@@ -50,7 +50,7 @@ struct ReadyToFilmCard: View {
 
     private var header: some View {
         HStack {
-            Eyebrow(text: "Ready to film")
+            SectionHeader("Ready to Film")
             Spacer()
             Menu {
                 Picker("Target", selection: $target) {

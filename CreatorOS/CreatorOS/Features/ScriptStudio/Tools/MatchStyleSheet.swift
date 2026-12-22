@@ -65,7 +65,7 @@ struct MatchStyleSheet: View {
     private var rewriteCard: some View {
         if writer.availability.isReady {
             VStack(alignment: .leading, spacing: Theme.Space.md) {
-                Eyebrow(text: "Ask the Writer")
+                SectionHeader("Ask the Writer")
                 Text("The Writer rewrites the \(section.title.lowercased()) to sound like you, using short excerpts from \(examplesDescription) as examples. It keeps your points and adds nothing new. The rewrite waits in the margin for you to accept.")
                     .font(Theme.Font.body)
                     .foregroundStyle(Theme.Palette.textMuted)
@@ -101,7 +101,7 @@ private struct StyleComparisonCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             AdaptiveHStack(spacing: Theme.Space.sm) {
-                Eyebrow(text: "Counted, no AI")
+                SectionHeader("Counted by Rules, Not AI")
                 InsightBadge(kind: .fact, confidence: .high)
             }
             if let sectionStyle, let usual {

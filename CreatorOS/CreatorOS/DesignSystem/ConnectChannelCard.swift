@@ -26,7 +26,8 @@ enum ChannelConnection: Equatable {
 }
 
 struct ConnectChannelCard: View {
-    let eyebrow: String
+    /// The section this stands in for.
+    let title: String
     /// What appears here once the channel is connected.
     let message: String
 
@@ -35,7 +36,7 @@ struct ConnectChannelCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             VStack(alignment: .leading, spacing: Theme.Space.sm) {
-                Eyebrow(text: eyebrow)
+                SectionHeader(title)
                 Text("Connect your channel to see this")
                     .font(Theme.Font.h3)
                     .foregroundStyle(Theme.Palette.text)
@@ -68,13 +69,13 @@ struct ConnectChannelCard: View {
 extension ConnectChannelCard {
     /// Home: the health score and the channel at a glance.
     static let home = ConnectChannelCard(
-        eyebrow: "Channel health and stats",
+        title: "Channel Health and Stats",
         message: "Your health score, subscribers, views and trends come from YouTube. Until then, ideas, scripts, rooms, filming and Take Check all work as usual."
     )
 
     /// The Analyst, in the Coach tab.
     static let analyst = ConnectChannelCard(
-        eyebrow: "Published videos and insights",
+        title: "Published Videos and Insights",
         message: "The Analyst reads YouTube's own counts for each video you publish and compares them with your earlier ones. Everything else in CreatorOS works without it."
     )
 }

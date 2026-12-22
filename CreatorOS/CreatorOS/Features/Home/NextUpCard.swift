@@ -18,7 +18,7 @@ struct NextUpCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Eyebrow(text: "Next up")
+            SectionHeader("Next Up")
 
             if let item, let due = item.dueDate {
                 Text(item.title)

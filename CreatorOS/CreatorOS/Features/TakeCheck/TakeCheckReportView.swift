@@ -134,7 +134,7 @@ private struct TakeSectionCard: View {
 
     private var header: some View {
         HStack(spacing: Theme.Space.sm) {
-            Eyebrow(text: result.section.title)
+            SectionHeader(result.section.title)
             Spacer()
             if let start = result.start {
                 TimestampButton(seconds: start, onSeek: onSeek)

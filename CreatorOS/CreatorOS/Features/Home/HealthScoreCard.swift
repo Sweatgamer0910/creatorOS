@@ -18,7 +18,7 @@ struct HealthScoreCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Eyebrow(text: "Channel health")
+            SectionHeader("Channel Health")
 
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.base))

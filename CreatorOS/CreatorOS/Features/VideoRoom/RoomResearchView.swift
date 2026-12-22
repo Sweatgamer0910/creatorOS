@@ -144,7 +144,6 @@ private struct RoomHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Eyebrow(text: "Video room")
             Text(model.title)
                 .font(Theme.Font.h1)
                 .foregroundStyle(Theme.Palette.text)
@@ -156,7 +155,7 @@ private struct RoomHeader: View {
                 PendingSyncBadge(kind: .room, id: room.id)
             }
             if let stage = model.room?.stage {
-                StageStrip(current: stage) { next in
+                StageTrack(stage: stage) { next in
                     Task { await model.moveStage(to: next) }
                 }
             }
