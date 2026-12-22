@@ -15,8 +15,9 @@ Written December 11, 2026, and extended as prompts were built.
 - Signed in, the app is wired to real data through `/api/v1`, with an
   offline store in front (not yet walked through on a real account). Signed out, it keeps your work on this iPhone.
 - Prompt 42 is built: a saved idea gets its pipeline card, and a script can
-  be started from an idea, a room or the Scripts tab, offline too. One gap
-  still blocks the main path: due dates (prompt 43).
+  be started from an idea, a room or the Scripts tab, offline too.
+- Prompt 43 is built: due dates can be set, changed and removed from a
+  pipeline card, the Video Room header and Home, offline too.
 - The native screens (Home, Ideas, Scripts, Pipeline, Coach and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -57,7 +58,7 @@ Written December 11, 2026, and extended as prompts were built.
   size (remembered), mirror mode, and keeps the screen awake.
 - **Pipeline board:** five stage columns paged sideways. Drag cards between
   stages with haptics, or use "Move to…" (also offered to VoiceOver).
-  Overdue due dates show in amber. Cards link to their room, idea and
+  Overdue due dates show in `danger` red, as everywhere else. Cards link to their room, idea and
   script. A move shows straight away and goes back if the save fails.
 - **Home:** channel stats with sparklines, the Health Score ring (labeled),
   the "next up" card, and the Producer's standup at the top.
@@ -256,6 +257,44 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   three requests send.
 - **Not checked here:** the walkthrough by hand in the Simulator, and the
   routes against the real server.
+
+### Due dates (prompt 43)
+
+- **Data:** `setDueDate(id:to:)` in `CreatorAPI`, the mock, live and
+  offline store. `PATCH /pipeline/{id}` with `{"dueDate": …}`; removing
+  sends `"dueDate": null` explicitly (a custom `encode(to:)`, since
+  synthesized Codable drops nil keys and the server would keep the old
+  date). The queued update for a card now sends status and due date
+  together in one PATCH (`updateContentItem(id:status:dueDate:)`), and a
+  card made offline sends its date right after it's created. Last write
+  wins: an edit queued on this phone overwrites a date changed on another
+  device in the meantime.
+- **Noon rule:** the chosen calendar day is stored at 12:00 in the
+  creator's time zone (`DueDate.storedDate`), so it stays the same day
+  across daylight-saving changes and nearby time zones.
+- **One sheet:** `DueDateSheet`. Quick choices (Tomorrow, This Weekend,
+  Next Week, each showing its day) above a graphical calendar, then
+  Remove Date. Medium detent, large at accessibility text sizes. Next
+  Week is the first working day after the coming weekend, whichever day
+  the region starts its week on. Opened from the pipeline card (tap the
+  date, or Set/Change Due Date in the context menu and VoiceOver
+  actions), the Video Room header, and Home's Next Up (which offers the
+  newest undated video when nothing is scheduled).
+- **After a change** (`DueDateChange.apply`): a success haptic, reminders
+  rescheduled, widget refreshed. The widget keeps its last health score
+  when refreshed offline. If reminders are off, the sheet offers them
+  once ever, inline; notification permission is asked only if that offer
+  is tapped.
+- **Overdue** is `danger` on the card, the room and Home (it was amber on
+  the Pipeline).
+- **Tests:** `DueDateTests` (19): noon on both 2026 change days, a
+  47-hour gap that is still two days, nearby time zones, the quick
+  choices, the 9 AM reminder on the stored day, the explicit null, the
+  ISO date sent, one PATCH carrying status and date, offline set, clear
+  and create syncing, and Home and the widget reading the new date.
+- **Not checked here:** a walkthrough by hand, the route against the real
+  server, a reminder actually firing, the widget on a Home Screen, and
+  iOS 17/18 (no simulators installed).
 
 ---
 

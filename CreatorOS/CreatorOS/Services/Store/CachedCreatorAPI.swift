@@ -159,6 +159,25 @@ final class CachedCreatorAPI: CreatorAPI {
         return item
     }
 
+    func setDueDate(id: ContentItem.ID, to date: Date?) async throws -> ContentItem {
+        guard var item = store.value(.contentItem, id: id, as: ContentItem.self) else { throw CreatorAPIError.notFound }
+        item.dueDate = date
+        item.updatedAt = .now
+        store.saveLocal(item, kind: .contentItem, id: item.id, isNew: false)
+        schedulePush()
+        return item
+    }
+
+    func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem {
+        guard var item = store.value(.contentItem, id: id, as: ContentItem.self) else { throw CreatorAPIError.notFound }
+        item.status = status
+        item.dueDate = dueDate
+        item.updatedAt = .now
+        store.saveLocal(item, kind: .contentItem, id: item.id, isNew: false)
+        schedulePush()
+        return item
+    }
+
     func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
         guard var item = store.value(.contentItem, id: id, as: ContentItem.self) else { throw CreatorAPIError.notFound }
         item.ideaId = ideaID.map(store.resolve)
@@ -502,14 +521,16 @@ final class CachedCreatorAPI: CreatorAPI {
             let saved = try await remote.createContentItem(title: item.title, ideaID: item.ideaId, scriptID: item.scriptId)
             store.markCreated(record, newID: saved.id)
             var final = saved
-            if item.status != saved.status {
-                // Moved before it synced.
-                final = try await remote.moveContentItem(id: saved.id, to: item.status)
+            if item.status != saved.status || item.dueDate != saved.dueDate {
+                // Moved or dated before it synced.
+                final = try await remote.updateContentItem(id: saved.id, status: item.status, dueDate: item.dueDate)
             }
             store.markSynced(record, as: final, newID: nil, updatedAt: final.updatedAt, sentVersion: version)
         case (.contentItem, .update):
             let item = try decode(ContentItem.self, payload)
-            var saved = try await remote.moveContentItem(id: item.id, to: item.status)
+            // Status and due date together, so a cleared date is sent as
+            // null rather than left out (which would keep the old one).
+            var saved = try await remote.updateContentItem(id: item.id, status: item.status, dueDate: item.dueDate)
             if saved.ideaId != item.ideaId || saved.scriptId != item.scriptId {
                 saved = try await remote.linkContentItem(id: item.id, ideaID: item.ideaId, scriptID: item.scriptId)
             }

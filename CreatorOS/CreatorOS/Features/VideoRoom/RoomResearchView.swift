@@ -50,6 +50,7 @@ private struct RoomResearchContent: View {
     @State private var editing: Contribution?
     /// A script just started here, opened with the cursor in the hook.
     @State private var startedScript: Script?
+    @State private var editingDate: DueDateTarget?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -71,6 +72,7 @@ private struct RoomResearchContent: View {
                     }
                 }
             }
+            .dueDateSheet(item: $editingDate) { _ in Task { await model.load() } }
             .navigationDestination(item: $startedScript) { script in
                 ScriptEditorView(script: script, startsWriting: true, onSaved: { _ in Task { await model.load() } })
             }
@@ -109,7 +111,7 @@ private struct RoomResearchContent: View {
         case .loaded:
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    RoomHeader(model: model)
+                    RoomHeader(model: model, onEditDate: { editingDate = DueDateTarget($0) })
                     if !model.availability.isReady {
                         // Once for the whole room, in place of every
                         // teammate's controls. Rules-based parts (the
@@ -138,6 +140,7 @@ private struct RoomResearchContent: View {
 
 private struct RoomHeader: View {
     let model: RoomResearchModel
+    let onEditDate: (ContentItem) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
@@ -146,6 +149,9 @@ private struct RoomHeader: View {
                 .font(Theme.Font.h1)
                 .foregroundStyle(Theme.Palette.text)
                 .accessibilityAddTraits(.isHeader)
+            if let card = model.card {
+                RoomDueDate(card: card) { onEditDate(card) }
+            }
             if let room = model.room {
                 PendingSyncBadge(kind: .room, id: room.id)
             }
@@ -155,6 +161,37 @@ private struct RoomHeader: View {
                 }
             }
         }
+    }
+}
+
+/// The video's due date under the room's title, tappable to change it;
+/// "Set Due Date" when its card has none.
+private struct RoomDueDate: View {
+    let card: ContentItem
+    let onEdit: () -> Void
+
+    var body: some View {
+        Button(action: onEdit) {
+            Group {
+                if let due = card.dueDate {
+                    let isOverdue = card.status != .published && DueDate.isOverdue(due)
+                    Label {
+                        Text("\(DueDate.relative(due)) · \(due.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+                    } icon: {
+                        Image(systemName: isOverdue ? "exclamationmark.circle" : "calendar")
+                    }
+                    .foregroundStyle(isOverdue ? Theme.Palette.danger : Theme.Palette.textMuted)
+                } else {
+                    Label("Set Due Date", systemImage: "calendar.badge.plus")
+                        .foregroundStyle(Theme.Palette.text)
+                }
+            }
+            .font(Theme.Font.body)
+            .frame(minHeight: Theme.Size.minTapTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(card.dueDate == nil ? "Gives this video a due date" : "Changes the due date")
     }
 }
 

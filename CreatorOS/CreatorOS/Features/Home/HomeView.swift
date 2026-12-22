@@ -44,6 +44,7 @@ private struct HomeContent: View {
     /// A room opened from a reminder rather than a standup row.
     @State private var remindedRoom: StandupDestination?
     @State private var askingRetro: ProducerRetro.Video?
+    @State private var editingDate: DueDateTarget?
     @AppStorage(FilmingBufferTarget.key) private var bufferTarget = Theme.Buffer.defaultTarget
     private let reminders = Reminders.shared
     private let breakMode = BreakMode.shared
@@ -73,6 +74,7 @@ private struct HomeContent: View {
         }
         .navigationDestination(for: StandupDestination.self) { RoomScreen(destination: $0) }
         .navigationDestination(item: $remindedRoom) { RoomScreen(destination: $0) }
+        .dueDateSheet(item: $editingDate) { _ in Task { await model.load() } }
         .sheet(item: $askingRetro) { video in
             ProducerRetroSheet(video: video) { answers, onSaved in
                 try await model.saveRetro(video, answers: answers, onSaved: onSaved)
@@ -130,7 +132,7 @@ private struct HomeContent: View {
             if model.channel == .connected, let health = model.health {
                 HealthScoreCard(health: health)
             }
-            NextUpCard(item: model.nextUp)
+            NextUpCard(item: model.nextUp, undated: model.undated) { editingDate = DueDateTarget($0) }
             switch model.channel {
             case .connected:
                 if let dashboard = model.dashboard {

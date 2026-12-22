@@ -310,6 +310,12 @@ nonisolated struct SwitchableRemote: CreatorAPI {
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem {
         try check(); return try await base.moveContentItem(id: id, to: status)
     }
+    func setDueDate(id: ContentItem.ID, to date: Date?) async throws -> ContentItem {
+        try check(); log.add("setDueDate"); return try await base.setDueDate(id: id, to: date)
+    }
+    func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem {
+        try check(); log.add("updateContentItem"); return try await base.updateContentItem(id: id, status: status, dueDate: dueDate)
+    }
     func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
         try check(); log.add("linkContentItem")
         return try await base.linkContentItem(id: id, ideaID: ideaID, scriptID: scriptID)

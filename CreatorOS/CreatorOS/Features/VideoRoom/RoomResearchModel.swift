@@ -44,6 +44,8 @@ final class RoomResearchModel {
     private(set) var handoffs: [Handoff] = []
     /// The script this room films, if one has been written.
     private(set) var script: Script?
+    /// The video's Pipeline card, for its due date.
+    private(set) var card: ContentItem?
     var errorMessage: String?
 
     private let api: any CreatorAPI
@@ -146,6 +148,7 @@ final class RoomResearchModel {
             (contributions, handoffs) = try await (loadedContributions, loadedHandoffs)
             // A missing script isn't an error: the room just hasn't got one yet.
             script = try? await TeamDesk.script(for: found, api: api)
+            card = try? await api.listPipeline().first { ProducerStandup.room(for: $0, in: [found]) != nil }
             room = found
             phase = .loaded
         } catch is CancellationError {

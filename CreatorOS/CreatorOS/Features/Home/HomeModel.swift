@@ -112,6 +112,14 @@ final class HomeModel {
         ProducerSchedule.nextVideo(in: pipeline)
     }
 
+    /// With nothing scheduled: the unpublished video changed most recently
+    /// that has no date yet, for Next Up to offer a date.
+    var undated: ContentItem? {
+        pipeline
+            .filter { $0.status != .published && $0.dueDate == nil }
+            .max { ($0.updatedAt ?? .distantPast) < ($1.updatedAt ?? .distantPast) }
+    }
+
     // MARK: The Producer's week-after questions
 
     /// Picks the video to ask about, recording publish dates as it goes.

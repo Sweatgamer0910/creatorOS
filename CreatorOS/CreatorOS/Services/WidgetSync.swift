@@ -18,12 +18,15 @@ enum WidgetSync {
     static func refresh(using api: any CreatorAPI) async {
         guard WidgetSnapshotStore.isAvailable else { return }
         async let pipeline = try? api.listPipeline()
-        async let health = try? api.healthScore()
-        let (items, score) = await (pipeline, health)
+        async let latestHealth = try? api.healthScore()
+        let (items, score) = await (pipeline, latestHealth)
         // Offline or failing: keep the last good snapshot rather than
         // blanking the widget.
         guard items != nil || score != nil else { return }
-        update(pipeline: items ?? [], health: score, isSampleData: isDeviceOnly(api))
+        // Offline (a due date changed with no signal), the score can't be
+        // fetched: keep the last one rather than blanking it.
+        let health = score ?? WidgetSnapshotStore.read()?.health
+        update(pipeline: items ?? [], health: health, isSampleData: isDeviceOnly(api))
     }
 
     /// Writes from data the caller already has (Home's refresh).

@@ -23,6 +23,11 @@
 //    PATCH  /pipeline/{id}         {"status": PipelineStatus} -> ContentItem
 //    PATCH  /pipeline/{id}         {"link": {ideaId, scriptId}} -> ContentItem
 //                                  (both keys always sent; null unlinks)
+//    PATCH  /pipeline/{id}         {"dueDate": ISO-8601 | null} -> ContentItem
+//    PATCH  /pipeline/{id}         {"status", "dueDate"} -> ContentItem
+//                                  (dueDate null clears it; a missing key
+//                                  would keep the old date, so it's always
+//                                  sent)
 //    GET    /dashboard             -> DashboardSnapshot
 //    GET    /coach/insights        -> [CoachInsight]
 //    GET    /health-score          -> HealthScore
@@ -144,6 +149,14 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("PATCH", "pipeline", id, body: LinkChange(link: CardLink(ideaId: ideaID, scriptId: scriptID)))
     }
 
+    func setDueDate(id: ContentItem.ID, to date: Date?) async throws -> ContentItem {
+        try await send("PATCH", "pipeline", id, body: DueDateChange(status: nil, dueDate: date))
+    }
+
+    func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem {
+        try await send("PATCH", "pipeline", id, body: DueDateChange(status: status, dueDate: dueDate))
+    }
+
     // MARK: Home and Coach
 
     func dashboardSnapshot() async throws -> DashboardSnapshot {
@@ -260,6 +273,22 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         let title: String
         let ideaId: String?
         let scriptId: String?
+    }
+
+    /// `dueDate` is always written, as null when clearing: synthesized
+    /// Codable leaves nil keys out, and the server reads a missing key as
+    /// "keep the old date". `status` is left out when nil.
+    struct DueDateChange: Encodable {
+        let status: PipelineStatus?
+        let dueDate: Date?
+
+        enum CodingKeys: String, CodingKey { case status, dueDate }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encodeIfPresent(status, forKey: .status)
+            try container.encode(dueDate, forKey: .dueDate)
+        }
     }
 
     struct LinkChange: Encodable {

@@ -41,6 +41,12 @@ protocol CreatorAPI: Sendable {
     func moveContentItem(id: ContentItem.ID, to status: PipelineStatus) async throws -> ContentItem
     /// Sets both links at once; nil unlinks (PATCH /pipeline/{id} `link`).
     func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem
+    /// Sets the due date, or clears it with nil (PATCH /pipeline/{id}
+    /// `dueDate`). Callers pass noon on the chosen day (DueDate.storedDate).
+    func setDueDate(id: ContentItem.ID, to date: Date?) async throws -> ContentItem
+    /// Status and due date in one request (the offline queue's update for
+    /// a card). A nil date clears it.
+    func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem
 
     // Home and Coach
     func dashboardSnapshot() async throws -> DashboardSnapshot
@@ -262,6 +268,27 @@ actor MockCreatorAPI: CreatorAPI {
             throw CreatorAPIError.notFound
         }
         pipeline[index].status = status
+        return pipeline[index]
+    }
+
+    func setDueDate(id: ContentItem.ID, to date: Date?) async throws -> ContentItem {
+        try await simulateNetwork()
+        guard let index = pipeline.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        pipeline[index].dueDate = date
+        pipeline[index].updatedAt = .now
+        return pipeline[index]
+    }
+
+    func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem {
+        try await simulateNetwork()
+        guard let index = pipeline.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        pipeline[index].status = status
+        pipeline[index].dueDate = dueDate
+        pipeline[index].updatedAt = .now
         return pipeline[index]
     }
 

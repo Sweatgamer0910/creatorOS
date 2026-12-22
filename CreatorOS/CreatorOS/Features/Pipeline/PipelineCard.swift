@@ -2,9 +2,10 @@
 //  PipelineCard.swift
 //  CreatorOS
 //
-//  One video on the Pipeline board: its title, due date (amber when
-//  overdue), and links to its room, idea and script. Drag it to another stage, or
-//  use "Move to…" (also offered to VoiceOver as actions).
+//  One video on the Pipeline board: its title, due date (danger when
+//  overdue; tap it to change it), and links to its room, idea and script.
+//  Drag it to another stage, or use "Move to…" (also offered to VoiceOver
+//  as actions). "Set Due Date" is in the context menu too.
 //
 
 import SwiftUI
@@ -13,6 +14,9 @@ struct PipelineCard: View {
     let item: ContentItem
     let model: PipelineModel
     let onEditIdea: (Idea) -> Void
+    let onEditDate: (ContentItem) -> Void
+
+    private var dateActionTitle: String { item.dueDate == nil ? "Set Due Date" : "Change Due Date" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
@@ -21,7 +25,15 @@ struct PipelineCard: View {
                 .foregroundStyle(Theme.Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
             if let due = item.dueDate {
-                DueLine(due: due, isPublished: item.status == .published)
+                Button {
+                    onEditDate(item)
+                } label: {
+                    DueLine(due: due, isPublished: item.status == .published)
+                        .frame(minHeight: Theme.Size.minTapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Changes the due date")
             }
             PendingSyncBadge(kind: .contentItem, id: item.id)
             links
@@ -37,6 +49,7 @@ struct PipelineCard: View {
         .contextMenu { moveMenu }
         .accessibilityElement(children: .contain)
         .accessibilityActions {
+            Button(dateActionTitle) { onEditDate(item) }
             ForEach(otherStages) { status in
                 Button("Move to \(status.label)") { move(to: status) }
             }
@@ -105,6 +118,7 @@ struct PipelineCard: View {
                 Button(status.label) { move(to: status) }
             }
         }
+        Button(dateActionTitle, systemImage: "calendar") { onEditDate(item) }
         if let roomDestination {
             NavigationLink(value: PipelineRoute.room(roomDestination)) {
                 Label("Open Room", systemImage: "door.left.hand.open")
@@ -120,7 +134,7 @@ struct PipelineCard: View {
     }
 }
 
-/// "Due in 3 days · Thu, Dec 14"; overdue in amber.
+/// "Due in 3 days · Thu, Dec 14"; overdue in danger, as everywhere.
 private struct DueLine: View {
     let due: Date
     let isPublished: Bool
@@ -136,7 +150,7 @@ private struct DueLine: View {
                  : "\(DueDate.relative(due)) · \(due.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
         }
         .font(Theme.Font.caption)
-        .foregroundStyle(isOverdue ? Theme.Palette.accent : Theme.Palette.textMuted)
+        .foregroundStyle(isOverdue ? Theme.Palette.danger : Theme.Palette.textMuted)
         .accessibilityElement(children: .combine)
     }
 }

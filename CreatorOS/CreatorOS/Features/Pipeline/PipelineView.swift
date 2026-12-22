@@ -41,6 +41,7 @@ struct PipelineView: View {
 private struct PipelineBoard: View {
     @Bindable var model: PipelineModel
     @State private var editingIdea: Idea?
+    @State private var editingDate: DueDateTarget?
 
     var body: some View {
         content
@@ -66,6 +67,10 @@ private struct PipelineBoard: View {
                     nextEpisode: { model.nextEpisode(in: $0, excluding: idea.id) },
                     onSave: { try await model.save($0) }
                 )
+            }
+            .dueDateSheet(item: $editingDate) { _ in
+                // The store change reloads the board; the mock needs a nudge.
+                Task { await model.load() }
             }
             .alert("Couldn't move it", isPresented: isShowingError, presenting: model.errorMessage) { _ in
                 Button("OK", role: .cancel) {}
@@ -100,7 +105,11 @@ private struct PipelineBoard: View {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: Theme.Space.md) {
                         ForEach(PipelineStatus.allCases) { status in
-                            PipelineColumn(status: status, model: model, onEditIdea: { editingIdea = $0 })
+                            PipelineColumn(
+                                status: status, model: model,
+                                onEditIdea: { editingIdea = $0 },
+                                onEditDate: { editingDate = DueDateTarget($0) }
+                            )
                                 // One column per page, with the next one
                                 // peeking in as a drop target.
                                 .frame(
@@ -129,6 +138,7 @@ private struct PipelineColumn: View {
     let status: PipelineStatus
     let model: PipelineModel
     let onEditIdea: (Idea) -> Void
+    let onEditDate: (ContentItem) -> Void
 
     @State private var isTargeted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -156,7 +166,7 @@ private struct PipelineColumn: View {
             ScrollView {
                 LazyVStack(spacing: Theme.Space.md) {
                     ForEach(items) { item in
-                        PipelineCard(item: item, model: model, onEditIdea: onEditIdea)
+                        PipelineCard(item: item, model: model, onEditIdea: onEditIdea, onEditDate: onEditDate)
                     }
                     if items.isEmpty {
                         Text("Drag a video here, or use a card's Move to… menu.")
