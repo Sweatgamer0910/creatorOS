@@ -26,7 +26,7 @@ async function getWorkspaceId() {
 
 export async function createContentItem(
   title: string,
-  source?: { ideaId?: string; scriptId?: string },
+  source?: { ideaId?: string; scriptId?: string; dueDate?: Date },
 ) {
   const workspaceId = await getWorkspaceId();
   await assertLinksInWorkspace(workspaceId, {
@@ -45,6 +45,7 @@ export async function createContentItem(
       status: source?.scriptId ? "scripted" : "idea",
       ideaId: source?.ideaId,
       scriptId: source?.scriptId,
+      dueDate: source?.dueDate,
     },
   });
   revalidatePath("/pipeline");
@@ -67,6 +68,20 @@ export async function updateContentItemStatus(
   const { count } = await prisma.contentItem.updateMany({
     where: { id, workspaceId },
     data: { status },
+  });
+  if (count === 0) throw new Error("Not found");
+  revalidatePath("/pipeline");
+}
+
+/** Sets a card's due date, or clears it with null. */
+export async function updateContentItemDueDate(
+  id: string,
+  dueDate: Date | null,
+) {
+  const workspaceId = await getWorkspaceId();
+  const { count } = await prisma.contentItem.updateMany({
+    where: { id, workspaceId },
+    data: { dueDate },
   });
   if (count === 0) throw new Error("Not found");
   revalidatePath("/pipeline");

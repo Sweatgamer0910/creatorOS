@@ -62,6 +62,7 @@ const pipeline = vi.hoisted(() => ({
   getContentItem: vi.fn(),
   createContentItem: vi.fn(),
   updateContentItemStatus: vi.fn(),
+  updateContentItemDueDate: vi.fn(),
   updateContentItemLink: vi.fn(),
   deleteContentItem: vi.fn(),
 }));
@@ -185,6 +186,48 @@ describe("pipeline", () => {
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ id: "c1", status: "filming" });
+    expect(pipeline.updateContentItemDueDate).not.toHaveBeenCalled();
+  });
+
+  it("PATCH {dueDate} sets it, null clears it, anything else is a 400", async () => {
+    pipeline.getContentItem.mockResolvedValue(item);
+    const { PATCH } = await import("./pipeline/[id]/route");
+    const patch = (body: unknown) => PATCH(json("PATCH", body), idParams("c1"));
+
+    expect(
+      (await patch({ dueDate: "2026-12-24T12:00:00.000-06:00" })).status,
+    ).toBe(200);
+    expect(pipeline.updateContentItemDueDate).toHaveBeenLastCalledWith(
+      "c1",
+      new Date("2026-12-24T18:00:00.000Z"),
+    );
+    expect((await patch({ dueDate: null })).status).toBe(200);
+    expect(pipeline.updateContentItemDueDate).toHaveBeenLastCalledWith(
+      "c1",
+      null,
+    );
+    expect((await patch({ dueDate: "tomorrow" })).status).toBe(400);
+    expect(pipeline.updateContentItemDueDate).toHaveBeenCalledTimes(2);
+    expect(pipeline.updateContentItemStatus).not.toHaveBeenCalled();
+  });
+
+  it("POST {title, ideaId, dueDate} creates a dated card, 201", async () => {
+    pipeline.createContentItem.mockResolvedValue(item);
+    const { POST } = await import("./pipeline/route");
+    const res = await POST(
+      json("POST", {
+        title: "Card",
+        ideaId: "i1",
+        dueDate: "2026-12-24T18:00:00.000Z",
+      }),
+      {},
+    );
+    expect(res.status).toBe(201);
+    expect(pipeline.createContentItem).toHaveBeenCalledWith("Card", {
+      ideaId: "i1",
+      scriptId: undefined,
+      dueDate: new Date("2026-12-24T18:00:00.000Z"),
+    });
   });
 });
 
