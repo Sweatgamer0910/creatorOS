@@ -227,3 +227,316 @@ in `team.contract.test.ts` next to it). The team routes and
 **41. End-to-end tests and a QA script**
 
 > Read CLAUDE.md. Add a UI test target with XCUITest covering the core flows on mock data: first run, add an idea, open its room, write a script section, accept a Writer draft, move the video through the stages, start filming (Simulator: check the screen opens), and delete the account. Then write `docs/QA_CHECKLIST.md`: a manual pass on a real iPhone covering sign-in with email, Google and Discord, offline use and resync, filming with AirPods, Take Check, widget, Share Extension, Face ID lock and account deletion. Ayaan runs it before every TestFlight build.
+
+---
+
+# Part 4: Premium (prompts 42 to 63)
+
+Parts 1 to 3 made every feature exist. Part 4 makes the app feel like one
+product: fewer things on screen, a clear next step everywhere, real charts,
+and iOS 26 and 27 done properly. The rules are in `DESIGN.md`. The audit and
+the reason for each prompt are in `docs/PREMIUM_PLAN.md`.
+
+**Order:** run 42 to 61 first, then go back to 40 and 41. App Store
+screenshots and UI tests should be made from the finished design. 62 and 63
+are optional experiments.
+
+**Before you start:** merge PR 16 (due dates) in the web repo. Prompt 43
+needs it live.
+
+**Every prompt ends the same way:** the assistant works through "Definition
+of done" in `DESIGN.md`, tells you what it couldn't check, commits, and
+stops. Run the app yourself before the next one. If a screen looks wrong,
+say what's wrong in plain words and let it fix that before you move on.
+
+| Phase                 | Prompts  | Priority |
+| --------------------- | -------- | -------- |
+| 14. Close the loop    | 42 to 43 | P0       |
+| 15. The design system | 44 to 46 | P1       |
+| 16. The screens       | 47 to 57 | P1       |
+| 17. The finish        | 58 to 61 | P2       |
+| 18. Experiments       | 62 to 63 | P3       |
+
+## Phase 14: Close the loop (P0)
+
+Today you can't start a script, put a video in the Pipeline or set a due
+date on the phone. Home, reminders and the widget depend on all three.
+
+**42. Start a video and its script on the phone**
+
+> Read CLAUDE.md and DESIGN.md. The app can't create a script or a pipeline card, so a new user can save an idea and then gets stuck. Fix the whole path.
+>
+> 1. Data: add `createScript(title:ideaID:)` (`POST /scripts` with `{title, ideaId?}`, returns 201 and the Script), `createContentItem(title:ideaID:scriptID:)` (`POST /pipeline` with `{title, ideaId?, scriptId?}`, returns 201 and the ContentItem) and `linkContentItem(id:ideaID:scriptID:)` (`PATCH /pipeline/{id}` with `{link: {ideaId, scriptId}}`, where both keys are always sent and a missing link is an explicit JSON null) to `CreatorAPI`, `MockCreatorAPI`, `LiveCreatorAPI` and `CachedCreatorAPI`.
+> 2. Offline: both creates must work with no signal, using local ids and the outgoing queue like ideas do. When a local id becomes a server id, every link to it (the script's idea, the card's idea and script, the room's idea, script and card) must follow, and a parent must sync before its children. Include locally made scripts and cards in the "Upload what you made" flow.
+> 3. One place creates cards: when an idea is saved (Idea Lab, share sheet or Siri), `TeamDesk.openRoom` also creates its pipeline card in the Idea stage and links it to the room. Never create a second card for an idea that already has one.
+> 4. Screens: add "Start Script" to the Video Room's script section, the idea's context menu, and a + button in the Scripts tab that offers "From an idea" or "Blank script". It creates the script, links it to the room and card, and opens the editor with the hook focused. Older ideas with no card get "Add to Pipeline" in their context menu.
+> 5. Copy: remove the text that tells people to start a script on the web, and check that the Pipeline's empty state ("Save an idea in Idea Lab and it starts here") is now true.
+>
+> Done when: starting in airplane mode with an empty account, I can save an idea, start its script, write a hook, see the card on the Pipeline, go back online, and everything syncs once with no duplicates. Add tests for the id re-linking, the sync order and the no-duplicate rule.
+
+**43. Due dates you can set**
+
+> Read CLAUDE.md and DESIGN.md. Nothing in the app can set a due date, yet Home, reminders and the widget all read one. The server now accepts `dueDate` on `PATCH /pipeline/{id}` (an ISO-8601 date-time, or null to clear it; leaving the key out keeps it) and on `POST /pipeline`.
+>
+> 1. Add `setDueDate(id:to:)` through `CreatorAPI`, mock, live and the offline store. Encode null explicitly when clearing: Swift's synthesized Codable drops nil keys, which would silently keep the old date. The queued update for a card currently sends only its status, so make it send status and due date together. Store the chosen calendar day at 12:00 in the creator's time zone.
+> 2. Build one `DueDateSheet`: a graphical DatePicker, quick choices (Tomorrow, This weekend, Next week), and Remove Date. Medium detent, large at accessibility text sizes. Open it from the pipeline card (tap the date, or "Set Due Date" in the context menu), the Video Room header and the Home hero.
+> 3. After a change, reschedule reminders and refresh the widget. If reminders are off, offer them once, inline, in the sheet. Ask for permission only if the creator taps that offer.
+> 4. Make overdue look the same everywhere: `danger`. The Pipeline currently shows it in amber.
+>
+> Done when: setting, changing and clearing a date works offline and online, and shows on Home, the card, the room, the reminder and the widget. Add tests for encoding null, for the noon rule across a daylight-saving change, and for the queued update.
+
+## Phase 15: The design system (P1)
+
+**44. Design system: Studio**
+
+> Read CLAUDE.md and DESIGN.md. Bring the design system in line with DESIGN.md before touching any screen. Work only in `DesignSystem/`, `Theme.swift` and the Design Gallery, except for replacing `Eyebrow` as described.
+>
+> 1. `StageTrack`: five segments from Idea to Published. Done segments are teal, the current one is amber, upcoming ones are `border`. Sizes: compact (a thin line for rows), regular (with the current stage's name) and interactive (tap a stage to move, replacing `StageStrip`, with 44pt targets). Filling animates when the stage changes. VoiceOver reads "Stage: Filming, 3 of 5" and the interactive size offers each stage as an action.
+> 2. `SectionHeader`: a title in title case, with an optional trailing action. Replace every `Eyebrow` on app screens with it, or delete the eyebrow where the content is obvious. Keep `Eyebrow` only if the widget still needs it.
+> 3. `Theme.Font.writing` and `writingLarge`: New York through `design: .serif` on Dynamic Type styles. Change `metric` and `metricSmall` to SF Pro with monospaced digits.
+> 4. `studioGlass(in:interactive:)`: `glassEffect` on iOS 26 and later, a solid `surfaceRaised` with a hairline border on iOS 17 and 18 and under Reduce Transparency. Include a clear variant for the camera.
+> 5. `RowGroup`: one surface holding rows with hairline separators, so screens stop stacking a card per item.
+> 6. Buttons: keep `.creatorPrimary` and `.creatorSecondary`, add `.creatorQuiet` (text only, 44pt target) and use it for every hand-built "Dismiss"-style button. Give all three a clear disabled look.
+> 7. `InsightBadge`: quieter. Plain muted text with a small symbol per kind, no tinted box, and no amber or teal. The kind and confidence are always readable. Make sure it still meets 4.5:1 contrast.
+> 8. `EmptyStateView`: the symbol becomes `textMuted`.
+>
+> Show everything in the Design Gallery at default size and AX5. Done when no screen file uses `Eyebrow`, no raw values were added outside `Theme`, and the app builds and looks intact.
+
+**45. Navigation and Liquid Glass**
+
+> Read CLAUDE.md and DESIGN.md, rules 5 and 10. The app is built with Xcode 27, so system bars and sheets already use Liquid Glass on iOS 26 and later. Make the app work with that instead of around it. Keep iOS 17 working, with `#available` checks.
+>
+> 1. Large titles on the five tab roots, inline deeper in. Remove any custom background sitting behind a bar, and let content scroll under the bars.
+> 2. `tabBarMinimizeBehavior(.onScrollDown)` on iOS 26. Tapping the current tab again returns to its root, then scrolls to the top. Keep each tab's navigation path when switching.
+> 3. Rename the Coach tab to "Growth" with the symbol `chart.line.uptrend.xyaxis`. Keep the raw value `coach`, so saved reminders and links still open it. The Analyst stays the teammate inside it.
+> 4. Rename the Scripts editor's title from "Script" to the script's own title once the header scrolls away. Do the same for the Video Room.
+> 5. Sheets: detents that fit the task, a drag indicator, and no custom background. Attach every confirmation dialog to the control that opened it, and add the missing one when deleting a Channel Memory entry.
+> 6. Group toolbar buttons by job and use `ToolbarSpacer` on iOS 26. Never mix text and icon buttons in one group.
+> 7. Give custom bottom bars `safeAreaBar` on iOS 26 and `safeAreaInset` before that, so the scroll edge effect works.
+>
+> Done when: text stays readable under every bar while scrolling, at both ends of the system's Liquid Glass setting and with Reduce Transparency on.
+
+**46. Loading, motion and haptics**
+
+> Read CLAUDE.md and DESIGN.md, rules 8 and 9. The app has 23 bare spinners, no skeletons and no connected transitions. Fix that centrally.
+>
+> 1. A `Skeleton` modifier that uses `.redacted(reason: .placeholder)` on the real layout, appears only after 200 ms and only when nothing is cached, and holds still under Reduce Motion. VoiceOver hears "Loading" once. Use it on Home, Ideas, Scripts, Pipeline, Growth, the Video Room and Channel Memory. Placeholder shapes must never show numbers or titles that could be read as real.
+> 2. A `zoomTransition` helper around `matchedTransitionSource` and `.navigationTransition(.zoom)` for iOS 18 and later, a normal push on iOS 17 and under Reduce Motion. Use it when opening an idea's room, a script, a pipeline card and a published video.
+> 3. `.contentTransition(.numericText())` on counts and stats that refresh in place.
+> 4. Go through every `sensoryFeedback` and `Haptics` call and match the table in DESIGN.md. Haptics follow the real result, not the tap. Remove any that don't match.
+> 5. Remove decorative motion that the table doesn't list.
+>
+> Done when: launching with cached data shows no spinner and no skeleton flash, and every row in the table works with Reduce Motion on and off.
+
+## Phase 16: The screens (P1)
+
+**47. Home: what should I do next?**
+
+> Read CLAUDE.md and DESIGN.md. Home stacks five or more equal cards today, each with an amber label, and the most useful one, Next Up, can't be tapped. Rebuild it around one answer. Keep every existing data rule (ProducerStandup, FilmingBuffer, ProducerRetro, BreakMode).
+>
+> From the top:
+>
+> 1. Large title: today's date in words. If `GET /me` returns a name, add a short "Good evening" with their first name above it. Its shape is `{user: {id, name, email, image}, workspace, youtubeConnected}`. Cache the name in the local store and clear it on sign-out.
+> 2. **The hero:** the next video. Title in large type, its Stage Track, when it's due, and one amber button with the next real step. Put that rule in a pure, tested `NextStep` type: no script → Start Script; script unfinished → "Finish the intro" (the first incomplete section); script done and no shot list → Plan the Shots; ready → Start Filming; filming with takes → Move to Editing; editing → Mark as Published. Choose the overdue or soonest dated video, then the one changed most recently. The hero opens the room, and the button goes straight to the step.
+> 3. **Today:** the standup as one `RowGroup`, at most three rows, then "Show All". The Producer's sentence sits on top with its badge. Move the counting explanation behind an info button.
+> 4. **Ready to film:** one row with the count and meter. Tapping it opens the full buffer screen with the target and the closest videos.
+> 5. **Your channel:** subscribers and views side by side with sparklines, "as of" time, and the health score as a row. Tapping opens channel detail. Prompt 49 builds that screen, so until then open the Growth tab.
+> 6. **One insight:** the top one from Growth, if there is any.
+>
+> The break banner, the week-after question and sync errors stay, above Today, one line each. With no channel, section 5 is one row that connects it. With nothing made yet, the hero is quick capture: "What's your next video about?"
+>
+> Done when: at the default size on a standard iPhone, the hero, its button and at least one Today row show without scrolling, there is one amber button, and `NextStep` is tested for every stage.
+
+**48. Growth: an advisor, not a feed**
+
+> Read CLAUDE.md, "The team", and DESIGN.md, rules 6 and 7. Today the Growth tab (the old Coach) is a list of cards with nothing to tap. Turn it into prioritized advice that leads somewhere.
+>
+> 1. Lead with one sentence that code writes from real captures, then the main chart in small form. Prompt 49 makes it open channel detail.
+> 2. **Try next:** the open recommendations, best supported first. Order them in code: recommendations before hypotheses, then confidence, then server order. Show the first in full and the rest as rows.
+> 3. Every insight opens a detail sheet: the message, the badge, the evidence, the chart if `trendData` exists, and one next step mapped in code from the insight's stable id (for example `recommendation-consistency` → set a due date for the next video; `recommendation-momentum` → start an idea; `hypothesis-decline-reason` → compare recent videos). Unknown ids show no button.
+> 4. **Progress:** the creator can mark one Trying, Done or Not for Me. Keep it on this iPhone per account, with dates, like PublishLog. "What you've tried" lists them. When something is marked Done, offer one optional question, "What happened?", saved word for word to Channel Memory as a lesson from the creator. Never claim the action caused a change in the numbers.
+> 5. **Videos:** published videos as a `RowGroup`, sortable by newest or most views.
+> 6. **What the numbers say:** facts and patterns, as quiet rows.
+>
+> There is no chat box. Done when every insight is tappable, every button does something real, the no-channel and too-little-data states teach, and ordering, mapping and progress are tested.
+
+**49. Channel detail: charts you can touch**
+
+> Read CLAUDE.md and DESIGN.md, rule 6. Build `Features/Growth/ChannelDetailView`, opened from the channel section on Home and the chart in Growth (connect both now). Use Swift Charts and only the `dashboard.history` captures, which cover at most 30 days.
+>
+> 1. A metric picker: Views, Subscribers, Videos.
+> 2. A range picker: 7, 14 and 30 days. Offer a range only when captures exist beyond the shorter one. Never offer 90 days or a year, because YouTube's policy means that data isn't kept.
+> 3. The value and date in large type, then the sentence, then the chart: a line with a point at each real capture, y-axis labels, a few dates, and a gap where a day has no capture. Don't draw across a gap of more than two days.
+> 4. Scrub with `chartXSelection`: a rule and a marker snap to the nearest capture, the header shows that capture's value and date, and there's a selection haptic per point. Letting go returns to the latest.
+> 5. Mark the days videos were published, from `listPublishedVideos`, as small symbols on the time axis. Tapping one shows the title and opens the video. The caption says "Published on this day" and nothing about cause.
+> 6. A table view of the same captures behind a toolbar button.
+> 7. Accessibility: `accessibilityChartDescriptor` for audio graphs, each point reachable by VoiceOver, and a summary label.
+> 8. With one capture: the number, "as of", and when the trend will appear. No chart.
+>
+> Use the same line, colors and shape as the small sparklines. Done when it's smooth at 30 points, and range availability, gap handling and the sentence are tested, including flat and falling data.
+
+**50. Video analysis: what happened, compared with you**
+
+> Read CLAUDE.md and DESIGN.md, rule 6. Rebuild `VideoAnalysisView` on the chart from prompt 49.
+>
+> 1. Hero: the title, publish date and view count with "as of".
+> 2. The comparison comes first and in words: "12,400 views in the first 7 days. Your last 10 averaged 9,800." Under it, two horizontal bars, this video and your average, on one scale. Keep `VideoComparison`'s existing math and minimums. Likes and comments follow as rows. Don't add percentages, ratios or a score.
+> 3. The captures chart, with the same scrubbing.
+> 4. Lessons one at a time in a small pager (prompt 53 turns it into a shared component), with one amber "Save to Memory", plus Edit and Skip as quiet buttons. A saved lesson shows its done state and moves on.
+> 5. Two links at the end: open the video's room, and start an idea from this video.
+> 6. Move the method notes behind one "How this is worked out" row. Keep every fact that's in them now.
+>
+> Done when the too-new, no-comparison, hidden-likes and no-Apple-Intelligence states all look designed, and the honesty tests still pass.
+
+**51. Script library**
+
+> Read CLAUDE.md and DESIGN.md. The Scripts tab is a flat list. Make it a library.
+>
+> 1. Group by Writing, Ready (every written section is complete) and Filmed (its card is past Filming). Hide empty groups.
+> 2. Each row: the title, the first line of the hook in `Theme.Font.writing`, a compact Stage Track, read time, and when it was last edited.
+> 3. `.searchable` across titles and all four sections, with the matching line shown. Sort by last edited, due date or title from a toolbar menu, and remember the choice.
+> 4. Swipe and context menu: Open Room, Teleprompter, Share, Duplicate, Delete (with confirmation). `DELETE /scripts/{id}` returns 204. Add it through every API layer with offline support, and keep the room and card when a script is deleted. Duplicate creates a script and then saves its text.
+> 5. Share offers plain text and Markdown through `ShareLink`, plus Copy. The export has the title and sections and nothing else.
+>
+> Done when search feels instant with 150 scripts (use the PERF_SEED build), and the grouping, search and export text are tested.
+
+**52. The writing page**
+
+> Read CLAUDE.md and DESIGN.md. The editor is four boxed cards with controls between them. Make it a page you'd want to write on. Keep autosave, versions, focus mode, tools and selection exactly as they work now.
+>
+> 1. Remove the cards. One continuous page: the title, then each section as a small heading and its text in `Theme.Font.writing`, with generous margins and comfortable line spacing.
+> 2. The section heading carries its word count and a small completion circle. Tapping the circle marks it complete.
+> 3. While typing, everything except the text and the keyboard bar fades back. The keyboard bar has: previous and next section, Undo, Redo, Tools, and Done.
+> 4. Return on an empty last line of a section doesn't jump. Moving between sections keeps the cursor visible above the keyboard, with no scroll jumps.
+> 5. Save status shows only when something needs attention or just finished. No constant "Saving…" flicker.
+> 6. Put length, read time and "Estimate at 150 words per minute" behind the count in the toolbar.
+> 7. Teleprompter and Share live in the toolbar. When every written section is complete, the page ends with one amber button: the `NextStep` from prompt 47.
+> 8. A Text Style menu: Serif or Sans, remembered.
+>
+> Check a 3,000-word script for typing lag, a hardware keyboard, dictation, AX5 text and VoiceOver order. Done when typing stays smooth and nothing the old editor could do is missing.
+
+**53. The Writer, and reviewing drafts**
+
+> Read CLAUDE.md, "The team", and DESIGN.md, rules 2 and 5. The Writer's button and proposals repeat under all four sections, and each proposal has its own amber Accept. Five title options mean five amber buttons. Fix reviewing everywhere.
+>
+> 1. **One Writer bar** at the bottom of the editor, in `studioGlass`. It acts on the section you're in, or on the selection: Next Beat, Tighten, Hooks (in the hook only), Pacing, More. While the Writer works, the bar becomes the presence line with Stop. Nothing on the page moves.
+> 2. **Drafts appear where they'd go:** the proposed text sits inline at its place on the page, in SF Pro with the Writer's tint line, clearly not yet yours. Accept turns it into your text (New York), with Undo.
+> 3. **`ProposalDeck`:** a shared component for two or more proposals on the same thing (hooks, titles, thumbnail briefs, lessons). A pager showing one at a time, "2 of 5", one amber action, and Edit and Skip as quiet buttons. A Compare button lists them all as plain text to pick from. Use it in the editor, Packaging and video analysis.
+> 4. Every draft keeps its author, badge and evidence. Show "why" on tap in full, not cut off at one line.
+> 5. A single note with nothing to apply (pacing, payoff) is a margin note with "Got It".
+>
+> Done when there is never more than one amber button on screen, a dismissed draft can be undone for a few seconds, nothing changes the script before Accept, and the honesty tests pass.
+
+**54. Ideas: capture fast, find later**
+
+> Read CLAUDE.md and DESIGN.md.
+>
+> 1. Keep capture as the fastest thing in the app. The field stays reachable at the bottom above the keyboard, Return saves and keeps focus, and pasting a link attaches it as a research note instead of making the URL the title.
+> 2. Rows: the title, one line of notes, series and episode, and a compact Stage Track once the video has moved past Idea.
+> 3. `.searchable` over titles, notes and series. Filter by series, "Not started" and "In progress". Sort by newest or title.
+> 4. Tapping an idea opens its Video Room. Editing moves to the context menu and to the room's title. That makes the room the one home for a video.
+> 5. Series: a section header with progress ("4 of 10 published"), opening a series screen that lists episodes in order with their Stage Tracks.
+> 6. Context menu: Open Room, Start Script, Edit, Move to Series, Delete. The swipe actions match its first items.
+>
+> Done when an idea is saved within two taps of opening the tab, and search, filters and series progress are tested.
+
+**55. Pipeline: every video at a glance**
+
+> Read CLAUDE.md and DESIGN.md. The board shows one column at a time, so you never see the whole picture.
+>
+> 1. A stage bar at the top: five segments with counts, in the Stage Track's style. Tapping one jumps to that stage, and it follows as you page.
+> 2. A second layout, **Schedule**: every dated video in order, grouped Overdue, This Week, Next Week and Later, then No Date. A toolbar menu switches between Board and Schedule and remembers the choice.
+> 3. Cards: the title, the due date, and what's missing in a few words from `NextStep` ("Needs an intro"). Tapping the card opens its room. Remove the three link chips; those actions move to the context menu, along with Move, Set Due Date and Remove.
+> 4. Dragging near an edge scrolls to the next stage. After a move, offer Undo for a few seconds. Keep the Move menu and the VoiceOver actions.
+> 5. Remove from Pipeline (`DELETE /pipeline/{id}`, 204) confirms first and keeps the idea, script and room.
+> 6. Pull to refresh on both layouts.
+>
+> Done when moving a card takes one gesture or two taps, all five counts are visible at once, and the Schedule groups are tested around midnight and week boundaries.
+
+**56. The Video Room: one place, one next step**
+
+> Read CLAUDE.md, "The team", and DESIGN.md. The room is one long scroll of six sections, all equally loud, with Start Filming at the very bottom.
+>
+> 1. Header: the title, an interactive Stage Track and the due date.
+> 2. A next-step bar at the bottom in `studioGlass` with one amber button, from `NextStep`.
+> 3. Below the header, sections as rows with a real status each: Brief (Accepted), Script (3 of 4 sections), Packaging (2 titles kept), Shots (8 shots), Takes (3), Notes (2). The section that belongs to the current stage opens in place. The others open on tap.
+> 4. If a teammate is waiting on you, show one line at the top: "The Packager has 5 titles for you". Tapping it opens the `ProposalDeck`.
+> 5. Activity moves behind a toolbar button, with a dot when there's something new.
+> 6. The accepted brief is set in `Theme.Font.writing`.
+> 7. If Apple Intelligence is off, say so once in a quiet row at the end, not at the top.
+> 8. The room reads its status from real data. Add nothing the API doesn't have.
+>
+> Done when the next step is visible without scrolling in every stage, every feature the room had is still reachable, and the row statuses are tested.
+
+**57. Settings and account**
+
+> Read CLAUDE.md and DESIGN.md. Follow Apple's own Settings.
+>
+> 1. The account comes first: name, email and photo from `GET /me`, or Sign In. Tapping opens an Account screen with the YouTube connection status (`youtubeConnected`), Sign Out and Delete Account. A 401 signs out as usual.
+> 2. Then: Channel Memory, Notifications, Break, App Lock, and About (version, privacy policy, support, Diagnostics).
+> 3. Connecting YouTube still opens creatoros.onl in Safari. Say so before leaving, and check `/me` again on return, so the row and Home update without a restart.
+> 4. Shorten the footers to one line. Longer explanations go on their own screens.
+> 5. Notifications: the reminder time (default 9 AM), and a preview of the next three reminders.
+> 6. Signed out, Delete Account isn't shown as a red button that opens a website. Offer "Delete Data on This iPhone" with a clear confirmation, and a link to the web for deleting an account.
+>
+> Done when account deletion is still reachable in the app in three taps or fewer, and sign-in, sign-out and the upload offer still pass their tests.
+
+## Phase 17: The finish (P2)
+
+**58. First run and sign-in**
+
+> Read CLAUDE.md and DESIGN.md. Make the first minute show the product instead of describing it.
+>
+> 1. Page one: "What's your next video about?" with a text field. Continue saves it as a real idea, and its Stage Track draws itself in. Skip is always there.
+> 2. Page two: sign in, or keep going without an account. Say exactly what each choice means.
+> 3. Page three: connect YouTube, only when signed in.
+> 4. End on Home with that video as the hero. Offer the Channel Memory interview as a row on Home, not as another page.
+> 5. Sign-in: Email, Google and Discord, with password autofill, clear inline errors and a visible busy state.
+> 6. The memory interview uses the same page style, with the answers set in `Theme.Font.writing`.
+>
+> Ask for no permissions. Done when someone can skip everything in two taps, and an idea typed before signing in survives signing in.
+
+**59. Filming, Teleprompter and Take Check**
+
+> Read CLAUDE.md and DESIGN.md, rule 5. These are the screens people will film themselves using.
+>
+> 1. Filming: put the controls in one `GlassEffectContainer` with clear `studioGlass`, large enough to use at arm's length. Add a 3-second countdown (off, 3, 10) with haptics. After a take: Keep, Check or Retake, without leaving the camera.
+> 2. Teleprompter: the controls collapse to a small pause button while reading and return on tap. Show time remaining, labeled as an estimate from the current speed. Text eases to a stop.
+> 3. Take Check: one timeline under the player with marks for skipped lines, ad-libs and pauses. Tap or scrub to go there. Below it, findings grouped by section, one line each. Marks use shape as well as color.
+> 4. Test every control over a bright background and with Reduce Transparency.
+>
+> Tell me which parts need a real iPhone. Done when recording, capture buttons, imports and the Take Check tests still work.
+
+**60. Widgets, Lock Screen and the app icon**
+
+> Read CLAUDE.md and DESIGN.md.
+>
+> 1. Rebuild the small and medium widgets around the Stage Track: the title, when it's due and the next step. Replace the amber eyebrows, then delete `Eyebrow`. Tapping opens that video's room.
+> 2. Add Lock Screen widgets: rectangular (title, track, due), inline (due), and circular (videos ready to film against the target).
+> 3. Support tinted and clear Home Screen styles with `widgetAccentable` and `widgetRenderingMode`, and check they stay readable without color.
+> 4. Add an interactive "Add Idea" button that opens quick capture.
+> 5. App icon: the current PNG is soft, has a rounded corner baked into it, and has no dark or tinted version. Don't redraw the logo yourself. List exactly what Icon Composer needs (each layer as a separate vector, with no mask, blur or shadow) in `docs/APP_ICON.md`, and wire up the icon when I add the files.
+>
+> No capability here should need the paid developer account. Tell me if one does. Done when every size has previews for dated, undated, overdue, sample and signed-out states.
+
+**61. The premium pass**
+
+> Read CLAUDE.md, DESIGN.md and docs/PREMIUM_PLAN.md. Change nothing at first.
+>
+> 1. Go through every screen and compare it with each rule in DESIGN.md. Write `docs/PREMIUM_REVIEW.md` with one row per problem: screen, rule, what's wrong, file, and how bad it is. Include default size and AX5, Reduce Motion, Reduce Transparency, Increase Contrast, the oldest and newest iOS Simulator you have, and the smallest and largest iPhone.
+> 2. Stop and show me the list.
+> 3. When I say go, fix them worst first, in small commits.
+> 4. Then profile launch, Home scrolling, a 3,000-word script and the 30-point chart. Compare with the numbers in STATUS.md, and report anything slower.
+> 5. Delete unused components, tokens and dead code. Bring CLAUDE.md, STATUS.md and the Design Gallery up to date.
+>
+> Done when the list is empty, or each item left has a reason. After this, run prompts 40 and 41.
+
+## Phase 18: Experiments (P3, optional)
+
+**62. Ask the Analyst**
+
+> Read CLAUDE.md, "The team", and DESIGN.md. Behind a Labs toggle, off by default. On a video's analysis and on channel detail, add "Ask about this" with three suggested questions that code picks from what the data can answer, plus a text field. Code gathers the numbers, and the on-device model only words the answer. Each answer is one labeled card with its evidence, one next step, and Save to Memory. If the data can't answer, say so and say what would. No running chat, no scores, no predictions, no guesses about why without a Hypothesis label. Keep the last ten questions per video on this iPhone. Extend the honesty tests to cover it.
+
+**63. Light appearance** (only if you decide to drop dark-only)
+
+> Read CLAUDE.md and DESIGN.md, "Appearance". This changes a product rule, so confirm with me first. Make every `Theme.Palette` color dynamic with light, dark and increased-contrast values. The brand amber and teal are too pale for text on white (amber is about 2:1), so give them darker light-mode versions that reach 4.5:1. Keep filming, the teleprompter and Take Check dark. Add an Appearance setting: System, Light, Dark. Remove the forced dark scheme, add light previews, and update the widget and launch screen. Done when every screen passes contrast in both.

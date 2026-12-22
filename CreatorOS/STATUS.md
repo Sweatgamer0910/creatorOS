@@ -1,15 +1,21 @@
 # CreatorOS iOS: where things stand
 
-Written December 11, 2026, after all 27 prompts in `PROMPTS.md` were built
-(latest commit `5f60f8d` on `ios-shell`).
+Written December 11, 2026, and extended as prompts were built.
+
+> **Checked against the code on December 22, 2026.** Prompts 1 to 39 are
+> built. Sections 2, 3 and 5 below are out of date where they say the
+> `/api/v1` routes, team routes, tests, version history or offline storage
+> don't exist: all of them do now. Prompts 40 and 41 aren't done. For the
+> current problems and the plan, read `docs/PREMIUM_PLAN.md`.
 
 ## The short version
 
-- All 27 prompts are built. The app compiles with no warnings, and every
-  preview renders.
-- Every native screen works **on sample data**. Nothing works **on real
-  data** yet, because the web app has no `/api/v1` routes and no bearer
-  sign-in. That is the one thing blocking everything else.
+- Prompts 1 to 39 are built. The last recorded build had
+  no warnings, and every preview rendered.
+- Signed in, the app is wired to real data through `/api/v1`, with an
+  offline store in front (not yet walked through on a real account). Signed out, it keeps your work on this iPhone.
+- Three gaps block the main path: the app can't create a script, a pipeline
+  card or a due date (prompts 42 and 43).
 - The native screens (Home, Ideas, Scripts, Pipeline, Coach and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.

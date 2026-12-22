@@ -16,43 +16,34 @@ Never trade quality for speed.
 
 ## Where the app is today
 
-The app is a native SwiftUI shell around the live website:
+A native SwiftUI app with five tabs (Home, Ideas, Scripts, Pipeline, Coach),
+a Video Room per video, filming tools and an AI team. Prompts 1 to 39 are
+built. The website appears only for a few account pages.
 
 - `CreatorOSApp.swift`: the entry point. Dark-only, amber tint.
-- `ContentView.swift`: the one web view screen, plus the launch overlay,
-  progress bar and offline screen.
-- `WebShell.swift`: owns the `WKWebView` and decides what every navigation
-  does (stay in the app, open a Safari sheet, or hand off to Mail or Phone).
-- `AppConfig.swift`: URLs and allowed hosts. All colors come from `Theme`.
-- `ShellViews.swift`: the launch overlay, progress bar and connection error
-  view.
-
-Scaffolding that is ready for new work:
-
-- `DesignSystem/Theme.swift`: every color, spacing, radius, font and motion
-  token.
-- `DesignSystem/Components.swift`: `cardSurface()`, the `.creatorPrimary` and
-  `.creatorSecondary` button styles, `Eyebrow`, `InsightBadge` and
-  `EmptyStateView`.
-- `Models/Models.swift`: Codable mirrors of the backend data (`Idea`,
-  `Script`, `Series`, `ContentItem`, `PipelineStatus`, `CoachInsight`,
-  `HealthScore`), plus `SampleData` for previews.
-- `Services/Haptics.swift`: shared haptic feedback.
+- `ContentView.swift`: the tab bar, launch overlay, sign-in and first run.
+- `Features/<Feature>/`: one folder per feature.
+- `DesignSystem/`: `Theme` tokens and shared components.
+- `Models/Models.swift`: Codable mirrors of the backend data, and
+  `SampleData` for previews.
+- `Services/`: the API layer, session, reminders, haptics and widget sync.
+  `Services/Store/` is the offline store and its queue of unsent edits.
+  `Services/Team/` is the AI team.
 - `Features/Gallery/DesignGalleryView.swift`: a preview-only reference
   screen. Copy its pattern.
+- `WebShell.swift`, `CreatorWebView.swift`: the old web shell, used only for
+  account pages. Don't build new features on it.
 
 The project uses file-system synchronized groups, so a new `.swift` file
 saved inside `CreatorOS/CreatorOS/` is added to the target automatically.
 
-## The direction: go native one screen at a time
+## The direction: premium
 
-The site already works inside the shell. The goal is to keep replacing it
-with native SwiftUI, screen by screen and feature by feature, until the app
-is clearly more than "a website in a box". Apple rejects apps like that
-under App Store Guideline 4.2. Each native piece has to be genuinely better
-on a phone, not just a copy of the web page.
-
-Order of work: see `PROMPTS.md`, next to this file.
+**From prompt 42 on, read `DESIGN.md` before changing any screen.** It holds
+the design system ("Studio") and the definition of done. Where it differs
+from this file on looks or interaction, `DESIGN.md` wins. The audit and the
+roadmap are in `docs/PREMIUM_PLAN.md`, and the order of work is in
+`PROMPTS.md`, Part 4.
 
 ## Rules for all code
 
@@ -85,7 +76,9 @@ Order of work: see `PROMPTS.md`, next to this file.
 - The product is dark-only: background `#0E1116`, cards `#171B22`, amber
   `#F5A623` for primary actions, and teal `#2DD4BF` for positive trends.
 - The type is SF Pro through Dynamic Type styles, so text scales with the
-  user's settings. Use mono only for eyebrows, numbers and code.
+  user's settings. Mono is only for timecodes and script counts. The
+  creator's own writing uses New York (`Theme.Font.writing`, prompt 44).
+- Section titles are `SectionHeader` (prompt 44). Don't add new `Eyebrow`s.
 - Cards use `cardSurface()`: a soft gradient, a hairline border and an
   inset top highlight. Don't add heavy shadows.
 - Motion: use `Theme.Motion.premiumOut` for content settling into place,
@@ -167,10 +160,16 @@ so you can't see it from Xcode. Trust this section over guesses.
   shape of every response. List endpoints return bare arrays; single items
   return the bare object. Responses may include extra keys the app doesn't
   use; ignore them. Dates are ISO-8601 with fractional seconds.
-- **Live now:** `ideas` (GET, POST, PATCH, DELETE), `series`, `scripts`,
-  `pipeline` (GET, PATCH `{status}`), `dashboard` (history currently holds
-  one capture), `coach/insights` (`[]` with no channel), `health-score`
-  (an "Insufficient Data" score with no channel), `DELETE account`.
+- **Live now:** `me` (GET: `{user: {id, name, email, image}, workspace,
+youtubeConnected}`), `ideas` (GET, POST, PATCH, DELETE), `series`,
+  `scripts` (GET, POST `{title, ideaId?}`, PATCH, DELETE), `pipeline` (GET,
+  POST `{title, ideaId?, scriptId?}`, PATCH `{status?, link?: {ideaId,
+scriptId}}` with both link keys always sent, DELETE), `dashboard` (daily
+  captures, 30 days at most), `coach/insights` (`[]` with no channel),
+  `health-score` (an "Insufficient Data" score with no channel), `DELETE account`.
+- **Due dates (needs web PR 16 merged):** `dueDate` on POST and PATCH
+  `/pipeline`, ISO-8601 with an offset. On PATCH, null clears it and leaving
+  the key out keeps it. Until PR 16 is live, PATCH answers 400.
 - **Sign-in:** email and password are native
   (`/api/auth/sign-in/email`, token in the `set-auth-token` header).
   Google and Discord use `ASWebAuthenticationSession` opening
@@ -185,7 +184,7 @@ so you can't see it from Xcode. Trust this section over guesses.
 - **Published videos:** `GET /videos/published` returns videos from the
   last 30 days with YouTube's daily captures (`[]` with no channel). Data
   older than 30 days is deleted under YouTube's API policy, so comparisons
-  only cover that window. Dashboard `history` now holds daily captures too.
+  only cover that window.
 - Every screen goes through the `CreatorAPI` protocol, with
   `MockCreatorAPI` for previews and signed-out demo mode and
   `LiveCreatorAPI` for real data.
