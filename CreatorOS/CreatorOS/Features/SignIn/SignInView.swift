@@ -31,7 +31,7 @@ struct SignInView: View {
                     .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.errorMessage)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -50,7 +50,7 @@ struct SettingsView: View {
                 diagnosticsSection
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Route.self) { route in

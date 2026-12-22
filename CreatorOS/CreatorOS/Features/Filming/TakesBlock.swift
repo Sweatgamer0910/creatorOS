@@ -44,6 +44,16 @@ struct TakesBlock: View {
                                 Button("Delete Take", systemImage: "trash", role: .destructive) { deleting = take }
                             }
                             .accessibilityAction(named: "Delete") { deleting = take }
+                            // On the take it deletes, so the dialog points at it.
+                            .confirmationDialog(
+                                "Delete this take?",
+                                isPresented: Binding(get: { deleting == take }, set: { if !$0 { deleting = nil } }),
+                                titleVisibility: .visible
+                            ) {
+                                Button("Delete Take", role: .destructive) { library.delete(take) }
+                            } message: {
+                                Text("The video is removed from this iPhone. This can't be undone.")
+                            }
                     }
                 }
                 .cardSurface()
@@ -71,16 +81,6 @@ struct TakesBlock: View {
                 library: library,
                 onSend: onSendCheck
             )
-        }
-        .confirmationDialog(
-            "Delete this take?",
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible,
-            presenting: deleting
-        ) { take in
-            Button("Delete Take", role: .destructive) { library.delete(take) }
-        } message: { _ in
-            Text("The video is removed from this iPhone. This can't be undone.")
         }
         .alert("Couldn't import", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}

@@ -75,21 +75,21 @@ struct MemoryEditorSheet: View {
                 if case .edit = mode {
                     Section {
                         Button("Delete Entry", role: .destructive) { isConfirmingDelete = true }
+                            .confirmationDialog("Delete this from Channel Memory?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+                                Button("Delete", role: .destructive, action: delete)
+                            } message: {
+                                Text("The team stops using it right away.")
+                            }
                     }
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle(mode == .new ? "Add to Memory" : "Edit Memory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .interactiveDismissDisabled(hasChanges || isSaving)
             .onAppear { if case .new = mode { isFocused = true } }
-            .confirmationDialog("Delete this from Channel Memory?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive, action: delete)
-            } message: {
-                Text("The team stops using it right away.")
-            }
             .alert("Couldn't save", isPresented: isShowingError, presenting: errorMessage) { _ in
                 Button("OK", role: .cancel) {}
             } message: { message in

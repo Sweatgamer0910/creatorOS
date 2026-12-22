@@ -73,7 +73,7 @@ private struct RoomResearchContent: View {
                 }
             }
             .dueDateSheet(item: $editingDate) { _ in Task { await model.load() } }
-            .navigationDestination(item: $startedScript) { script in
+            .tabDestination(item: $startedScript) { script in
                 ScriptEditorView(script: script, startsWriting: true, onSaved: { _ in Task { await model.load() } })
             }
             .alert("Something went wrong", isPresented: isShowingError, presenting: model.errorMessage) { _ in
@@ -112,6 +112,7 @@ private struct RoomResearchContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
                     RoomHeader(model: model, onEditDate: { editingDate = DueDateTarget($0) })
+                        .scrollingTitleHeader()
                     if !model.availability.isReady {
                         // Once for the whole room, in place of every
                         // teammate's controls. Rules-based parts (the
@@ -130,6 +131,7 @@ private struct RoomResearchContent: View {
                 .padding(Theme.Space.base)
                 .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.contributions)
             }
+            .scrollingNavigationTitle("Video Room", title: model.title)
         }
     }
 

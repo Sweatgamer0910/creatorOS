@@ -44,7 +44,7 @@ struct VersionHistorySheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle("Version History")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: ScriptVersion.self) { version in
@@ -122,24 +122,22 @@ private struct VersionPreview: View {
             }
             .padding(Theme.Space.base)
         }
-        .background(Theme.Palette.background)
-        .safeAreaInset(edge: .bottom) {
+        .studioBottomBar {
             Button {
                 isConfirming = true
             } label: {
                 Text("Restore This Version").frame(maxWidth: .infinity)
             }
             .buttonStyle(.creatorPrimary)
+            .confirmationDialog("Restore this version?", isPresented: $isConfirming, titleVisibility: .visible) {
+                Button("Restore", action: onRestore)
+            } message: {
+                Text("Your script as it is now is kept as a version first, so you can switch back.")
+            }
             .padding(Theme.Space.base)
-            .background(Theme.Palette.background)
         }
         .navigationTitle("Version")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Restore this version?", isPresented: $isConfirming, titleVisibility: .visible) {
-            Button("Restore", action: onRestore)
-        } message: {
-            Text("Your script as it is now is kept as a version first, so you can switch back.")
-        }
     }
 }
 

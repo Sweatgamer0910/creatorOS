@@ -45,7 +45,7 @@ struct TakeCheckView: View {
                         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.phase)
                 }
             }
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle("Take \(model.takeNumber)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

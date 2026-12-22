@@ -34,7 +34,7 @@ struct BeatOutlineSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.half)
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Beat Outline")
             .navigationBarTitleDisplayMode(.inline)
@@ -43,13 +43,12 @@ struct BeatOutlineSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .studioBottomBar {
                 Text("Drag a beat to move it. Your words stay exactly as written.")
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
                     .frame(maxWidth: .infinity)
                     .padding(Theme.Space.base)
-                    .background(Theme.Palette.background)
             }
         }
         .sensoryFeedback(.selection, trigger: editor.draft)
@@ -64,7 +63,7 @@ struct BeatOutlineSheet: View {
                 .foregroundStyle(Theme.Palette.text)
                 .accessibilityAddTraits(.isHeader)
                 .moveDisabled(true)
-                .listRowBackground(Theme.Palette.background)
+                .listRowBackground(Color.clear)
         case .beat(let beat):
             BeatRow(beat: beat)
                 .listRowBackground(Theme.Palette.surface)

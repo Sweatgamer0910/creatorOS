@@ -432,7 +432,7 @@ private struct StillWorksList: View {
         "Your rooms, briefs, titles and shot lists",
         "Script Studio and the Teleprompter",
         "Pipeline and due-date reminders",
-        "Channel Memory and Growth Coach insights",
+        "Channel Memory and Growth insights",
     ]
 
     var body: some View {

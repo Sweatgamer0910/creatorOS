@@ -49,13 +49,13 @@ struct MemoryInterviewView: View {
                         if model.answeredCount > 0 { isConfirmingClose = true } else { close() }
                     }
                     .disabled(model.isSaving)
+                    .confirmationDialog("Keep your answers?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
+                        Button("Save Answers So Far") { finish() }
+                        Button("Discard Answers", role: .destructive, action: close)
+                    } message: {
+                        Text("You can always add or change these later in Settings > Channel Memory.")
+                    }
                 }
-            }
-            .confirmationDialog("Keep your answers?", isPresented: $isConfirmingClose, titleVisibility: .visible) {
-                Button("Save Answers So Far") { finish() }
-                Button("Discard Answers", role: .destructive, action: close)
-            } message: {
-                Text("You can always add or change these later in Settings > Channel Memory.")
             }
             .alert("Couldn't save your answers", isPresented: isShowingError, presenting: model.errorMessage) { _ in
                 Button("Try Again") { finish() }

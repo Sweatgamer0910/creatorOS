@@ -300,7 +300,7 @@ struct LineListEditorSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -313,6 +313,11 @@ struct LineListEditorSheet: View {
                             dismiss()
                         }
                     }
+                }
+                // Cancel leaves; Edit reorders. Different jobs, so on
+                // iOS 26 they sit in separate glass groups.
+                if #available(iOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarLeading)
                 }
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
             }
@@ -348,7 +353,7 @@ struct ChecklistEditorSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle("Filming Checklist")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -361,6 +366,11 @@ struct ChecklistEditorSheet: View {
                             dismiss()
                         }
                     }
+                }
+                // Cancel leaves; Edit reorders. Different jobs, so on
+                // iOS 26 they sit in separate glass groups.
+                if #available(iOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarLeading)
                 }
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
             }

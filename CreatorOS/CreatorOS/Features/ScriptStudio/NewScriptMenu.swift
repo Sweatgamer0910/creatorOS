@@ -71,7 +71,7 @@ struct IdeaPickerSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.half)
             .navigationTitle("Start a Script")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,7 +80,6 @@ struct IdeaPickerSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }
 

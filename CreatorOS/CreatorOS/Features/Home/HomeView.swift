@@ -55,6 +55,7 @@ private struct HomeContent: View {
                 content
             }
             .padding(Theme.Space.base)
+            .tabScrollTop()
         }
         .background(Theme.Palette.background)
         .syncRefreshable {
@@ -73,7 +74,7 @@ private struct HomeContent: View {
             Task { await standup.load() }
         }
         .navigationDestination(for: StandupDestination.self) { RoomScreen(destination: $0) }
-        .navigationDestination(item: $remindedRoom) { RoomScreen(destination: $0) }
+        .tabDestination(item: $remindedRoom) { RoomScreen(destination: $0) }
         .dueDateSheet(item: $editingDate) { _ in Task { await model.load() } }
         .sheet(item: $askingRetro) { video in
             ProducerRetroSheet(video: video) { answers, onSaved in
@@ -165,7 +166,7 @@ private struct HomeContent: View {
     NavigationStack {
         HomeView()
             .navigationTitle("Home")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
     .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
@@ -176,7 +177,7 @@ private struct HomeContent: View {
     NavigationStack {
         HomeView()
             .navigationTitle("Home")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, hasChannel: false))
     .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))

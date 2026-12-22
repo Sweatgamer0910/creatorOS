@@ -51,7 +51,7 @@ struct IdeaEditorSheet: View {
                 IdeaSeriesSection(draft: $draft, series: series, nextEpisode: nextEpisode)
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle("Edit Idea")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

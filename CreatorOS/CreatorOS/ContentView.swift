@@ -3,7 +3,7 @@
 //  CreatorOS
 //
 //  The app's root: a native tab bar (Home, Ideas, Scripts, Pipeline,
-//  Coach), every tab a SwiftUI screen, with the launch overlay fading out
+//  Growth), every tab a SwiftUI screen, with the launch overlay fading out
 //  on top. The website only appears for what isn't native yet (Settings >
 //  Account). The first time, a short skippable first-run flow follows the
 //  launch screen (FirstRunView).
@@ -13,6 +13,7 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var selectedTab: AppTab = .home
+    @State private var router = TabRouter()
     @State private var isShowingSettings = false
     @State private var isShowingSignIn = false
     @State private var launchPhase: LaunchPhase = .showing
@@ -30,15 +31,16 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            TabView(selection: $selectedTab) {
+            TabView(selection: tabSelection) {
                 ForEach(AppTab.allCases) { tab in
-                    TabScreen(tab: tab, onShowProfile: { isShowingSettings = true }) {
+                    TabScreen(tab: tab, router: router, onShowProfile: { isShowingSettings = true }) {
                         page(for: tab)
                     }
                     .tabItem { Label(tab.title, systemImage: tab.systemImage) }
                     .tag(tab)
                 }
             }
+            .minimizesTabBarOnScroll()
             .sensoryFeedback(.selection, trigger: selectedTab)
 
             if launchPhase != .gone {
@@ -134,6 +136,18 @@ struct ContentView: View {
         Task { await WidgetSync.refresh(using: api) }
     }
 
+    /// Selecting the tab that's already showing pops it to its root, then
+    /// scrolls it to the top (TabRouter). Other tabs keep their place.
+    private var tabSelection: Binding<AppTab> {
+        Binding(
+            get: { selectedTab },
+            set: { tab in
+                if tab == selectedTab { router.reselect(tab) }
+                selectedTab = tab
+            }
+        )
+    }
+
     private var uploadOfferBinding: Binding<Bool> {
         Binding(
             get: { session.uploadOffer != nil },
@@ -176,4 +190,16 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .preferredColorScheme(.dark)
+}
+
+private extension View {
+    /// The tab bar shrinks while scrolling down on iOS 26 and later.
+    @ViewBuilder
+    func minimizesTabBarOnScroll() -> some View {
+        if #available(iOS 26, *) {
+            tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+    }
 }

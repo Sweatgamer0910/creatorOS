@@ -33,6 +33,12 @@ struct DiagnosticsView: View {
                 }
                 Section {
                     Button("Delete All Reports", role: .destructive) { isConfirmingDelete = true }
+                        .confirmationDialog("Delete all diagnostic reports?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+                            Button("Delete All", role: .destructive) {
+                                log.deleteAll()
+                                Task { await reload() }
+                            }
+                        }
                 }
             }
         }
@@ -42,12 +48,6 @@ struct DiagnosticsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
         .refreshable { await reload() }
-        .confirmationDialog("Delete all diagnostic reports?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Delete All", role: .destructive) {
-                log.deleteAll()
-                Task { await reload() }
-            }
-        }
     }
 
     /// Lists the folder off the main thread.

@@ -50,6 +50,7 @@ private struct IdeaList: View {
                     isFocused: $isCaptureFocused,
                     onSubmit: capture
                 )
+                .tabScrollTop()
             }
             if let refreshError = model.refreshError {
                 InlineErrorBanner(message: refreshError) {
@@ -69,10 +70,10 @@ private struct IdeaList: View {
             Task { await model.load() }
         }
         .animation(reduceMotion ? nil : Theme.Motion.snappy, value: model.ideas)
-        .navigationDestination(item: $researching) { idea in
+        .tabDestination(item: $researching) { idea in
             RoomResearchView(idea: idea)
         }
-        .navigationDestination(item: $model.openedScript) { opened in
+        .tabDestination(item: $model.openedScript) { opened in
             ScriptEditorView(script: opened.script, startsWriting: opened.isNew, onSaved: { _ in })
         }
         .sheet(item: $editing) { idea in
@@ -82,18 +83,6 @@ private struct IdeaList: View {
                 nextEpisode: { model.nextEpisode(in: $0, excluding: idea.id) },
                 onSave: { try await model.save($0) }
             )
-        }
-        .confirmationDialog(
-            "Delete this idea?",
-            isPresented: isConfirmingDelete,
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { idea in
-            Button("Delete Idea", role: .destructive) {
-                Task { await model.delete(idea) }
-            }
-        } message: { idea in
-            Text("“\(idea.title)” will be removed. This can't be undone.")
         }
         .alert("Something went wrong", isPresented: isShowingError, presenting: model.errorMessage) { _ in
             Button("OK", role: .cancel) {}
@@ -173,6 +162,14 @@ private struct IdeaList: View {
                     }
                     .tint(Theme.Palette.danger)
                 }
+                // On the row whose swipe asked, so it points at that idea.
+                .confirmationDialog("Delete this idea?", isPresented: isConfirmingDelete(of: idea), titleVisibility: .visible) {
+                    Button("Delete Idea", role: .destructive) {
+                        Task { await model.delete(idea) }
+                    }
+                } message: {
+                    Text("“\(idea.title)” will be removed. This can't be undone.")
+                }
             }
         } footer: {
             if isDeviceOnly(api) {
@@ -190,9 +187,9 @@ private struct IdeaList: View {
         }
     }
 
-    private var isConfirmingDelete: Binding<Bool> {
+    private func isConfirmingDelete(of idea: Idea) -> Binding<Bool> {
         Binding(
-            get: { pendingDelete != nil },
+            get: { pendingDelete?.id == idea.id },
             set: { if !$0 { pendingDelete = nil } }
         )
     }
@@ -209,7 +206,7 @@ private struct IdeaList: View {
     NavigationStack {
         IdeaLabView()
             .navigationTitle("Ideas")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
     .preferredColorScheme(.dark)
@@ -219,7 +216,7 @@ private struct IdeaList: View {
     NavigationStack {
         IdeaLabView()
             .navigationTitle("Ideas")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, ideas: []))
     .preferredColorScheme(.dark)

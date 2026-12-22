@@ -40,6 +40,7 @@ private struct CoachFeed: View {
                 content
             }
             .padding(Theme.Space.base)
+            .tabScrollTop()
         }
         .background(Theme.Palette.background)
         .syncRefreshable { await model.load() }
@@ -198,22 +199,22 @@ private struct PublishedVideoRow: View {
     }
 }
 
-#Preview("Coach") {
+#Preview("Growth") {
     NavigationStack {
         CoachView()
-            .navigationTitle("Coach")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Growth")
+            .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
     .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
     .preferredColorScheme(.dark)
 }
 
-#Preview("Coach, no channel") {
+#Preview("Growth, no channel") {
     NavigationStack {
         CoachView()
-            .navigationTitle("Coach")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Growth")
+            .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, hasChannel: false))
     .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))

@@ -49,7 +49,7 @@ struct MatchStyleSheet: View {
                 }
                 .padding(Theme.Space.base)
             }
-            .background(Theme.Palette.background)
+            .studioSheet(.half)
             .navigationTitle("Match My Style")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

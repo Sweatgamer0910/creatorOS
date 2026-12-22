@@ -119,6 +119,8 @@ private struct PipelineBoard: View {
                         }
                     }
                     .scrollTargetLayout()
+                    // A second tap on the tab pages back to Idea.
+                    .tabScrollTop()
                 }
                 .scrollTargetBehavior(.viewAligned)
                 .contentMargins(.horizontal, Theme.Space.base, for: .scrollContent)

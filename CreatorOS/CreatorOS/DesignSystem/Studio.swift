@@ -2,9 +2,11 @@
 //  Studio.swift
 //  CreatorOS
 //
-//  Two Studio pieces (DESIGN.md): `studioGlass`, the only way to put
-//  custom glass on a control, and `RowGroup`, one surface holding several
-//  rows with hairline separators, so screens don't stack a card per item.
+//  Studio pieces (DESIGN.md): `studioGlass`, the only way to put custom
+//  glass on a control; `studioSheet` and `studioBottomBar`, which let the
+//  system's sheets and bars do the work; and `RowGroup`, one surface
+//  holding several rows with hairline separators, so screens don't stack
+//  a card per item.
 //
 
 import SwiftUI
@@ -59,6 +61,76 @@ private struct StudioGlass<S: InsettableShape>: ViewModifier {
     private var glass: Glass {
         let base: Glass = style == .clear ? .clear : .regular
         return base.interactive(interactive)
+    }
+}
+
+// MARK: - Sheets
+
+/// How much of the screen a sheet's task needs.
+enum StudioSheetFit {
+    /// A quick choice or a short read: half height, can grow to full.
+    case half
+    /// Writing, editing or reading at length: full height.
+    case full
+
+    var detents: Set<PresentationDetent> {
+        switch self {
+        case .half: [.medium, .large]
+        case .full: [.large]
+        }
+    }
+}
+
+extension View {
+    /// Every sheet's presentation: detents that fit the task, a visible drag
+    /// indicator, and the system's sheet background (Liquid Glass on iOS 26),
+    /// so put no background of your own on the sheet's content. At
+    /// accessibility text sizes a sheet always opens full height.
+    func studioSheet(_ fit: StudioSheetFit) -> some View {
+        modifier(StudioSheet(fit: fit))
+    }
+}
+
+private struct StudioSheet: ViewModifier {
+    let fit: StudioSheetFit
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        let sized = content
+            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : fit.detents)
+            .presentationDragIndicator(.visible)
+        if #available(iOS 26, *) {
+            sized
+        } else {
+            // Before Liquid Glass, the app's own background, as it was.
+            sized.presentationBackground(Theme.Palette.background)
+        }
+    }
+}
+
+// MARK: - Bottom bars
+
+extension View {
+    /// A custom bar along the bottom (a footnote, a Restore button). On
+    /// iOS 26 it's a `safeAreaBar`, so content scrolling under it gets the
+    /// system's scroll edge effect and stays readable; before that, a
+    /// `safeAreaInset` on the app's background.
+    func studioBottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        modifier(StudioBottomBar(bar: bar()))
+    }
+}
+
+private struct StudioBottomBar<Bar: View>: ViewModifier {
+    let bar: Bar
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.safeAreaBar(edge: .bottom) { bar }
+        } else {
+            content.safeAreaInset(edge: .bottom) {
+                bar.background(Theme.Palette.background)
+            }
+        }
     }
 }
 

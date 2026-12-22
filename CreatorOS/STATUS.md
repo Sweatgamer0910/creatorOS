@@ -21,11 +21,15 @@ Written December 11, 2026, and extended as prompts were built.
 - Prompt 44 is built: the design system matches DESIGN.md (Stage Track,
   section headers, New York for the creator's words, glass, row groups,
   quiet buttons and badges). Screens haven't been redesigned yet.
-- The native screens (Home, Ideas, Scripts, Pipeline, Coach and the Video
+- Prompt 45 is built: the app uses the system's Liquid Glass bars and
+  sheets instead of working around them. Coach is now **Growth**; tapping
+  the current tab again goes back to its root, then to the top.
+- The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
-- Nothing has been tapped through by hand in the Simulator. All checks so
-  far were builds, previews and scripted logic tests.
+- Tabs, the Video Room, the script editor and two sheets were tapped
+  through in the iOS 27.3 Simulator for prompt 45. Everything else was
+  checked with builds, previews and scripted logic tests.
 
 ---
 
@@ -337,6 +341,52 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   Room. 253 tests pass.
 - **Not checked here:** Reduce Transparency (no preview variant), VoiceOver
   by hand, iOS 17/18 (no simulators installed).
+
+### Liquid Glass chrome (prompt 45)
+
+- **Bars:** large titles on the five tab roots, inline on everything
+  pushed. No screen draws a background behind a bar; content scrolls under
+  the system bars and their scroll edge effect keeps titles readable.
+- **Tabs** (`Features/Tabs/TabRouter.swift`): each tab keeps its own
+  navigation path while you switch. Tapping the current tab again pops to
+  its root; tapping again scrolls it to the top. Screens that push with
+  `navigationDestination(item:)` use `tabDestination(item:)` so they pop
+  too. The tab bar shrinks while scrolling down on iOS 26
+  (`tabBarMinimizeBehavior(.onScrollDown)`).
+- **Growth:** the Coach tab is now "Growth" with
+  `chart.line.uptrend.xyaxis`. Its raw value is still `coach`, so saved
+  reminders and links still open it. The Analyst still lives inside it.
+- **Titles that name the thing:** the script editor's title becomes the
+  script's title, and the Video Room's the video's, once the header scrolls
+  under the bar (`DesignSystem/ScrollingTitle.swift`; works on iOS 17 too).
+- **Sheets:** every sheet uses `studioSheet(.half)` or `.full`
+  (`Studio.swift`): detents that fit the task, a drag indicator, full
+  height at accessibility text sizes, and the system's sheet background (a
+  solid app background before iOS 26). No sheet draws its own background.
+- **Confirmations** sit on the control that opened them (sign out, delete
+  account, delete reports, delete an idea or take, delete or close in
+  Channel Memory, restore a version). Deleting a Channel Memory entry from
+  the list now asks first; before, a swipe deleted it at once. The upload
+  offer after sign-in has no control, so it stays on the root.
+- **Toolbars:** the profile button is its own group, and Cancel and Edit in
+  the filming editors are split by `ToolbarSpacer` on iOS 26.
+- **Bottom bars:** the Beat Outline's footnote and Version History's
+  Restore button use `studioBottomBar`: `safeAreaBar` on iOS 26 (scroll
+  edge effect), `safeAreaInset` on the app background before.
+- **Checked in the iOS 27.3 Simulator:** large titles, glass tab bar
+  shrinking on scroll, pop to root on re-tap, scroll to top on re-tap, a
+  tab keeping its pushed editor and scroll position across a switch, both
+  title switches, the Beat Outline at half height and Settings at full
+  height. 258 tests pass (5 new for the tab router).
+- **Known gap:** re-tapping a tab scrolls to the top with the large title
+  still collapsed; a pull down (or a status bar tap) brings it back.
+  SwiftUI's programmatic scrolling stops at the collapsed position.
+  `ScrollPosition.scrollTo(edge: .top)` and a negative offset were tried
+  and behave the same.
+- **Not checked here:** Reduce Transparency and the Liquid Glass "Clear /
+  Tinted" setting (the Simulator tools can't switch them, so readability
+  at both ends is unverified by hand), VoiceOver by hand, iOS 17/18 (no
+  simulators installed).
 
 ---
 

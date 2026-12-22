@@ -52,7 +52,7 @@ struct ProposalEditorSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(trimmed != original || isSaving)

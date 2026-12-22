@@ -145,6 +145,8 @@ private struct MemoryExplainer: View {
 private struct MemoryList: View {
     @Bindable var model: ChannelMemoryModel
     @Binding var editing: MemoryEditorSheet.Mode?
+    /// The entry waiting for the creator to confirm its deletion.
+    @State private var pendingDelete: ChannelMemoryEntry?
 
     var body: some View {
         List {
@@ -161,16 +163,29 @@ private struct MemoryList: View {
                         } label: {
                             MemoryRow(entry: entry)
                         }
-                        .swipeActions {
-                            Button("Delete", role: .destructive) {
-                                Task { await model.delete(entry) }
+                        .swipeActions(allowsFullSwipe: false) {
+                            // No destructive role: that would animate the
+                            // row away before the creator has confirmed.
+                            Button {
+                                pendingDelete = entry
+                            } label: {
+                                Label("Delete", systemImage: "trash")
                             }
+                            .tint(Theme.Palette.danger)
                         }
                         .contextMenu {
                             Button("Edit", systemImage: "pencil") { editing = .edit(entry) }
                             Button("Delete", systemImage: "trash", role: .destructive) {
+                                pendingDelete = entry
+                            }
+                        }
+                        // On the entry it deletes, so the dialog points at it.
+                        .confirmationDialog("Delete this from Channel Memory?", isPresented: isConfirmingDelete(of: entry), titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) {
                                 Task { await model.delete(entry) }
                             }
+                        } message: {
+                            Text("The team stops using it right away.")
                         }
                     }
                 } header: {
@@ -182,6 +197,13 @@ private struct MemoryList: View {
         }
         .syncRefreshable { await model.load() }
         .sensoryFeedback(.impact(weight: .light), trigger: model.entries.count) { old, new in new < old }
+    }
+
+    private func isConfirmingDelete(of entry: ChannelMemoryEntry) -> Binding<Bool> {
+        Binding(
+            get: { pendingDelete?.id == entry.id },
+            set: { if !$0 { pendingDelete = nil } }
+        )
     }
 }
 

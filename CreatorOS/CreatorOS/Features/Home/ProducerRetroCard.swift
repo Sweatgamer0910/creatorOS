@@ -88,7 +88,7 @@ struct ProducerRetroSheet: View {
                 .padding(Theme.Space.base)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Theme.Palette.background)
+            .studioSheet(.full)
             .navigationTitle("The Producer asks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

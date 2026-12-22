@@ -38,17 +38,29 @@ private struct ScriptList: View {
     @Bindable var model: ScriptStudioModel
     @Environment(\.creatorAPI) private var api
     @State private var isPickingIdea = false
+    @Environment(\.tabContext) private var tabContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        List {
-            if let refreshError = model.refreshError {
-                InlineErrorBanner(message: refreshError) {
-                    Task { await model.load() }
+        ScrollViewReader { proxy in
+            List {
+                if let refreshError = model.refreshError {
+                    InlineErrorBanner(message: refreshError) {
+                        Task { await model.load() }
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                content
             }
-            content
+            // A second tap on the Scripts tab: back to the first script.
+            // (A List scrolls to a row by its data id.)
+            .onChange(of: tabContext.map { $0.router.scrollRequest(for: $0.tab) } ?? 0) {
+                guard let first = model.scripts.first else { return }
+                withAnimation(reduceMotion ? nil : Theme.Motion.premiumOut) {
+                    proxy.scrollTo(first.id, anchor: .top)
+                }
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Theme.Palette.background)
@@ -60,7 +72,7 @@ private struct ScriptList: View {
                 ScriptEditorView(script: script, onSaved: model.didSave)
             }
         }
-        .navigationDestination(item: $model.started) { script in
+        .tabDestination(item: $model.started) { script in
             ScriptEditorView(script: script, startsWriting: true, onSaved: model.didSave)
         }
         .toolbar {
@@ -208,7 +220,7 @@ struct SectionProgress: View {
     NavigationStack {
         ScriptStudioView()
             .navigationTitle("Scripts")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
     .preferredColorScheme(.dark)

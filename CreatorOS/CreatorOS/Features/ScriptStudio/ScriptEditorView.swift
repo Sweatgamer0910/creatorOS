@@ -55,6 +55,7 @@ private struct ScriptEditor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.base) {
                 ScriptEditorHeader(model: model)
+                    .scrollingTitleHeader()
 
                 if !writer.availability.isReady {
                     // In place of the Writer's controls; the editor itself
@@ -80,7 +81,7 @@ private struct ScriptEditor: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.Palette.background)
-        .navigationTitle("Script")
+        .scrollingNavigationTitle("Script", title: model.draft.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if model.focusedSection != nil {

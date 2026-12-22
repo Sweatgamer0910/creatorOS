@@ -2,8 +2,11 @@
 //  TabChrome.swift
 //  CreatorOS
 //
-//  The native chrome around each tab's page: a navigation bar with the tab
-//  title and the profile button that opens Settings.
+//  The native chrome around each tab's page: a navigation stack bound to
+//  the tab's path (TabRouter), a large title on the root, and the profile
+//  button that opens Settings. The bars are the system's own (Liquid
+//  Glass on iOS 26 and later): no custom backgrounds, and content scrolls
+//  under them.
 //
 
 import SwiftUI
@@ -11,20 +14,36 @@ import SwiftUI
 /// Wraps a tab's page in a navigation stack with the shared top bar.
 struct TabScreen<Page: View>: View {
     let tab: AppTab
+    let router: TabRouter
     let onShowProfile: () -> Void
     @ViewBuilder let page: Page
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        NavigationStack {
-            page
-                .navigationTitle(tab.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ProfileButton(action: onShowProfile)
+        NavigationStack(path: router.path(for: tab)) {
+            ScrollViewReader { proxy in
+                page
+                    .onChange(of: router.scrollRequest(for: tab)) {
+                        withAnimation(reduceMotion ? nil : Theme.Motion.premiumOut) {
+                            proxy.scrollTo(TabScrollTop.id, anchor: .topLeading)
+                        }
                     }
+            }
+            .navigationTitle(tab.title)
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                // The profile button is its own group: a screen's own
+                // actions (New Script, Add) do a different job.
+                if #available(iOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    ProfileButton(action: onShowProfile)
+                }
+            }
         }
+        .environment(\.tabContext, TabContext(tab: tab, router: router))
     }
 }
 
@@ -43,7 +62,7 @@ struct ProfileButton: View {
 }
 
 #Preview("Tab screen") {
-    TabScreen(tab: .ideas, onShowProfile: {}) {
+    TabScreen(tab: .ideas, router: TabRouter(), onShowProfile: {}) {
         EmptyStateView(
             systemImage: "lightbulb",
             title: "Ideas",

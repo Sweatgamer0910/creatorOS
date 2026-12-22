@@ -3,6 +3,8 @@
 //  CreatorOS
 //
 //  The app's five native tabs. ContentView maps each to its screen.
+//  Raw values are stable: reminders and links store them, so a renamed
+//  tab keeps its old raw value (Growth is still `coach`).
 //
 
 import Foundation
@@ -18,7 +20,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .ideas: "Ideas"
         case .scripts: "Scripts"
         case .pipeline: "Pipeline"
-        case .coach: "Coach"
+        case .coach: "Growth"
         }
     }
 
@@ -29,7 +31,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .ideas: "lightbulb"
         case .scripts: "doc.text"
         case .pipeline: "rectangle.split.3x1"
-        case .coach: "sparkles"
+        case .coach: "chart.line.uptrend.xyaxis"
         }
     }
 }

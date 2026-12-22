@@ -60,7 +60,6 @@ struct DueDateSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(title: String, current: Date?, onSave: @escaping (Date?) async throws -> Void) {
         self.title = title
@@ -105,7 +104,7 @@ struct DueDateSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.Palette.background)
+            .studioSheet(.half)
             .navigationTitle(current == nil ? "Set Due Date" : "Change Due Date")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -123,7 +122,6 @@ struct DueDateSheet: View {
                 }
             }
         }
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private func save(_ day: Date?) {

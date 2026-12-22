@@ -46,6 +46,11 @@ struct AccountSection: View {
                     Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
                 .foregroundStyle(Theme.Palette.text)
+                .confirmationDialog("Sign out of CreatorOS?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+                    Button("Sign Out", role: .destructive, action: signOut)
+                } message: {
+                    Text("Your account's copy on this iPhone is removed, including changes that haven't synced yet. What you made before signing in stays here.")
+                }
             }
             deleteButton
         } header: {
@@ -55,16 +60,6 @@ struct AccountSection: View {
         }
         .disabled(isWorking)
         .signInSheet(isPresented: $isShowingSignIn)
-        .confirmationDialog("Sign out of CreatorOS?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
-            Button("Sign Out", role: .destructive, action: signOut)
-        } message: {
-            Text("Your account's copy on this iPhone is removed, including changes that haven't synced yet. What you made before signing in stays here.")
-        }
-        .confirmationDialog("Delete your CreatorOS account?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Delete Account", role: .destructive, action: deleteAccount)
-        } message: {
-            Text("This permanently deletes your workspace: every idea, script, series and pipeline item, and disconnects YouTube. It can't be undone.")
-        }
         .alert("Couldn't delete your account", isPresented: isShowingError, presenting: errorMessage) { _ in
             Button("OK", role: .cancel) {}
         } message: { message in
@@ -89,6 +84,11 @@ struct AccountSection: View {
             }
         }
         .foregroundStyle(Theme.Palette.danger)
+        .confirmationDialog("Delete your CreatorOS account?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Delete Account", role: .destructive, action: deleteAccount)
+        } message: {
+            Text("This permanently deletes your workspace: every idea, script, series and pipeline item, and disconnects YouTube. It can't be undone.")
+        }
     }
 
     private var footer: String {
