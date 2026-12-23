@@ -33,6 +33,9 @@ protocol CreatorAPI: Sendable {
     func createScript(title: String, ideaID: Idea.ID?) async throws -> Script
     /// Saves every section and its completion state. Returns the stored script.
     func updateScript(_ script: Script) async throws -> Script
+    /// Deletes a script (DELETE /scripts/{id}, 204). Its room and card
+    /// stay; they just lose the link to it.
+    func deleteScript(id: Script.ID) async throws
 
     // Pipeline
     func listPipeline() async throws -> [ContentItem]
@@ -250,6 +253,21 @@ actor MockCreatorAPI: CreatorAPI {
         stored.updatedAt = .now
         scripts[index] = stored
         return stored
+    }
+
+    func deleteScript(id: Script.ID) async throws {
+        try await simulateNetwork()
+        guard let index = scripts.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        scripts.remove(at: index)
+        // The room and card stay, without the link.
+        for card in pipeline.indices where pipeline[card].scriptId == id {
+            pipeline[card].scriptId = nil
+        }
+        for room in rooms.indices where rooms[room].scriptID == id {
+            rooms[room].scriptID = nil
+        }
     }
 
     // MARK: Pipeline

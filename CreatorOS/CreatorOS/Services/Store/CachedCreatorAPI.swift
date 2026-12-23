@@ -133,6 +133,25 @@ final class CachedCreatorAPI: CreatorAPI {
         return stored
     }
 
+    /// Deletes here and queues the delete. Its card and room stay: each
+    /// loses the link, and that change is queued too, so they keep their
+    /// stage, due date and work whichever reaches the server first.
+    func deleteScript(id: Script.ID) async throws {
+        let id = store.resolve(id)
+        guard store.value(.script, id: id, as: Script.self) != nil else { throw CreatorAPIError.notFound }
+        for var card in store.values(.contentItem, as: ContentItem.self) where card.scriptId == id {
+            card.scriptId = nil
+            store.saveLocal(card, kind: .contentItem, id: card.id, isNew: false)
+        }
+        for var room in store.values(.room, as: VideoRoom.self) where room.scriptID == id {
+            room.scriptID = nil
+            room.updatedAt = .now
+            store.saveLocal(room, kind: .room, id: room.id, isNew: false)
+        }
+        store.deleteLocal(.script, id: id)
+        schedulePush()
+    }
+
     // MARK: Pipeline
 
     func listPipeline() async throws -> [ContentItem] {
@@ -598,7 +617,7 @@ final class CachedCreatorAPI: CreatorAPI {
 
         default:
             // Nothing the app can change locally maps here (series are
-            // read-only; scripts and cards aren't deleted on the phone).
+            // read-only; cards aren't deleted on the phone).
             store.clearPending(record)
         }
     }
@@ -607,10 +626,11 @@ final class CachedCreatorAPI: CreatorAPI {
         do {
             switch record.kind {
             case .idea: try await remote.deleteIdea(id: record.recordID)
+            case .script: try await remote.deleteScript(id: record.recordID)
             case .room: try await remote.deleteRoom(id: record.recordID)
             case .contribution: try await remote.deleteContribution(id: record.recordID)
             case .memory: try await remote.deleteMemoryEntry(id: record.recordID)
-            case .series, .script, .contentItem, .handoff: break
+            case .series, .contentItem, .handoff: break
             }
         } catch CreatorAPIError.notFound {
             // Already gone: that's what a delete wanted.

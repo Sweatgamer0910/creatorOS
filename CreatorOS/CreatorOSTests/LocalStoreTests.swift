@@ -299,6 +299,7 @@ nonisolated struct SwitchableRemote: CreatorAPI {
     func listScripts() async throws -> [Script] { try check(); return try await base.listScripts() }
     func getScript(id: Script.ID) async throws -> Script { try check(); return try await base.getScript(id: id) }
     func updateScript(_ script: Script) async throws -> Script { try check(); return try await base.updateScript(script) }
+    func deleteScript(id: Script.ID) async throws { try check(); log.add("deleteScript"); try await base.deleteScript(id: id) }
     func createScript(title: String, ideaID: Idea.ID?) async throws -> Script {
         try check(); log.add("createScript"); return try await base.createScript(title: title, ideaID: ideaID)
     }

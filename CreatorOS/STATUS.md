@@ -42,6 +42,10 @@ Written December 11, 2026, and extended as prompts were built.
   first-7-days comparison in words and two bars on one scale, then the
   captures chart, lessons one at a time, and links to the room and a new
   idea. The method sits behind "How This Is Worked Out".
+- Prompt 51 is built: Scripts is a library. It's grouped into Writing,
+  Ready and Filmed, searchable across every section with the matching
+  line shown, and sorted from a remembered menu. Each row has Open Room,
+  Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
 - The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -712,6 +716,82 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   - Scrubbing mid-drag, because the tool can't capture it. It's the same
     component as prompt 49.
   - Reduce Motion, Reduce Transparency, VoiceOver by ear, and iOS 17/18.
+
+### Scripts library (prompt 51)
+
+- **Rules** (`Services/Scripts/ScriptLibrary.swift`, pure and tested):
+  - **Groups:**
+    - **Filmed:** the script's card is in Editing or Published.
+    - **Ready:** at least one section has writing, and every section with
+      writing is marked complete. Empty sections don't hold it back.
+    - **Writing:** everything else.
+    - Empty groups are hidden, and the order is always Writing, Ready,
+      Filmed.
+  - **A script's card:** the card linked to the script, else its room's
+    card, else the card for the same idea. A script with no card shows at
+    Scripted on the Stage Track.
+  - **Sort:** Last Edited (newest first), Due Date (from the card, soonest
+    first, then undated by last edit), or Title. It's remembered in
+    `@AppStorage("scripts.sort")`.
+  - **Search:** titles and all four sections. Case, accents and width
+    don't matter. The text is folded once per load, so a keystroke is a
+    plain scan. A section match shows its section name and the matching
+    line, shortened around the match, with the match in full text color.
+- **Export** (`Services/Scripts/ScriptExport.swift`): plain text, and
+  Markdown (`# Title`, `## Hook`) as a `.md` file through `Transferable`,
+  with text as a fallback. Only the title and the sections that have
+  writing go out.
+- **The screen** (`ScriptStudioView`, `ScriptLibraryRow` and
+  `ScriptActions`):
+  - Each row has the title, the hook's first line in New York, a compact
+    Stage Track, the read time, and "Edited 2 hours ago".
+  - `.searchable`, with a search empty state, and a sort menu in the
+    toolbar.
+  - **Swipe:** leading is Room and Teleprompter. Trailing is Delete,
+    Duplicate and Share; Share opens a short sheet with Plain Text,
+    Markdown and Copy. Delete is tinted `danger` but doesn't use the
+    `.destructive` role, which would remove the row before you confirm.
+  - **Context menu:** the same actions in the same order, with Share as a
+    submenu (Plain Text, Markdown, Copy Text).
+  - Delete confirms with a dialog on the row. When there's a room, it
+    says the room and card stay.
+  - The old `ScriptRow` and `SectionProgress` moved to
+    `ScriptLibraryRow.swift` unchanged; the Video Room and the editor
+    still use them.
+- **Delete through every layer:** `deleteScript(id:)` is in the protocol,
+  the mock, live (`DELETE /scripts/{id}`, 204) and the cached store.
+  - Offline, the cached store hides the script and queues the delete. It
+    also clears the link on its card and room, and queues those updates.
+    The sync sends the delete (a 404 counts as done).
+  - A script made and deleted offline sends nothing.
+  - **Duplicate** creates "Title (Copy)" without the idea, so it doesn't
+    claim the same video, then saves the text and completion marks.
+- **For project Claude:** please confirm that `DELETE /scripts/{id}` sets
+  the card's `scriptId` and the room's `scriptID` to null rather than
+  deleting them. The app also sends the unlink itself, but the room PATCH
+  only changes the fields the server treats as editable.
+- **Checked:**
+  - The build has no new warnings. All 377 tests pass, and 29 of them are
+    new: groups, card links, sorts, search, excerpts, export, the mock and
+    offline delete, duplicate, and the live 204.
+  - Search timing test: 150 scripts the size PERF_SEED makes (about 2,500
+    words each). The worst keystroke, including the matching lines for a
+    screenful, is under 16 ms in a Debug build.
+  - Previews: loaded, empty, AX5, the rows (with a search match) and the
+    share sheet.
+  - Release PERF_SEED build in the iOS 27.3 Simulator on iPhone 17e:
+    - Typing "front of" across 150 scripts kept up with every character,
+      and each row showed its matching hook line.
+    - A query with no match shows the search empty state.
+    - The context menu and the Share submenu work.
+    - Delete asked first, then removed the row.
+    - The Title sort survived a relaunch.
+- **Not checked here:**
+  - The share sheet's targets, such as saving the `.md` file to Files.
+  - The swipe actions by finger.
+  - Duplicate in the Simulator (it's tested in code).
+  - Reduce Motion, Reduce Transparency and VoiceOver by ear, and iOS
+    17/18.
 
 ---
 

@@ -131,6 +131,10 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("PATCH", "scripts", script.id, body: script)
     }
 
+    func deleteScript(id: Script.ID) async throws {
+        _ = try await data("DELETE", ["scripts", id], body: nil)
+    }
+
     // MARK: Pipeline
 
     func listPipeline() async throws -> [ContentItem] {

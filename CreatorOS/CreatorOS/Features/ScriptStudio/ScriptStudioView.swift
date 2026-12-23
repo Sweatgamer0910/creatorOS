@@ -2,8 +2,11 @@
 //  ScriptStudioView.swift
 //  CreatorOS
 //
-//  The native Script Studio list, in the Scripts tab. The + button starts
-//  a script from an idea or a blank one (NewScriptMenu.swift).
+//  The Scripts tab as a library: Writing, Ready and Filmed (empty groups
+//  hidden), searchable across titles and all four sections, sorted from a
+//  toolbar menu (remembered). Rows swipe or long-press for Open Room,
+//  Teleprompter, Share, Duplicate and Delete. The + button starts a script
+//  from an idea or a blank one (NewScriptMenu.swift).
 //
 
 import SwiftUI
@@ -36,11 +39,18 @@ struct ScriptStudioView: View {
 
 private struct ScriptList: View {
     @Bindable var model: ScriptStudioModel
-    @Environment(\.creatorAPI) private var api
     @State private var isPickingIdea = false
+    @State private var query = ""
+    @State private var prompting: Script?
+    @State private var sharing: Script?
+    @AppStorage("scripts.sort") private var sort: ScriptLibrary.Sort = .lastEdited
     @Environment(\.tabContext) private var tabContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoom
+
+    private var sections: [ScriptLibrary.Section] {
+        model.library.sections(sortedBy: sort, matching: query)
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -52,19 +62,25 @@ private struct ScriptList: View {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
-                content
+                ScriptLibraryContent(
+                    model: model, sections: sections, query: query, zoom: zoom,
+                    handlers: handlers, onStart: { isPickingIdea = true }
+                )
             }
             // A second tap on the Scripts tab: back to the first script.
             // (A List scrolls to a row by its data id.)
             .onChange(of: tabContext.map { $0.router.scrollRequest(for: $0.tab) } ?? 0) {
-                guard let first = model.scripts.first else { return }
+                guard let first = sections.first?.items.first else { return }
                 withAnimation(reduceMotion ? nil : Theme.Motion.premiumOut) {
                     proxy.scrollTo(first.id, anchor: .top)
                 }
             }
         }
+        // A deleted or duplicated script slides out or in.
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.scripts.map(\.id))
         .scrollContentBackground(.hidden)
         .background(Theme.Palette.background)
+        .searchable(text: $query, prompt: "Titles and script text")
         .syncRefreshable { await model.load() }
         .task { await model.loadIfNeeded() }
         .navigationDestination(for: StandupDestination.self) { RoomScreen(destination: $0) }
@@ -77,15 +93,7 @@ private struct ScriptList: View {
         .tabDestination(item: $model.started) { script in
             ScriptEditorView(script: script, startsWriting: true, onSaved: model.didSave)
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NewScriptMenu(
-                    isStarting: model.isStarting,
-                    onFromIdea: { isPickingIdea = true },
-                    onBlank: startBlank
-                )
-            }
-        }
+        .toolbar { toolbar }
         .sheet(isPresented: $isPickingIdea) {
             IdeaPickerSheet(
                 ideas: model.ideasWithoutScript,
@@ -93,11 +101,44 @@ private struct ScriptList: View {
                 onBlank: startBlank
             )
         }
-        .alert("Couldn't start the script", isPresented: isShowingError, presenting: model.errorMessage) { _ in
+        .sheet(item: $sharing) { ScriptShareSheet(script: $0) }
+        .fullScreenCover(item: $prompting) { TeleprompterView(script: $0) }
+        .alert(model.errorTitle, isPresented: isShowingError, presenting: model.errorMessage) { _ in
             Button("OK", role: .cancel) {}
         } message: { message in
             Text(message)
         }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Picker("Sort By", selection: $sort.animation(Theme.Motion.standard(reduceMotion: reduceMotion))) {
+                    ForEach(ScriptLibrary.Sort.allCases) { Text($0.label).tag($0) }
+                }
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
+            }
+            .accessibilityLabel("Sort scripts")
+            .accessibilityValue(sort.label)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            NewScriptMenu(
+                isStarting: model.isStarting,
+                onFromIdea: { isPickingIdea = true },
+                onBlank: startBlank
+            )
+        }
+    }
+
+    private var handlers: ScriptActionHandlers {
+        ScriptActionHandlers(
+            onTeleprompter: { prompting = $0 },
+            onShare: { sharing = $0 },
+            onDuplicate: { script in Task { await model.duplicate(script) } },
+            onDelete: { script in Task { await model.delete(script) } }
+        )
     }
 
     private func startBlank() {
@@ -107,12 +148,23 @@ private struct ScriptList: View {
     private var isShowingError: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
+/// The list's rows for each phase: a skeleton, an error, an empty library,
+/// no search results, or the groups.
+private struct ScriptLibraryContent: View {
+    let model: ScriptStudioModel
+    let sections: [ScriptLibrary.Section]
+    let query: String
+    let zoom: Namespace.ID
+    let handlers: ScriptActionHandlers
+    let onStart: () -> Void
+    @Environment(\.creatorAPI) private var api
+
+    var body: some View {
         switch model.phase {
         case .loading:
-            SkeletonRows(SkeletonData.scripts) { ScriptRow(script: $0) }
+            SkeletonRows(SkeletonData.scripts) { ScriptLibraryRow(item: ScriptLibrary.Item(script: $0, card: nil, group: .writing)) }
                 .skeleton(cachedIn: .script)
         case .failed(let message):
             EmptyStateView(
@@ -129,91 +181,37 @@ private struct ScriptList: View {
                 title: "No scripts yet",
                 message: "Scripts are written in four parts: hook, intro, body and outro. Start one from an idea, or a blank one, and read it from the teleprompter when it's ready.",
                 actionTitle: "Start a Script",
-                action: { isPickingIdea = true }
+                action: onStart
             )
             .listRowBackground(Color.clear)
+        case .loaded where sections.isEmpty:
+            ContentUnavailableView.search(text: query)
+                .listRowBackground(Color.clear)
         case .loaded:
-            Section {
-                ForEach(model.scripts) { script in
-                    NavigationLink(value: ScriptRoute(id: script.id)) {
-                        ScriptRow(script: script)
+            ForEach(sections) { section in
+                Section {
+                    ForEach(section.items) { item in
+                        row(item)
                     }
-                    .zoomSource(id: ScriptRoute(id: script.id), in: zoom)
-                    .swipeActions(edge: .leading) {
-                        if let room = model.room(for: script) {
-                            NavigationLink(value: StandupDestination.room(id: room.id, title: room.title)) {
-                                Label("Room", systemImage: "door.left.hand.open")
-                            }
-                            .tint(Theme.Palette.surfaceRaised)
-                        }
+                } header: {
+                    Text(section.group.title)
+                        .accessibilityAddTraits(.isHeader)
+                } footer: {
+                    if section.id == sections.last?.id, isDeviceOnly(api) {
+                        Text("Saved on this iPhone. Sign in to edit your real scripts.")
                     }
-                    .contextMenu {
-                        if let room = model.room(for: script) {
-                            NavigationLink(value: StandupDestination.room(id: room.id, title: room.title)) {
-                                Label("Open Room", systemImage: "door.left.hand.open")
-                            }
-                        }
-                    }
-                }
-            } footer: {
-                if isDeviceOnly(api) {
-                    Text("Saved on this iPhone. Sign in to edit your real scripts.")
                 }
             }
         }
     }
 
-}
-
-/// Title, section progress and the read-time estimate.
-struct ScriptRow: View {
-    let script: Script
-    @Environment(\.localStore) private var store
-
-    private var isPending: Bool { store?.isPending(.script, id: script.id) == true }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text(script.title)
-                .font(Theme.Font.bodyLarge)
-                .foregroundStyle(Theme.Palette.text)
-
-            HStack(spacing: Theme.Space.sm) {
-                SectionProgress(script: script)
-                Text("\(script.completedSectionCount)/\(ScriptSection.allCases.count)")
-                    .font(Theme.Font.mono)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                Text("·")
-                    .foregroundStyle(Theme.Palette.textMuted)
-                Text(script.readTimeLabel)
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-            }
-            if isPending {
-                WaitingToSyncLabel()
-            }
+    private func row(_ item: ScriptLibrary.Item) -> some View {
+        NavigationLink(value: ScriptRoute(id: item.id)) {
+            ScriptLibraryRow(item: item, match: model.library.match(for: item.id, query: query), query: query)
         }
-        .padding(.vertical, Theme.Space.xs)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "\(script.title). \(script.completedSectionCount) of \(ScriptSection.allCases.count) sections complete. \(script.readTimeAccessibilityLabel).\(isPending ? " Waiting to sync." : "")"
-        )
-    }
-}
-
-/// Four small bars, one per section, filled teal when complete.
-struct SectionProgress: View {
-    let script: Script
-
-    var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            ForEach(ScriptSection.allCases) { section in
-                Capsule()
-                    .fill(script[keyPath: section.isComplete] ? Theme.Palette.teal : Theme.Palette.border)
-                    .frame(width: Theme.Space.md, height: Theme.Space.xs)
-            }
-        }
-        .accessibilityHidden(true)
+        .zoomSource(id: ScriptRoute(id: item.id), in: zoom)
+        .scriptActions(item.script, room: model.room(for: item.script), handlers: handlers)
+        .disabled(model.workingOn == item.id)
     }
 }
 
@@ -224,5 +222,25 @@ struct SectionProgress: View {
             .navigationBarTitleDisplayMode(.large)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Empty") {
+    NavigationStack {
+        ScriptStudioView()
+            .navigationTitle("Scripts")
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, scripts: []))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("AX5") {
+    NavigationStack {
+        ScriptStudioView()
+            .navigationTitle("Scripts")
+            .navigationBarTitleDisplayMode(.large)
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .dynamicTypeSize(.accessibility5)
     .preferredColorScheme(.dark)
 }

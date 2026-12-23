@@ -142,6 +142,7 @@ nonisolated private struct FailingMoveAPI: CreatorAPI {
     func listScripts() async throws -> [Script] { try await base.listScripts() }
     func getScript(id: Script.ID) async throws -> Script { try await base.getScript(id: id) }
     func updateScript(_ script: Script) async throws -> Script { try await base.updateScript(script) }
+    func deleteScript(id: Script.ID) async throws { try await base.deleteScript(id: id) }
     func createScript(title: String, ideaID: Idea.ID?) async throws -> Script {
         try await base.createScript(title: title, ideaID: ideaID)
     }
