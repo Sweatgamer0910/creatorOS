@@ -108,6 +108,8 @@ enum Theme {
         static let channelChartHeight: CGFloat = 240
         /// The marker on the capture being scrubbed.
         static let chartSelectedPoint: CGFloat = 90
+        /// One bar in a this-video-versus-your-average pair.
+        static let comparisonBar: CGFloat = 10
         /// The Analyst's chart of a video's captured views.
         static let captureChartHeight: CGFloat = 120
         /// Dots marking each real capture on that chart.
@@ -312,6 +314,10 @@ enum Theme {
         /// How long a load runs before its skeleton appears. Shorter loads
         /// show nothing, so a fast one never flashes (DESIGN.md rule 9).
         static let skeletonDelay: Duration = .milliseconds(200)
+
+        /// How long a saved item shows its done state before the next one
+        /// takes its place (the lesson pager).
+        static let doneHold: Duration = .milliseconds(1200)
 
         /// Respect Reduce Motion: pass the environment value in.
         static func standard(reduceMotion: Bool) -> Animation {

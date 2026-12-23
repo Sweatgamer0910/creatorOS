@@ -38,6 +38,10 @@ Written December 11, 2026, and extended as prompts were built.
 - Prompt 49 is built: channel detail, opened from Home's "Your Channel"
   and Growth's chart. Views, Subscribers or Videos over 7, 14 or 30 days
   of real captures, with scrubbing, publish days and a table.
+- Prompt 50 is built: the Analyst's read of a video leads with the
+  first-7-days comparison in words and two bars on one scale, then the
+  captures chart, lessons one at a time, and links to the room and a new
+  idea. The method sits behind "How This Is Worked Out".
 - The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -654,6 +658,60 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   - Frame rate with Instruments at 30 points. Thirty points render
     without visible delay in the preview, but that isn't a measurement.
   - Audio Graphs, Reduce Motion and Reduce Transparency, and iOS 17/18.
+
+### Video analysis, rebuilt (prompt 50)
+
+- **Words and placement** (`Services/Growth/VideoReadout.swift`, pure and
+  tested). `VideoComparison`'s math and minimums are unchanged.
+  - **The sentence:** "12,400 views in the first 7 days. Your last 10
+    averaged 9,800." Without an average it says how many earlier videos
+    have a day-7 number and that an average needs 3.
+  - **Bars:** both lengths on one scale (the longer fills the width).
+    Lengths only: no percentages, ratios or scores anywhere.
+  - **Likes and comments rows:** each one is compared, hidden (YouTube
+    hides it), the latest count "as of" its capture, or not reported yet.
+  - **The chart** uses prompt 49's `ChannelChart` and scrubbing.
+    `ChannelSeries.segmented` is now shared, so the line breaks at gaps of
+    more than two days here too.
+- **The screen** (`Features/Coach/VideoAnalysisView.swift`,
+  `VideoAnalysisSections.swift` and `LessonPager.swift`):
+  - The hero: the title, the publish date, and views with "as of".
+  - The comparison comes first, then the rows, then the chart.
+  - The lessons pager: "Lesson 1 of 3" with quiet previous and next, one
+    amber Save to Memory, and Edit and Skip as quiet buttons. A saved
+    lesson shows "Saved to Channel Memory", holds for
+    `Theme.Motion.doneHold`, then moves on. When every lesson has been
+    seen, a summary says how many were saved and offers New Lessons.
+  - The links: Open the Video Room (only when a room shares the video's
+    Pipeline card) and Start an Idea from This Video. The idea is saved to
+    Idea Lab with a note naming the source video.
+  - "How This Is Worked Out" opens a sheet with every fact the old method
+    notes had, plus the day-7 slack, the minimum of 3 and the 30-day
+    retention.
+  - Designed states:
+    - Too new: says the date its comparison appears.
+    - No day-7 capture.
+    - Hidden likes and comments.
+    - Gated lessons: no comparison yet, so nothing to learn from.
+    - No Apple Intelligence: `TeamUnavailableView`.
+    - One capture: no chart, just when it appears.
+- **Checked:**
+  - The build has no new warnings.
+  - 348 tests pass, including the Analyst honesty tests. 13 of them are
+    new: the sentence, the singular, no percent words, bars, rows and
+    chart points.
+  - Previews: loaded, too new without Apple Intelligence, hidden likes,
+    no day-7 capture, and AX5.
+  - In the iOS 27.3 Simulator on iPhone 17e, I tapped through Growth, a
+    video, Ask the Analyst, Save (the done state, then lesson 2), Skip
+    twice (the summary), the method sheet, and Start an Idea (saved, and
+    the sheet closes).
+- **Not checked here:**
+  - Open the Video Room in the app. No sample room shares a published
+    video's card, so the room link only shows in the Loaded preview.
+  - Scrubbing mid-drag, because the tool can't capture it. It's the same
+    component as prompt 49.
+  - Reduce Motion, Reduce Transparency, VoiceOver by ear, and iOS 17/18.
 
 ---
 

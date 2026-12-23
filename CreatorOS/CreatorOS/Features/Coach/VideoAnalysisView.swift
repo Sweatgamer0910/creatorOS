@@ -2,13 +2,13 @@
 //  VideoAnalysisView.swift
 //  CreatorOS
 //
-//  One published video with the Analyst: YouTube's own counts with their
-//  "as of" date, a same-age comparison with earlier videos in plain
-//  numbers, and lessons the creator can keep. No scores, and the only chart
-//  is YouTube's real captures.
+//  One published video with the Analyst (DESIGN.md rule 6): the hero, the
+//  first-7-days comparison in words with two bars on one scale, likes and
+//  comments as rows, the captures chart with scrubbing, lessons one at a
+//  time, and two links onward. The method sits behind one row. No scores,
+//  ratios or percentages, and the chart only draws YouTube's real captures.
 //
 
-import Charts
 import SwiftUI
 
 struct VideoAnalysisView: View {
@@ -33,6 +33,7 @@ struct VideoAnalysisView: View {
             if model == nil {
                 model = VideoAnalysisModel(video: video, all: all, api: api, engine: engine)
             }
+            await model?.loadRoom()
         }
     }
 }
@@ -40,26 +41,30 @@ struct VideoAnalysisView: View {
 private struct VideoAnalysisContent: View {
     @Bindable var model: VideoAnalysisModel
     @State private var editing: AnalystLesson?
+    @State private var openRoom: VideoRoom?
+    @State private var isStartingIdea = false
+    @State private var isShowingMethod = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.lg) {
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text(model.video.title)
-                        .font(Theme.Font.h1)
-                        .foregroundStyle(Theme.Palette.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Published \(model.video.publishedAt.formatted(date: .abbreviated, time: .omitted))")
-                        .font(Theme.Font.caption)
-                        .foregroundStyle(Theme.Palette.textMuted)
-                }
-                YouTubeCountsCard(model: model)
-                ComparisonCard(model: model)
-                LessonsSection(model: model, onEdit: { editing = $0 })
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                VideoHero(video: model.video)
+                ComparisonSection(model: model)
+                VideoCapturesSection(video: model.video)
+                LessonPager(model: model, onEdit: { editing = $0 })
+                VideoLinksSection(
+                    room: model.room,
+                    onOpenRoom: { openRoom = $0 },
+                    onStartIdea: { isStartingIdea = true },
+                    onShowMethod: { isShowingMethod = true }
+                )
             }
             .padding(Theme.Space.base)
         }
         .background(Theme.Palette.background)
+        .tabDestination(item: $openRoom) { room in
+            RoomScreen(destination: .room(id: room.id, title: room.title))
+        }
         .sheet(item: $editing) { lesson in
             ProposalEditorSheet(
                 navigationTitle: "Edit Lesson",
@@ -69,305 +74,107 @@ private struct VideoAnalysisContent: View {
                 lines: 3...10
             ) { try await model.save(lesson, editedText: $0) }
         }
+        .sheet(isPresented: $isStartingIdea) {
+            QuickIdeaSheet(
+                onSave: { await model.saveIdea($0) },
+                failureMessage: { model.errorMessage.take() },
+                placeholder: "What's the next video?",
+                footer: "Saved to Idea Lab, with a note that it started from \"\(model.video.title)\"."
+            )
+        }
+        .sheet(isPresented: $isShowingMethod) {
+            VideoMethodSheet(video: model.video)
+        }
         .alert("Couldn't save", isPresented: isShowingError, presenting: model.errorMessage) { _ in
             Button("OK", role: .cancel) {}
         } message: { Text($0) }
     }
 
+    /// Errors from the idea sheet show inside it, not as an alert behind it.
     private var isShowingError: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+        Binding(
+            get: { model.errorMessage != nil && !isStartingIdea },
+            set: { if !$0 { model.errorMessage = nil } }
+        )
     }
 }
 
-// MARK: - YouTube's numbers
-
-private struct YouTubeCountsCard: View {
-    let model: VideoAnalysisModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            SectionHeader("YouTube's Numbers")
-            if let latest = model.video.latest {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: Theme.Space.lg) { tiles(latest) }
-                    VStack(alignment: .leading, spacing: Theme.Space.md) { tiles(latest) }
-                }
-                Text("As of \(latest.capturedAt.formatted(date: .abbreviated, time: .shortened)), straight from YouTube. Nothing added or adjusted.")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                if model.history.count >= 2 {
-                    CapturesChart(captures: model.history)
-                    Text("Views at each of the \(model.history.count) captures, placed on the dates they were taken. Only real captures are drawn.")
-                        .font(Theme.Font.muted)
-                        .foregroundStyle(Theme.Palette.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } else {
-                Text("No captures yet. YouTube's counts show here after the first one.")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.textMuted)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
-    }
-
-    @ViewBuilder
-    private func tiles(_ capture: VideoCapture) -> some View {
-        ForEach(VideoMetric.allCases, id: \.self) { metric in
-            CountTile(label: metric.label, value: metric.value(in: capture))
-        }
+private extension Optional {
+    /// Reads the value once and clears it.
+    mutating func take() -> Wrapped? {
+        defer { self = nil }
+        return self
     }
 }
 
-/// YouTube's view counts on the dates they were captured. A dot marks
-/// each real capture; the line between them only joins those dots.
-private struct CapturesChart: View {
-    let captures: [VideoCapture]
+// MARK: - Previews
 
-    var body: some View {
-        Chart(captures, id: \.capturedAt) { capture in
-            LineMark(x: .value("Captured", capture.capturedAt), y: .value("Views", capture.viewCount))
-                .foregroundStyle(Theme.Palette.teal)
-                .lineStyle(StrokeStyle(lineWidth: Theme.Size.sparklineStroke, lineCap: .round))
-            PointMark(x: .value("Captured", capture.capturedAt), y: .value("Views", capture.viewCount))
-                .foregroundStyle(Theme.Palette.teal)
-                .symbolSize(Theme.Size.captureDot)
-        }
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) {
-                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) {
-                AxisGridLine().foregroundStyle(Theme.Palette.border)
-                AxisValueLabel()
-            }
-        }
-        .frame(height: Theme.Size.captureChartHeight)
-        .accessibilityElement()
-        .accessibilityLabel(summary)
+/// Previews only: videos for the designed states.
+private enum VideoAnalysisPreviewData {
+    /// A room linked to v11's Pipeline card, so the room link shows.
+    static let api = MockCreatorAPI(
+        latency: .zero,
+        rooms: SampleData.rooms + [VideoRoom(
+            id: "room-v11", title: "The $0 thumbnail workflow", stage: .published,
+            ideaID: nil, scriptID: nil, contentItemID: "c6",
+            brief: "", titleOptions: [], shotList: [], createdAt: .now, updatedAt: .now
+        )]
+    )
+
+    private static func capture(_ days: Int, from start: Date, views: Int, hidden: Bool) -> VideoCapture {
+        VideoCapture(
+            capturedAt: Calendar.current.date(byAdding: .day, value: days, to: start) ?? start,
+            viewCount: views,
+            likeCount: hidden ? nil : views / 25,
+            commentCount: hidden ? nil : views / 120
+        )
     }
 
-    private var summary: String {
-        guard let first = captures.first, let last = captures.last else { return "No captures." }
-        let date = { (d: Date) in d.formatted(date: .abbreviated, time: .omitted) }
-        return "Views at \(captures.count) captures, from \(first.viewCount.formatted()) on \(date(first.capturedAt)) to \(last.viewCount.formatted()) on \(date(last.capturedAt))."
-    }
+    /// Ten days old, likes and comments turned off.
+    static let hiddenLikes: PublishedVideo = {
+        let start = Calendar.current.date(byAdding: .day, value: -10, to: .now) ?? .now
+        return PublishedVideo(
+            id: "hidden", title: "Why I stopped using a teleprompter", publishedAt: start,
+            captures: (1...10).map { capture($0, from: start, views: 900 * $0, hidden: true) }
+        )
+    }()
+
+    /// Fourteen days old with no capture between day 4 and day 12.
+    static let noDaySeven: PublishedVideo = {
+        let start = Calendar.current.date(byAdding: .day, value: -14, to: .now) ?? .now
+        return PublishedVideo(
+            id: "gap", title: "One lens for a whole year", publishedAt: start,
+            captures: [1, 2, 3, 4, 12, 13].map { capture($0, from: start, views: 700 * $0, hidden: false) }
+        )
+    }()
 }
 
-private struct CountTile: View {
-    let label: String
-    /// Nil when YouTube hides it (likes or comments turned off).
-    let value: Int?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(value?.formatted() ?? "Hidden")
-                .font(value == nil ? Theme.Font.body : Theme.Font.metricSmall)
-                .foregroundStyle(value == nil ? Theme.Palette.textMuted : Theme.Palette.text)
-            Text(label)
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: - Comparison
-
-private struct ComparisonCard: View {
-    let model: VideoAnalysisModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            SectionHeader("First \(VideoComparison.windowDays) Days, Versus Your Earlier Videos")
-            if let ready = model.comparisonDate, ready > .now {
-                note("This video isn't \(VideoComparison.windowDays) days old yet. The comparison appears after \(ready.formatted(date: .abbreviated, time: .omitted)).")
-            } else if model.comparisons.isEmpty {
-                note("There's no capture from this video's day \(VideoComparison.windowDays), so there's nothing fair to compare.")
-            } else {
-                InsightBadge(kind: .fact, confidence: .high)
-                ForEach(model.comparisons, id: \.metric) { ComparisonRow(comparison: $0) }
-                note("Each video's count on day \(VideoComparison.windowDays), averaged over up to your last \(VideoComparison.previousCount). Simple math on YouTube's numbers; not a score.")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(Theme.Font.caption)
-            .foregroundStyle(Theme.Palette.textMuted)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-private struct ComparisonRow: View {
-    let comparison: MetricComparison
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text("\(comparison.metric.label): \(comparison.value.formatted())")
-                .font(Theme.Font.h3)
-                .foregroundStyle(Theme.Palette.text)
-            if let average = comparison.average, let difference = comparison.differenceText {
-                Text("Your average of the last \(comparison.comparedCount): \(average.formatted())")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                Text(difference)
-                    .font(Theme.Font.body)
-                    .foregroundStyle((comparison.difference ?? 0) > 0 ? Theme.Palette.teal : Theme.Palette.textMuted)
-            } else {
-                Text("Only \(comparison.comparedCount) earlier \(comparison.comparedCount == 1 ? "video has" : "videos have") this number at day \(VideoComparison.windowDays); an average needs \(VideoComparison.minimumCompared).")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: - Lessons
-
-private struct LessonsSection: View {
-    let model: VideoAnalysisModel
-    let onEdit: (AnalystLesson) -> Void
-
-    private var visible: [AnalystLesson] {
-        model.lessons.filter { model.state(of: $0) != .dismissed }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            AdaptiveHStack(spacing: Theme.Space.sm) {
-                TeammateGlyph(teammate: .analyst)
-                SectionHeader("Lessons from the Analyst")
-            }
-            if !model.availability.isReady {
-                TeamUnavailableView(availability: model.availability)
-            } else {
-                if let streaming = model.streaming {
-                    TeammatePresence(teammate: .analyst, activity: "reading the numbers")
-                    if !streaming.isEmpty { StreamingText(text: streaming) }
-                }
-                ForEach(visible) { lesson in
-                    LessonCard(
-                        lesson: lesson,
-                        state: model.state(of: lesson),
-                        isSample: model.usesSampleAnswers,
-                        onSave: { save(lesson) },
-                        onEdit: { onEdit(lesson) },
-                        onDismiss: { model.dismiss(lesson) }
-                    )
-                }
-                if let failure = model.failure {
-                    Label(failure, systemImage: "exclamationmark.triangle")
-                        .font(Theme.Font.caption)
-                        .foregroundStyle(Theme.Palette.textMuted)
-                }
-                if !model.canWriteLessons {
-                    Text("Lessons come once this video has a \(VideoComparison.windowDays)-day comparison to learn from.")
-                        .font(Theme.Font.caption)
-                        .foregroundStyle(Theme.Palette.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if !model.isWriting {
-                    Text("Written from the numbers above only. Keep the ones that ring true; they go to Channel Memory, where the team reads them.")
-                        .font(Theme.Font.caption)
-                        .foregroundStyle(Theme.Palette.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(model.lessons.isEmpty ? "Ask the Analyst for Lessons" : "New Lessons",
-                           systemImage: Teammate.analyst.systemImage,
-                           action: model.askForLessons)
-                        .buttonStyle(SecondaryButtonStyle())
-                }
-            }
-        }
-    }
-
-    private func save(_ lesson: AnalystLesson) {
-        Task {
-            do {
-                try await model.save(lesson)
-            } catch {
-                model.errorMessage = ChannelMemoryModel.message(for: error)
-            }
-        }
-    }
-}
-
-private struct LessonCard: View {
-    let lesson: AnalystLesson
-    let state: VideoAnalysisModel.LessonState
-    let isSample: Bool
-    let onSave: () -> Void
-    let onEdit: () -> Void
-    let onDismiss: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            AdaptiveHStack(spacing: Theme.Space.sm) {
-                InsightBadge(kind: lesson.kind, confidence: lesson.confidence)
-                if isSample {
-                    Text("Sample")
-                        .font(Theme.Font.eyebrow)
-                        .foregroundStyle(Theme.Palette.textMuted)
-                }
-            }
-            Text(lesson.text)
-                .font(Theme.Font.bodyLarge)
-                .foregroundStyle(Theme.Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
-            if !lesson.evidence.isEmpty {
-                Label(lesson.evidence.joined(separator: "\n"), systemImage: "chart.bar.doc.horizontal")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if state == .saved {
-                Label("Saved to Channel Memory", systemImage: "checkmark.circle")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.teal)
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.sm) { buttons }
-                    VStack(alignment: .leading, spacing: Theme.Space.sm) { buttons }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
-    }
-
-    @ViewBuilder
-    private var buttons: some View {
-        Button("Save to Memory", action: onSave)
-            .buttonStyle(PrimaryButtonStyle())
-        Button("Edit", action: onEdit)
-            .buttonStyle(SecondaryButtonStyle())
-        Button("Dismiss", action: onDismiss)
-            .buttonStyle(.creatorQuiet)
-    }
-}
-
-#Preview("Video analysis") {
+private func analysisPreview(_ video: PublishedVideo, engine: any TeamEngine = MockTeamEngine(wordDelay: .zero)) -> some View {
     NavigationStack {
-        VideoAnalysisView(video: SampleData.publishedVideos[1], all: SampleData.publishedVideos)
+        VideoAnalysisView(video: video, all: SampleData.publishedVideos.filter { $0.id != video.id } + [video])
     }
-    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
-    .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
+    .environment(\.creatorAPI, VideoAnalysisPreviewData.api)
+    .environment(\.teamEngine, engine)
     .preferredColorScheme(.dark)
 }
 
-#Preview("Too new, no engine") {
-    NavigationStack {
-        VideoAnalysisView(video: SampleData.publishedVideos[0], all: SampleData.publishedVideos)
-    }
-    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
-    .environment(\.teamEngine, UnavailableTeamEngine(availability: .appleIntelligenceOff))
-    .preferredColorScheme(.dark)
+#Preview("Loaded") {
+    analysisPreview(SampleData.publishedVideos[1])
+}
+
+#Preview("Too new, no Apple Intelligence") {
+    analysisPreview(SampleData.publishedVideos[0], engine: UnavailableTeamEngine(availability: .appleIntelligenceOff))
+}
+
+#Preview("Hidden likes") {
+    analysisPreview(VideoAnalysisPreviewData.hiddenLikes)
+}
+
+#Preview("No day-7 capture") {
+    analysisPreview(VideoAnalysisPreviewData.noDaySeven)
+}
+
+#Preview("AX5") {
+    analysisPreview(SampleData.publishedVideos[1])
+        .dynamicTypeSize(.accessibility5)
 }

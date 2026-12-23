@@ -112,15 +112,22 @@ nonisolated enum ChannelSeries {
         guard let window = window(history, range: range, calendar: calendar) else { return [] }
         let inRange = history
             .filter { window.contains($0.capturedAt) }
-            .sorted { $0.capturedAt < $1.capturedAt }
+            .map { (date: $0.capturedAt, value: metric.value(of: $0)) }
+        return segmented(inRange, calendar: calendar)
+    }
+
+    /// Any dated counts as points, oldest first, split into runs where two
+    /// are more than `longestDrawnGap` days apart. Shared with a video's
+    /// captures (VideoReadout).
+    static func segmented(_ values: [(date: Date, value: Int)], calendar: Calendar = .current) -> [Point] {
         var segment = 0
         var previous: Date?
-        return inRange.map { snapshot in
-            if let previous, dayCount(from: previous, to: snapshot.capturedAt, calendar: calendar) > longestDrawnGap {
+        return values.sorted { $0.date < $1.date }.map { item in
+            if let previous, dayCount(from: previous, to: item.date, calendar: calendar) > longestDrawnGap {
                 segment += 1
             }
-            previous = snapshot.capturedAt
-            return Point(date: snapshot.capturedAt, value: metric.value(of: snapshot), segment: segment)
+            previous = item.date
+            return Point(date: item.date, value: item.value, segment: segment)
         }
     }
 

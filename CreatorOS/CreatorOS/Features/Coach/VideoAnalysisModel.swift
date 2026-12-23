@@ -4,8 +4,8 @@
 //
 //  One published video, read by the Analyst: YouTube's counts as of their
 //  capture date, the same-age comparison with earlier videos (simple math,
-//  done by code), and up to three lessons the creator can keep in Channel
-//  Memory.
+//  done by code), up to three lessons the creator can keep in Channel
+//  Memory, the video's room if it has one, and an idea started from it.
 //
 
 import Foundation
@@ -27,6 +27,11 @@ final class VideoAnalysisModel {
     /// The lesson being written, while the Analyst works.
     private(set) var streaming: String?
     private(set) var failure: String?
+    /// The lesson saved most recently, so the pager can show it done and
+    /// move on, however it was saved (as written or edited).
+    private(set) var lastSaved: AnalystLesson.ID?
+    /// The Video Room linked to this video's Pipeline card, if any.
+    private(set) var room: VideoRoom?
     var errorMessage: String?
 
     private let all: [PublishedVideo]
@@ -58,6 +63,33 @@ final class VideoAnalysisModel {
     /// Too new for the comparison: when it'll be ready.
     var comparisonDate: Date? {
         comparisons.isEmpty ? VideoComparison.windowDate(for: video) : nil
+    }
+
+    /// Finds the video's room (rooms link to the same Pipeline card).
+    func loadRoom() async {
+        guard let card = video.contentItemID, room == nil else { return }
+        room = (try? await api.listRooms())?.first { $0.contentItemID == card }
+    }
+
+    /// "Start an idea from this video": saved to Idea Lab, with a note
+    /// saying which video it came from.
+    func saveIdea(_ title: String) async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        do {
+            _ = try await api.createIdea(NewIdea(title: trimmed, notes: ideaNote))
+            Haptics.success()
+            return true
+        } catch {
+            errorMessage = ChannelMemoryModel.message(for: error)
+            Haptics.error()
+            return false
+        }
+    }
+
+    /// The new idea's note: where it started.
+    var ideaNote: String {
+        "Started from \"\(video.title)\", published \(video.publishedAt.formatted(date: .abbreviated, time: .omitted))."
     }
 
     func state(of lesson: AnalystLesson) -> LessonState {
@@ -109,6 +141,7 @@ final class VideoAnalysisModel {
                 category: .lesson, text: text, source: .teammate(.analyst)
             ))
             states[lesson.id] = .saved
+            lastSaved = lesson.id
             Haptics.success()
         } catch {
             Haptics.error()

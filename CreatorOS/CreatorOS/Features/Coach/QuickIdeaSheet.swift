@@ -12,6 +12,8 @@ struct QuickIdeaSheet: View {
     let onSave: (String) async -> Bool
     /// Why the save failed, read once after a false.
     var failureMessage: () -> String? = { nil }
+    var placeholder = "What's the video?"
+    var footer = "Saved to Idea Lab. While a style is working, a similar next video is worth a try."
 
     @State private var title = ""
     @State private var isSaving = false
@@ -25,12 +27,12 @@ struct QuickIdeaSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What's the video?", text: $title, axis: .vertical)
+                    TextField(placeholder, text: $title, axis: .vertical)
                         .font(Theme.Font.writing)
                         .lineLimit(1...4)
                         .focused($isFocused)
                 } footer: {
-                    Text("Saved to Idea Lab. While a style is working, a similar next video is worth a try.")
+                    Text(footer)
                 }
                 if let error {
                     Section {
