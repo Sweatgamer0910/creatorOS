@@ -5,9 +5,9 @@
 //  Home's "Your Channel": subscribers and views side by side, each with a
 //  sparkline of the real captures only (none with fewer than two), the
 //  "as of" time, and the health score as a row with its InsightBadge.
-//  Tapping opens the channel's detail; until that screen exists (prompt
-//  49) it opens the Growth tab. Without a channel it's one row that
-//  connects it. Then Growth's top insight, if there is one.
+//  Tapping opens the channel's detail (ChannelDetailView). Without a
+//  channel it's one row that connects it. Then Growth's top insight, if
+//  there is one.
 //
 
 import SwiftUI
@@ -39,7 +39,7 @@ struct ChannelSection: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Opens Growth")
+                .accessibilityHint("Opens your channel's numbers")
             }
         }
     }

@@ -147,7 +147,7 @@ private struct HomeContent: View {
             notices
             TodaySection(model: standup, onShowAll: { push(.standup) })
             ReadyToFilmRow(status: model.buffer(target: bufferTarget))
-            HomeChannel(model: model, isSample: isDeviceOnly(api), onOpen: openGrowth)
+            HomeChannel(model: model, isSample: isDeviceOnly(api), onOpen: { push(.channel) })
             if let insight = GrowthAdvice.top(model.insights, marked: InsightProgressLog.log(for: store?.owner ?? .device).marked) {
                 TopInsight(insight: insight, onOpen: openGrowth)
             }
@@ -237,6 +237,8 @@ private struct HomeContent: View {
             BufferScreen(count: model.buffer(target:), isOnBreak: breakMode.isOnBreak)
         case .standup:
             StandupScreen(model: standup)
+        case .channel:
+            ChannelDetailView(dashboard: model.dashboard)
         }
     }
 
@@ -250,7 +252,7 @@ private struct HomeContent: View {
         }
     }
 
-    /// Channel detail arrives in prompt 49; until then, Growth.
+    /// Growth, from its top insight.
     private func openGrowth() {
         tabContext?.router.requestedTab = .coach
     }

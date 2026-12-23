@@ -71,15 +71,10 @@ nonisolated enum GrowthAdvice {
     /// view count), kind in its wording and never a cause. Nil with no
     /// captures at all.
     static func headline(history: [ChannelSnapshot]) -> String? {
-        guard let last = history.last else { return nil }
-        guard history.count >= 2, let first = history.first else {
-            return "YouTube has reported your channel once so far. A trend appears after a second day."
-        }
-        let change = last.viewCount - first.viewCount
-        let since = first.capturedAt.formatted(.dateTime.month(.wide).day())
-        if change > 0 { return "Views are up \(change.formatted()) since \(since)." }
-        if change < 0 { return "Views are down \((-change).formatted()) since \(since)." }
-        return "Views haven't changed since \(since)."
+        let points = history
+            .sorted { $0.capturedAt < $1.capturedAt }
+            .map { ChannelSeries.Point(date: $0.capturedAt, value: $0.viewCount, segment: 0) }
+        return ChannelSeries.sentence(points, metric: .views)
     }
 
     // MARK: Videos

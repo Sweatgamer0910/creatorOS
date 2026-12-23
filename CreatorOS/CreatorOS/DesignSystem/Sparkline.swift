@@ -25,11 +25,19 @@ struct Sparkline: View {
 
     /// Teal only when the trend is up (teal means positive in CreatorOS);
     /// otherwise quiet.
-    private var tint: Color {
+    private var tint: Color { Self.tint(values) }
+
+    /// Shared with channel detail's chart, so both read the same way.
+    static func tint(_ values: [Double]) -> Color {
         guard let first = values.first, let last = values.last, last > first else {
             return Theme.Palette.textMuted
         }
         return Theme.Palette.teal
+    }
+
+    /// The area under the line: the tint fading to nothing.
+    static func areaFill(_ tint: Color) -> LinearGradient {
+        LinearGradient(colors: [tint.opacity(Theme.Tint.chartArea), tint.opacity(0)], startPoint: .top, endPoint: .bottom)
     }
 
     private var floor: Double { values.min() ?? 0 }
@@ -42,13 +50,7 @@ struct Sparkline: View {
                     yStart: .value("Low", floor),
                     yEnd: .value("Value", value)
                 )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [tint.opacity(0.25), tint.opacity(0)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(Self.areaFill(tint))
                 .interpolationMethod(.monotone)
 
                 LineMark(x: .value("Point", index), y: .value("Value", value))

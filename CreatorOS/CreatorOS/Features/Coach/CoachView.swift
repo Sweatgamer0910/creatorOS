@@ -47,6 +47,8 @@ private struct CoachFeed: View {
     @State private var isAddingIdea = false
     /// A video opened outside the tab bar (previews).
     @State private var openedVideo: PublishedVideo?
+    /// Channel detail opened outside the tab bar (previews).
+    @State private var openedChannel: ChannelRoute?
 
     var body: some View {
         ScrollView {
@@ -64,6 +66,8 @@ private struct CoachFeed: View {
                 .zoomDestination(id: video, in: zoom)
         }
         .tabDestination(item: $openedVideo) { VideoAnalysisView(video: $0, all: model.videos) }
+        .navigationDestination(for: ChannelRoute.self) { _ in ChannelDetailView(dashboard: model.dashboard) }
+        .tabDestination(item: $openedChannel) { _ in ChannelDetailView(dashboard: model.dashboard) }
         .zoomNamespace(zoom)
         .sheet(item: $selected, onDismiss: runPendingStep) { insight in
             InsightDetailSheet(insight: insight, model: model) { pendingStep = $0 }
@@ -114,7 +118,7 @@ private struct CoachFeed: View {
 
     @ViewBuilder
     private var advice: some View {
-        GrowthLead(dashboard: model.dashboard, isSample: isDeviceOnly(api))
+        GrowthLead(dashboard: model.dashboard, isSample: isDeviceOnly(api), onOpen: openChannel)
         TryNextSection(
             advice: model.tryNext,
             hasInsights: !model.insights.isEmpty,
@@ -176,6 +180,14 @@ private struct CoachFeed: View {
         }
     }
 
+    private func openChannel() {
+        if let tabContext {
+            tabContext.router.paths[tabContext.tab, default: NavigationPath()].append(ChannelRoute.detail)
+        } else {
+            openedChannel = .detail
+        }
+    }
+
     private func takeError() -> String? {
         defer { model.errorMessage = nil }
         return model.errorMessage
@@ -187,6 +199,11 @@ private struct CoachFeed: View {
             set: { if !$0 { model.errorMessage = nil } }
         )
     }
+}
+
+/// Growth's way into channel detail.
+enum ChannelRoute: Hashable {
+    case detail
 }
 
 #Preview("Growth") {

@@ -13,17 +13,30 @@ import SwiftUI
 // MARK: - Lead
 
 /// One sentence code writes from the real captures, then the views chart
-/// in small form with a dot per capture. Prompt 49 makes it open channel
-/// detail.
+/// in small form with a dot per capture. With captures, tapping opens
+/// channel detail.
 struct GrowthLead: View {
     let dashboard: DashboardSnapshot?
     /// Signed out: the numbers are samples, and say so.
     let isSample: Bool
+    var onOpen: (() -> Void)?
 
     private var history: [ChannelSnapshot] { dashboard?.history ?? [] }
     private var views: [Double] { history.map { Double($0.viewCount) } }
 
     var body: some View {
+        if let onOpen, !history.isEmpty {
+            Button(action: onOpen) {
+                lead.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens your channel's numbers")
+        } else {
+            lead
+        }
+    }
+
+    private var lead: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             Text(GrowthAdvice.headline(history: history) ?? Self.noCaptures)
                 .font(Theme.Font.h2)
@@ -37,10 +50,18 @@ struct GrowthLead: View {
                 )
             }
             if let latest = history.last {
-                // One Text, so it wraps as a sentence at large sizes.
-                Text("Views as of \(latest.capturedAt.formatted(date: .abbreviated, time: .shortened))\(isSample ? " · Sample" : "")")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+                    // One Text, so it wraps as a sentence at large sizes.
+                    Text("Views as of \(latest.capturedAt.formatted(date: .abbreviated, time: .shortened))\(isSample ? " · Sample" : "")")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if onOpen != nil {
+                        Image(systemName: "chevron.right")
+                            .fontWeight(.semibold)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -63,6 +63,8 @@ enum Theme {
         /// A Pipeline column that isn't a drop target. Solid `surface`
         /// under Reduce Transparency.
         static let columnFill: Double = 0.4
+        /// The top of a trend chart's area fill (it fades to nothing).
+        static let chartArea: Double = 0.25
     }
 
     // MARK: Spacing (design-tokens.ts `spacing`)
@@ -102,6 +104,10 @@ enum Theme {
         static let sparklineStroke: CGFloat = 2
         /// The dot on each capture, as a Charts symbol size (area).
         static let sparklinePoint: CGFloat = 16
+        /// Channel detail's full chart.
+        static let channelChartHeight: CGFloat = 240
+        /// The marker on the capture being scrubbed.
+        static let chartSelectedPoint: CGFloat = 90
         /// The Analyst's chart of a video's captured views.
         static let captureChartHeight: CGFloat = 120
         /// Dots marking each real capture on that chart.

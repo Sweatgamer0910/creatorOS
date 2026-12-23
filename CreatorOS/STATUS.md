@@ -35,6 +35,9 @@ Written December 11, 2026, and extended as prompts were built.
   One sentence from real captures, then Try Next (best supported first),
   each insight opening a detail with one real next step, and progress
   (Trying, Done, Not for Me) kept on this iPhone.
+- Prompt 49 is built: channel detail, opened from Home's "Your Channel"
+  and Growth's chart. Views, Subscribers or Videos over 7, 14 or 30 days
+  of real captures, with scrubbing, publish days and a table.
 - The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -593,6 +596,64 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   - VoiceOver, Reduce Motion and Reduce Transparency in the Simulator,
     and iOS 17/18.
   - There's no error preview, because no failing mock API exists.
+
+### Channel detail (prompt 49)
+
+- **Rules** (`Services/Growth/ChannelSeries.swift`, pure and tested):
+  - **Ranges:** 7 days always. 14 only with a capture more than 7 days
+    before the latest, and 30 only with one more than 14 days before. They
+    count back from the latest capture, not from today. There's never 90
+    days or a year: YouTube's policy means older data isn't kept.
+  - **Gaps:** points are oldest first. The line breaks when two captures
+    are more than two days apart, so one missing day is drawn across and
+    three or more aren't.
+  - **The sentence:** the first and last capture in the range, e.g. "Views
+    are up 6,220 since December 16.", "Subscribers are down 11…" or
+    "Published videos haven't changed since…". It never gives a cause.
+    Growth's lead sentence now uses the same code.
+- **The screen** (`Features/Growth/ChannelDetailView.swift`,
+  `ChannelChart.swift`, `ChannelDetailModel.swift`):
+  - Metric and range pickers. The range picker only shows when there's
+    more than one range to offer.
+  - The value in large type with its "as of" time, then the sentence,
+    then the chart. The chart uses the sparkline's line, colors and
+    gradient (now shared from `Sparkline`), with a dot on every capture,
+    y-axis labels and about four dates (two at accessibility sizes).
+  - **Scrubbing** (`chartXSelection`): a rule and a larger dot snap to the
+    nearest capture, the header shows that capture, and there's one
+    `.selection` haptic per new point. Letting go returns to the latest.
+  - **Publish days** from `listPublishedVideos` sit along the bottom of the
+    plot as small marks. Tapping one shows "Published on this day,
+    December 19" with the titles, and each title opens the Analyst's read
+    of that video.
+  - **The table** (toolbar button): each capture, newest first, with its
+    change from the one before.
+  - **Accessibility:** `accessibilityChartDescriptor` for Audio Graphs, a
+    summary label on the chart, and VoiceOver can reach each point (date
+    and value) and each publish mark.
+  - **One capture:** the number, its "as of" time, and when the trend
+    appears. No chart.
+  - **No captures:** a teaching empty state.
+- **Wiring:** Home's channel rows push `HomeRoute.channel`. Growth's lead
+  is a button with a chevron that pushes `ChannelRoute.detail`.
+  `MockCreatorAPI` takes an optional `dashboard` for previews.
+- **Checked:**
+  - The build has no new warnings, and 335 tests pass (22 new: ranges,
+    gaps, the sentence rising, falling, flat and over a range, the
+    summary, scrubbing and publish days).
+  - Previews: 7 days, 30 days with gaps (line breaks shown), one capture,
+    AX5 (dates were overlapping; fixed), and the chart alone.
+  - In the iOS 27.3 Simulator on iPhone 17e: Home's channel row and
+    Growth's chart both open it. Every point shows in the accessibility
+    tree with its date and value. A publish mark lists the video, which
+    opens its read. The table shows each capture. A bug where the chart's
+    label hid the publish mark's label is fixed.
+- **Not checked here:**
+  - Scrubbing by finger in the Simulator. The tool can't capture the
+    screen mid-drag; the snapping rule is tested.
+  - Frame rate with Instruments at 30 points. Thirty points render
+    without visible delay in the preview, but that isn't a measurement.
+  - Audio Graphs, Reduce Motion and Reduce Transparency, and iOS 17/18.
 
 ---
 

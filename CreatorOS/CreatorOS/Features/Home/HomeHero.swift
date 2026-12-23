@@ -21,6 +21,8 @@ enum HomeRoute: Hashable {
     case buffer
     /// Every standup row.
     case standup
+    /// The channel's numbers in full.
+    case channel
 }
 
 struct HomeHero: View {

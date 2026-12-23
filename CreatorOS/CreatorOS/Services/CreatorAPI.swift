@@ -139,10 +139,13 @@ actor MockCreatorAPI: CreatorAPI {
     /// no dashboard title or history, no insights or published videos, and
     /// an "Insufficient Data" health score.
     private let hasChannel: Bool
+    /// The channel's captures; the sample week unless a preview passes its own.
+    private let dashboard: DashboardSnapshot
 
     /// Pass `.zero` latency for previews and tests, `ideas: []` or
     /// `memory: []` to see empty states, and `hasChannel: false` for an
-    /// account without YouTube connected.
+    /// account without YouTube connected. `dashboard` replaces the sample
+    /// captures (a month with gaps, a single capture).
     init(
         latency: Duration = .milliseconds(350),
         ideas: [Idea] = SampleData.ideas,
@@ -150,8 +153,10 @@ actor MockCreatorAPI: CreatorAPI {
         hasChannel: Bool = true,
         scripts: [Script] = SampleData.scripts,
         pipeline: [ContentItem] = SampleData.pipeline,
-        rooms: [VideoRoom] = SampleData.rooms
+        rooms: [VideoRoom] = SampleData.rooms,
+        dashboard: DashboardSnapshot = SampleData.dashboard
     ) {
+        self.dashboard = dashboard
         self.latency = latency
         self.hasChannel = hasChannel
         self.ideas = ideas
@@ -311,7 +316,7 @@ actor MockCreatorAPI: CreatorAPI {
 
     func dashboardSnapshot() async throws -> DashboardSnapshot {
         try await simulateNetwork()
-        return hasChannel ? SampleData.dashboard : DashboardSnapshot(channelTitle: nil, history: [])
+        return hasChannel ? dashboard : DashboardSnapshot(channelTitle: nil, history: [])
     }
 
     func coachInsights() async throws -> [CoachInsight] {
