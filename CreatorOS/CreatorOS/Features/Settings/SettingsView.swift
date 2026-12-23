@@ -82,10 +82,6 @@ struct SettingsView: View {
                 Text("To get due-date reminders, allow notifications for CreatorOS in the iPhone Settings app.")
             }
         }
-        .sensoryFeedback(.selection, trigger: isAppLockEnabled)
-        .sensoryFeedback(.selection, trigger: usesReminders)
-        .sensoryFeedback(.selection, trigger: usesPrivateCloud)
-        .sensoryFeedback(.selection, trigger: breakMode.until)
     }
 
     /// Break mode: pause reminders and the Producer's nudges for a while.

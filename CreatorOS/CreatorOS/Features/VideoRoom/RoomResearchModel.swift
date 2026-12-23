@@ -275,6 +275,9 @@ final class RoomResearchModel {
         room = optimistic
         do {
             room = try await desk.moveStage(of: current, to: stage, api: api)
+            // The stage changed for real (DESIGN.md: a stage change is
+            // `.selection`), so the haptic follows the save, not the tap.
+            Haptics.selection()
         } catch {
             room = current
             errorMessage = ChannelMemoryModel.message(for: error)

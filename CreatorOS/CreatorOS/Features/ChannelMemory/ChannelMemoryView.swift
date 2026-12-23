@@ -73,9 +73,10 @@ private struct ChannelMemoryContent: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("Loading Channel Memory")
+            List {
+                SkeletonRows(SkeletonData.memory) { MemoryRow(entry: $0) }
+                    .skeleton(cachedIn: .memory)
+            }
         case .failed(let message):
             EmptyStateView(
                 systemImage: "exclamationmark.icloud",
@@ -196,7 +197,6 @@ private struct MemoryList: View {
             }
         }
         .syncRefreshable { await model.load() }
-        .sensoryFeedback(.impact(weight: .light), trigger: model.entries.count) { old, new in new < old }
     }
 
     private func isConfirmingDelete(of entry: ChannelMemoryEntry) -> Binding<Bool> {

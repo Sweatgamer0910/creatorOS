@@ -81,7 +81,7 @@ struct LockShieldRoot: View {
                     failureMessage: lock.failureMessage,
                     onUnlock: { Task { await lock.unlock() } }
                 )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.04)))
+                .transition(.opacity)
             }
         }
         // Cover instantly (the app switcher snapshot must never catch the

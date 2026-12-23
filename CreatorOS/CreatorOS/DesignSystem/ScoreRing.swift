@@ -15,6 +15,7 @@ struct ScoreRing: View {
     let tint: Color
     var diameter: CGFloat = Theme.Size.scoreRing
     var lineWidth: CGFloat = Theme.Size.scoreRingStroke
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -26,6 +27,9 @@ struct ScoreRing: View {
                 .rotationEffect(.degrees(-90))
             Text(score.map(String.init) ?? "–")
                 .font(Theme.Font.metric)
+                // Rolls to a new score when the caller animates the change
+                // (Home does); a cross-fade under Reduce Motion.
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(score ?? 0)))
                 .foregroundStyle(Theme.Palette.text)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)

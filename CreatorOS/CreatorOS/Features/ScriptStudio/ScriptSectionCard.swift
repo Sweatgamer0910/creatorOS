@@ -54,7 +54,7 @@ struct ScriptSectionCard: View {
         }
         .cardSurface()
         .sensoryFeedback(trigger: isComplete) { _, nowComplete in
-            nowComplete ? .success : .selection
+            nowComplete ? .success : nil
         }
     }
 

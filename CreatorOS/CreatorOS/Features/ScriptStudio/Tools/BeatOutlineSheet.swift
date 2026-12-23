@@ -51,7 +51,6 @@ struct BeatOutlineSheet: View {
                     .padding(Theme.Space.base)
             }
         }
-        .sensoryFeedback(.selection, trigger: editor.draft)
     }
 
     @ViewBuilder

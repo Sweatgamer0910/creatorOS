@@ -50,7 +50,6 @@ struct ContributionCard: View {
     var onEdit: () -> Void = {}
     var onDismiss: () -> Void = {}
 
-    @State private var editTaps = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isProposed: Bool { contribution.status == .proposed }
@@ -71,7 +70,7 @@ struct ContributionCard: View {
                     acceptTitle: acceptTitle,
                     allowsEdit: allowsEdit,
                     onAccept: onAccept,
-                    onEdit: { editTaps += 1; onEdit() },
+                    onEdit: onEdit,
                     onDismiss: onDismiss
                 )
                 .transition(.opacity)
@@ -87,11 +86,9 @@ struct ContributionCard: View {
         .sensoryFeedback(trigger: contribution.status) { _, status in
             switch status {
             case .accepted, .edited: .success
-            case .dismissed: .impact(weight: .light)
-            case .proposed: nil
+            case .dismissed, .proposed: nil
             }
         }
-        .sensoryFeedback(.selection, trigger: editTaps)
         .accessibilityElement(children: .contain)
     }
 }

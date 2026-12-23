@@ -19,9 +19,15 @@ struct StandupCard: View {
             opening
             switch model.phase {
             case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: Theme.Size.minTapTarget)
-                    .accessibilityLabel("Loading today's standup")
+                // Rows are counted from the cached Pipeline and rooms.
+                VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                    Text(SkeletonData.longLine).font(Theme.Font.bodyLarge)
+                    Text(SkeletonData.shortLine).font(Theme.Font.caption)
+                    Text(SkeletonData.line).font(Theme.Font.bodyLarge)
+                    Text(SkeletonData.shortLine).font(Theme.Font.caption)
+                }
+                .foregroundStyle(Theme.Palette.text)
+                .skeleton(cachedIn: .contentItem, .room, label: "Loading today's standup")
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle")
                     .font(Theme.Font.caption)

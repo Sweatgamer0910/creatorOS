@@ -93,9 +93,6 @@ enum Theme {
     enum Size {
         /// Height of the load progress bar under the navigation bar.
         static let progressBar: CGFloat = 2.5
-        /// How far below the centered logo the launch spinner sits. The logo
-        /// is placed by the iOS launch screen, so this is measured from it.
-        static let launchSpinnerOffset: CGFloat = 84
         /// Max width for centered explanatory text, so lines stay readable.
         static let readableText: CGFloat = 320
         /// Smallest tappable area for any control (Apple HIG).
@@ -298,6 +295,10 @@ enum Theme {
         static let breathe: Double = 1.4
         /// The lowest opacity the Reduce Motion fade reaches.
         static let breatheFloor: Double = 0.55
+
+        /// How long a load runs before its skeleton appears. Shorter loads
+        /// show nothing, so a fast one never flashes (DESIGN.md rule 9).
+        static let skeletonDelay: Duration = .milliseconds(200)
 
         /// Respect Reduce Motion: pass the environment value in.
         static func standard(reduceMotion: Bool) -> Animation {

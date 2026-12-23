@@ -12,6 +12,7 @@ struct HealthScoreCard: View {
     let health: HealthScore
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// "Insufficient Data" has no meaningful number, so the ring stays empty.
     private var hasScore: Bool { health.label != .insufficientData }
@@ -25,6 +26,8 @@ struct HealthScoreCard: View {
                 : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.base))
             layout {
                 ScoreRing(score: hasScore ? health.score : nil, tint: health.label.tint)
+                    // A refreshed score rolls to its new value.
+                    .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: health.score)
                 VStack(alignment: .leading, spacing: Theme.Space.sm) {
                     Text(health.label.rawValue)
                         .font(Theme.Font.h2)

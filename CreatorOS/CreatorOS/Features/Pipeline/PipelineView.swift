@@ -40,6 +40,7 @@ struct PipelineView: View {
 
 private struct PipelineBoard: View {
     @Bindable var model: PipelineModel
+    @Namespace private var zoom
     @State private var editingIdea: Idea?
     @State private var editingDate: DueDateTarget?
 
@@ -55,11 +56,14 @@ private struct PipelineBoard: View {
                 case .script(let id):
                     if let script = model.script(id: id) {
                         ScriptEditorView(script: script, onSaved: model.didSave)
+                            .zoomDestination(id: route, in: zoom)
                     }
                 case .room(let destination):
                     RoomScreen(destination: destination)
+                        .zoomDestination(id: route, in: zoom)
                 }
             }
+            .zoomNamespace(zoom)
             .sheet(item: $editingIdea) { idea in
                 IdeaEditorSheet(
                     idea: idea,
@@ -81,9 +85,8 @@ private struct PipelineBoard: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("Loading your pipeline")
+            PipelineSkeleton()
+                .skeleton(cachedIn: .contentItem)
         case .failed(let message):
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",
@@ -134,6 +137,39 @@ private struct PipelineBoard: View {
     }
 }
 
+// MARK: - Loading
+
+/// The board in outline: the first column with a few cards, the next one
+/// peeking in, as the loaded board pages.
+private struct PipelineSkeleton: View {
+    var body: some View {
+        GeometryReader { proxy in
+            HStack(alignment: .top, spacing: Theme.Space.md) {
+                column(cards: 3)
+                    .frame(width: proxy.size.width - Theme.Space.xxxl - Theme.Space.base)
+                column(cards: 2)
+            }
+            .padding(.horizontal, Theme.Space.base)
+            .frame(height: proxy.size.height, alignment: .top)
+        }
+    }
+
+    private func column(cards: Int) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            Text(SkeletonData.shortLine)
+                .font(Theme.Font.caption)
+            ForEach(0..<cards, id: \.self) { _ in
+                SkeletonCard(lines: 1)
+            }
+        }
+        .foregroundStyle(Theme.Palette.text)
+        .padding(Theme.Space.md)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.xl).fill(Theme.Palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.xl).strokeBorder(Theme.Palette.border))
+    }
+}
+
 // MARK: - Column
 
 private struct PipelineColumn: View {
@@ -160,6 +196,7 @@ private struct PipelineColumn: View {
                 Text(items.count.formatted())
                     .font(Theme.Font.mono)
                     .foregroundStyle(Theme.Palette.textMuted)
+                    .numericChange(Double(items.count))
                     .accessibilityLabel("\(items.count) \(items.count == 1 ? "video" : "videos")")
             }
             .accessibilityElement(children: .combine)

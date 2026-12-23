@@ -40,10 +40,12 @@ struct PipelineCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardSurface(padding: Theme.Space.md)
+        // The card is what the room or script zooms out of.
+        .modifier(CardZoomSources(routes: zoomRoutes))
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Theme.Radius.lg))
         .onDrag {
             // Pick-up: a light tap, then the card's id travels as text.
-            Haptics.impact()
+            Haptics.impact(.light)
             return NSItemProvider(object: item.id as NSString)
         }
         .contextMenu { moveMenu }
@@ -105,6 +107,13 @@ struct PipelineCard: View {
         }
     }
 
+    private var zoomRoutes: [PipelineRoute] {
+        var routes: [PipelineRoute] = []
+        if let roomDestination { routes.append(.room(roomDestination)) }
+        if let script = model.script(for: item) { routes.append(.script(script.id)) }
+        return routes
+    }
+
     // MARK: Moving
 
     private var otherStages: [PipelineStatus] {
@@ -135,6 +144,17 @@ struct PipelineCard: View {
 }
 
 /// "Due in 3 days · Thu, Dec 14"; overdue in danger, as everywhere.
+/// One zoom source per place the card opens (its room, its script).
+private struct CardZoomSources: ViewModifier {
+    let routes: [PipelineRoute]
+
+    func body(content: Content) -> some View {
+        routes.reduce(AnyView(content)) { view, route in
+            AnyView(view.zoomSource(id: route))
+        }
+    }
+}
+
 private struct DueLine: View {
     let due: Date
     let isPublished: Bool

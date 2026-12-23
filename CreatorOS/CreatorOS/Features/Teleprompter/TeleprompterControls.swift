@@ -55,7 +55,6 @@ struct TeleprompterControls: View {
             .accessibilityLabel("Mirror text")
             .accessibilityAddTraits(isMirrored ? .isSelected : [])
             .accessibilityHint("Flips the text for use with a teleprompter mirror")
-            .sensoryFeedback(.selection, trigger: isMirrored)
         }
     }
 

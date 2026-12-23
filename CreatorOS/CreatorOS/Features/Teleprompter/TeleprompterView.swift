@@ -61,7 +61,6 @@ struct TeleprompterView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.isPlaying)
         .onChange(of: model.isPlaying, initial: true) { _, isPlaying in
             // Keep the screen on while reading; give the setting back after.
             UIApplication.shared.isIdleTimerDisabled = isPlaying

@@ -95,7 +95,6 @@ struct TakeCheckView: View {
         let time = CMTime(seconds: max(0, seconds - Theme.TakeCheck.seekLeadIn), preferredTimescale: 600)
         player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
         player.play()
-        Haptics.selection()
     }
 
     private var errorBinding: Binding<Bool> {

@@ -57,7 +57,8 @@ struct SignInView: View {
     private var errorBanner: some View {
         if let message = model.errorMessage {
             SignInErrorBanner(message: message)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                // Something failed: no slide, the message fades in.
+                .transition(.opacity)
         }
     }
 

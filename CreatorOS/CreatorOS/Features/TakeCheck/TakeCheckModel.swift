@@ -170,7 +170,6 @@ final class TakeCheckModel {
 
     func toggleBest(_ section: ScriptSection) {
         library.setBest(!isBest(section), take: currentTake, for: section)
-        Haptics.selection()
     }
 
     // MARK: Sending

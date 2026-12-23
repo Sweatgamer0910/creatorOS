@@ -38,6 +38,7 @@ private struct IdeaList: View {
     @State private var editing: Idea?
     @State private var researching: Idea?
     @State private var pendingDelete: Idea?
+    @Namespace private var zoom
     @FocusState private var isCaptureFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -72,6 +73,7 @@ private struct IdeaList: View {
         .animation(reduceMotion ? nil : Theme.Motion.snappy, value: model.ideas)
         .tabDestination(item: $researching) { idea in
             RoomResearchView(idea: idea)
+                .zoomDestination(id: idea.id, in: zoom)
         }
         .tabDestination(item: $model.openedScript) { opened in
             ScriptEditorView(script: opened.script, startsWriting: opened.isNew, onSaved: { _ in })
@@ -95,10 +97,10 @@ private struct IdeaList: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-                .accessibilityLabel("Loading ideas")
+            // One row holding the outline, so VoiceOver hears "Loading"
+            // once rather than once per placeholder.
+            SkeletonRows(SkeletonData.ideas) { IdeaRow(idea: $0, seriesLabel: nil) }
+                .skeleton(cachedIn: .idea)
         case .failed(let message):
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",
@@ -128,6 +130,7 @@ private struct IdeaList: View {
                 } label: {
                     IdeaRow(idea: idea, seriesLabel: model.seriesLabel(for: idea))
                 }
+                .zoomSource(id: idea.id, in: zoom)
                 .swipeActions(edge: .leading) {
                     Button {
                         researching = idea

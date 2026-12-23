@@ -33,6 +33,7 @@ struct CoachView: View {
 private struct CoachFeed: View {
     @Bindable var model: CoachModel
     @Environment(\.creatorAPI) private var api
+    @Namespace private var zoom
 
     var body: some View {
         ScrollView {
@@ -47,16 +48,21 @@ private struct CoachFeed: View {
         .task { await model.loadIfNeeded() }
         .navigationDestination(for: PublishedVideo.self) { video in
             VideoAnalysisView(video: video, all: model.videos)
+                .zoomDestination(id: video, in: zoom)
         }
+        .zoomNamespace(zoom)
     }
 
     @ViewBuilder
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity, minHeight: Theme.Size.readableText)
-                .accessibilityLabel("Loading insights")
+            // Insights come from the channel and are never cached. The
+            // outline cards carry no trend, so no chart is drawn.
+            VStack(spacing: Theme.Space.base) {
+                ForEach(SkeletonData.insights) { InsightCard(insight: $0) }
+            }
+            .skeleton(label: "Loading insights")
         case .failed(let message):
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",
@@ -151,6 +157,7 @@ private struct PublishedVideosSection: View {
                 VStack(spacing: 0) {
                     ForEach(videos.prefix(VideoComparison.previousCount)) { video in
                         NavigationLink(value: video) { PublishedVideoRow(video: video) }
+                            .zoomSource(id: video)
                             .buttonStyle(.plain)
                         if video.id != videos.prefix(VideoComparison.previousCount).last?.id {
                             Divider().overlay(Theme.Palette.border)

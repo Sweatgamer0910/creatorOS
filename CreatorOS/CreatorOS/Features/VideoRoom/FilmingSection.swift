@@ -253,7 +253,7 @@ private struct ChecklistRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: item.isDone)
+        .sensoryFeedback(trigger: item.isDone) { _, isDone in isDone ? .success : nil }
         .accessibilityValue(item.isDone ? "Done" : "Not done")
         .accessibilityAddTraits(item.isDone ? [.isSelected] : [])
     }

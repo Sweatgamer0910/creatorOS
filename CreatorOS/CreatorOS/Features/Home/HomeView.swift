@@ -93,9 +93,14 @@ private struct HomeContent: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity, minHeight: Theme.Size.readableText)
-                .accessibilityLabel("Loading your channel")
+            // The standup, Ready to Film and Next Up, in outline. Home's
+            // own work comes from the local store, so it's usually cached.
+            VStack(spacing: Theme.Space.base) {
+                SkeletonCard(lines: 5)
+                SkeletonCard(lines: 2)
+                SkeletonCard(lines: 2)
+            }
+            .skeleton(cachedIn: .contentItem)
         case .failed(let message):
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",
@@ -142,9 +147,10 @@ private struct HomeContent: View {
             case .notConnected:
                 ConnectChannelCard.home
             case .unknown where model.isLoadingChannel:
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: Theme.Size.minTapTarget)
-                    .accessibilityLabel("Loading your channel's numbers")
+                // Channel numbers are never cached. No chart in the
+                // outline: a placeholder trend could be read as real.
+                SkeletonCard(lines: 3)
+                    .skeleton(label: "Loading your channel's numbers")
             case .unknown:
                 Text("Your channel's numbers couldn't load. Pull to refresh to try again.")
                     .font(Theme.Font.caption)

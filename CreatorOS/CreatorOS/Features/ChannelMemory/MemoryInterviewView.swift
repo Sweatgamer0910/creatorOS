@@ -156,7 +156,6 @@ private struct InterviewQuestionScreen: View {
         .padding(Theme.Space.lg)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.question.id)
         .onAppear { isFocused = true }
-        .sensoryFeedback(.selection, trigger: model.question.id)
     }
 }
 

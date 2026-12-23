@@ -43,8 +43,6 @@ struct FilmingTopBar: View {
             ) { showsScript.toggle() }
             .disabled(!hasScript)
         }
-        .sensoryFeedback(.selection, trigger: showsGrid)
-        .sensoryFeedback(.selection, trigger: showsScript)
     }
 }
 

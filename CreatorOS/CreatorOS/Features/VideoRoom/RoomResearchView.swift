@@ -87,9 +87,8 @@ private struct RoomResearchContent: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("Loading the video's room")
+            RoomSkeleton()
+                .skeleton(cachedIn: .room, label: "Loading the video's room")
         case .failed(let message):
             EmptyStateView(
                 systemImage: "exclamationmark.icloud",
@@ -137,6 +136,28 @@ private struct RoomResearchContent: View {
 
     private var isShowingError: Binding<Bool> {
         Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+    }
+}
+
+/// The room in outline: the header (title and Stage Track, all `border`
+/// while redacted) and the brief, notes and script sections.
+private struct RoomSkeleton: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                VStack(alignment: .leading, spacing: Theme.Space.md) {
+                    Text(SkeletonData.line)
+                        .font(Theme.Font.h1)
+                        .foregroundStyle(Theme.Palette.text)
+                    StageTrack(stage: .idea)
+                }
+                SkeletonCard(lines: 4)
+                SkeletonCard(lines: 3)
+                SkeletonCard(lines: 2)
+            }
+            .padding(Theme.Space.base)
+        }
+        .scrollDisabled(true)
     }
 }
 

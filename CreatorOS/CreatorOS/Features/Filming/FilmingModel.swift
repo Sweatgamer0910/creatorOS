@@ -282,13 +282,11 @@ final class FilmingModel {
         isRecording = true
         recordingStartedAt = .now
         hint = nil
-        Haptics.impact(.medium)
         await engine.startRecording(to: url)
     }
 
     func stopRecording() async {
         guard isRecording else { return }
-        Haptics.impact(.medium)
         await engine.stopRecording()
         // `recordingFinished` saves the take when the file is closed.
     }

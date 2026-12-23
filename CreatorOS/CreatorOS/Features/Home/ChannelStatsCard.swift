@@ -74,10 +74,12 @@ private struct StatRow: View {
                 Text(latest.map(Self.format) ?? "–")
                     .font(Theme.Font.metricSmall)
                     .foregroundStyle(Theme.Palette.text)
+                    .numericChange(latest ?? 0)
                 if let change {
                     Text(change.formatted(.number.sign(strategy: .always(includingZero: false)).notation(.compactName)))
                         .font(Theme.Font.mono)
                         .foregroundStyle(change > 0 ? Theme.Palette.teal : Theme.Palette.textMuted)
+                        .numericChange(change)
                 }
             }
             // Numbers and chart split the row evenly, so all three charts

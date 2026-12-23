@@ -41,6 +41,8 @@ struct StageTrack: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// In a loading skeleton every segment is `border`, so no stage shows.
+    @Environment(\.redactionReasons) private var redaction
 
     private static let stages = PipelineStatus.allCases
     private var position: Int { (Self.stages.firstIndex(of: stage) ?? 0) + 1 }
@@ -79,7 +81,7 @@ struct StageTrack: View {
         HStack(spacing: Theme.StageTrack.gap) {
             ForEach(Self.stages) { each in
                 Capsule()
-                    .fill(Self.color(for: each, current: stage))
+                    .fill(redaction.isEmpty ? Self.color(for: each, current: stage) : Theme.Palette.border)
                     .frame(height: height)
             }
         }
@@ -119,7 +121,6 @@ private struct InteractiveTrack: View {
                 StageName(stage: stage)
             }
         }
-        .sensoryFeedback(.selection, trigger: stage)
     }
 
     private func segments(named: Bool) -> some View {

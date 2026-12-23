@@ -73,6 +73,7 @@ struct ReadyToFilmCard: View {
             Text("\(status.readyCount)")
                 .font(Theme.Font.display.monospacedDigit())
                 .foregroundStyle(Theme.Palette.text)
+                .numericChange(Double(status.readyCount))
             Text("of \(status.target) ready")
                 .font(Theme.Font.bodyLarge)
                 .foregroundStyle(Theme.Palette.textMuted)

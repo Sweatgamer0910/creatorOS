@@ -11,12 +11,12 @@ import UIKit
 
 @MainActor
 enum Haptics {
-    /// A card moved to a new pipeline stage, a toggle flipped.
+    /// A video changed stage (after the move saved), or a chart scrubbed to a new point.
     static func selection() {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    /// Something saved or completed (idea created, script section marked done).
+    /// Something saved, accepted or done, once it really is.
     static func success() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
@@ -26,7 +26,7 @@ enum Haptics {
         UINotificationFeedbackGenerator().notificationOccurred(.error)
     }
 
-    /// Drag pick-up / drop.
+    /// A card lifted for dragging (`.light`). Nothing else uses it.
     static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
         UIImpactFeedbackGenerator(style: style).impactOccurred()
     }

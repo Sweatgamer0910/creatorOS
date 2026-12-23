@@ -13,9 +13,6 @@ import SwiftUI
 /// same logo, same position), then fades away once the first page is ready.
 struct LaunchOverlay: View {
     let isLeaving: Bool
-    let reduceMotion: Bool
-
-    @State private var showsSpinner = false
 
     var body: some View {
         ZStack {
@@ -23,26 +20,13 @@ struct LaunchOverlay: View {
 
             // Same image and size as the launch screen (Info.plist >
             // UILaunchScreen), centered on the full screen like it is there.
+            // It only fades away: no zoom, and no spinner (a slow screen
+            // shows its own skeleton once this is gone).
             Image("LaunchLogo")
-                .scaleEffect(isLeaving && !reduceMotion ? 1.12 : 1)
                 .accessibilityLabel("CreatorOS")
-
-            // Only appears if loading takes a moment, so fast launches stay clean.
-            ProgressView()
-                .tint(Theme.Palette.textMuted)
-                .offset(y: Theme.Size.launchSpinnerOffset)
-                .opacity(showsSpinner && !isLeaving ? 1 : 0)
-                .accessibilityLabel("Loading")
-                .accessibilityHidden(!showsSpinner)
         }
         .ignoresSafeArea()
         .opacity(isLeaving ? 0 : 1)
-        .task {
-            try? await Task.sleep(for: .seconds(1.5))
-            withAnimation(.easeIn(duration: Theme.Motion.slow)) {
-                showsSpinner = true
-            }
-        }
     }
 }
 
@@ -130,7 +114,7 @@ struct LoadProgressBar: View {
 }
 
 #Preview("Launch overlay") {
-    LaunchOverlay(isLeaving: false, reduceMotion: false)
+    LaunchOverlay(isLeaving: false)
         .preferredColorScheme(.dark)
 }
 

@@ -56,7 +56,6 @@ struct FirstRunView: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: step)
         // Plain sign-in here: the interview is offered on its own page.
         .sheet(isPresented: $isShowingSignIn) {
             SignInView()

@@ -146,7 +146,7 @@ private struct TakeSectionCard: View {
             }
             .accessibilityLabel("Best take for the \(result.section.title.lowercased())")
             .accessibilityAddTraits(isBest ? .isSelected : [])
-            .sensoryFeedback(.selection, trigger: isBest)
+            .sensoryFeedback(trigger: isBest) { _, isBest in isBest ? .success : nil }
         }
     }
 

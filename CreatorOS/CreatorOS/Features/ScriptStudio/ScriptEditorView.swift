@@ -215,6 +215,7 @@ private struct ScriptEditorHeader: View {
                 Text("\(model.draft.readTimeLabel) · \(model.draft.totalWordCount) words")
                     .font(Theme.Font.body)
                     .foregroundStyle(Theme.Palette.text)
+                    .numericChange(Double(model.draft.totalWordCount))
                     .accessibilityLabel("\(model.draft.readTimeAccessibilityLabel), \(model.draft.totalWordCount) words")
                 Text("Estimate based on about 150 words per minute.")
                     .font(Theme.Font.caption)
@@ -226,6 +227,7 @@ private struct ScriptEditorHeader: View {
                 Text("\(model.draft.completedSectionCount) of \(ScriptSection.allCases.count) complete")
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
+                    .numericChange(Double(model.draft.completedSectionCount))
                 Spacer(minLength: 0)
                 SaveStatusView(state: model.saveState) {
                     Task { await model.saveNow() }

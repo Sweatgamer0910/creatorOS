@@ -41,10 +41,9 @@ struct ContentView: View {
                 }
             }
             .minimizesTabBarOnScroll()
-            .sensoryFeedback(.selection, trigger: selectedTab)
 
             if launchPhase != .gone {
-                LaunchOverlay(isLeaving: launchPhase == .leaving, reduceMotion: reduceMotion)
+                LaunchOverlay(isLeaving: launchPhase == .leaving)
                     .allowsHitTesting(launchPhase == .showing)
             }
         }

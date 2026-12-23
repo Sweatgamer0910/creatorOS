@@ -40,6 +40,7 @@ private struct ScriptList: View {
     @State private var isPickingIdea = false
     @Environment(\.tabContext) private var tabContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var zoom
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -70,6 +71,7 @@ private struct ScriptList: View {
         .navigationDestination(for: ScriptRoute.self) { route in
             if let script = model.script(id: route.id) {
                 ScriptEditorView(script: script, onSaved: model.didSave)
+                    .zoomDestination(id: route, in: zoom)
             }
         }
         .tabDestination(item: $model.started) { script in
@@ -110,10 +112,8 @@ private struct ScriptList: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-                .accessibilityLabel("Loading scripts")
+            SkeletonRows(SkeletonData.scripts) { ScriptRow(script: $0) }
+                .skeleton(cachedIn: .script)
         case .failed(let message):
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",
@@ -138,6 +138,7 @@ private struct ScriptList: View {
                     NavigationLink(value: ScriptRoute(id: script.id)) {
                         ScriptRow(script: script)
                     }
+                    .zoomSource(id: ScriptRoute(id: script.id), in: zoom)
                     .swipeActions(edge: .leading) {
                         if let room = model.room(for: script) {
                             NavigationLink(value: StandupDestination.room(id: room.id, title: room.title)) {

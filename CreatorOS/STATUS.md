@@ -24,6 +24,10 @@ Written December 11, 2026, and extended as prompts were built.
 - Prompt 45 is built: the app uses the system's Liquid Glass bars and
   sheets instead of working around them. Coach is now **Growth**; tapping
   the current tab again goes back to its root, then to the top.
+- Prompt 46 is built: loading shows a skeleton of the real layout (never
+  for cached data), videos, scripts and rooms zoom open from their row on
+  iOS 18+, numbers roll when they refresh, and every haptic matches the
+  table in DESIGN.md.
 - The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -387,6 +391,55 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   Tinted" setting (the Simulator tools can't switch them, so readability
   at both ends is unverified by hand), VoiceOver by hand, iOS 17/18 (no
   simulators installed).
+
+### Loading, transitions and haptics (prompt 46)
+
+- **Skeletons** (`DesignSystem/Skeleton.swift`): `.skeleton(cachedIn:)`
+  redacts the screen's real layout filled with `SkeletonData`. It shows
+  only after 200 ms (`Theme.Motion.skeletonDelay`), and never when the
+  local store already holds that kind, so cached launches show nothing.
+  No shimmer or pulse, so Reduce Motion needs nothing extra; it fades in.
+  VoiceOver hears one "Loading" element. Used on Home (and its channel
+  numbers and standup), Ideas, Scripts, Pipeline, Growth, the Video Room
+  and Channel Memory. Placeholders hold no digits, no real titles, no due
+  dates or links, and no chart: `SkeletonCard` stands in for cards with
+  charts or scores, and the Stage Track draws all `border` while
+  redacted. The launch overlay's spinner is gone.
+- **Spinners left on purpose:** buttons that are working (save, sign in,
+  delete account, the interview), and work in progress inside a tool:
+  Take Check's transcribing, the camera starting, Match My Style reading
+  past scripts, Version History, and "Measuring…" on a thumbnail.
+- **Zoom** (`DesignSystem/Motion.swift`): `zoomSource` / `zoomDestination`
+  wrap `matchedTransitionSource` and `.navigationTransition(.zoom)` on
+  iOS 18+; a normal push on iOS 17 and under Reduce Motion. Used for an
+  idea's room (Ideas), a script (Scripts), a Pipeline card's room or
+  script, and a published video (Growth).
+- **Numbers:** `numericChange` (numeric text, a cross-fade under Reduce
+  Motion) on Home's channel stats, the health score, Ready to Film's
+  count, Pipeline column counts and the script's word and section counts.
+- **Haptics now follow the table:**
+  - `.selection` only for a stage change, after the move saves (the
+    room's Stage Track used to buzz on the tap, and again on a revert).
+  - `.success` when something is really saved, accepted or done: a script
+    section or checklist item marked done, a best take marked, a take
+    saved. Undoing those is silent.
+  - `.impact(.light)` only when a Pipeline card is lifted to drag.
+  - Removed: tab switches, Settings toggles, interview and first-run
+    steps, teleprompter play and mirror, filming grid and script
+    toggles, record start and stop, seeking a take, beat reordering, a
+    dismissed contribution, and the Edit tap on a contribution.
+  - No chart can be scrubbed yet, so that row of the table isn't used.
+- **Decorative motion removed:** the launch logo's zoom, the lock
+  shield's scale, and the sign-in error sliding in (it fades in now).
+- **Checked:** build with no new warnings, 265 tests pass (7 new for the
+  skeleton rules and placeholder content), the skeleton preview, and in
+  the iOS 27.3 Simulator a launch with cached data (no spinner, no
+  skeleton), Growth, and the zoom from a published video and from a
+  Pipeline card.
+- **Not checked here:** Reduce Motion in the Simulator (the tools can't
+  switch it; the code paths fall back to a push and cross-fades),
+  haptics on a real iPhone (the Simulator has none), a slow uncached
+  launch on a signed-in account, and iOS 17/18.
 
 ---
 
