@@ -131,19 +131,19 @@ nonisolated struct AuthClient: Sendable {
         }
     }
 
-    /// Who the token belongs to (GET /api/v1/me), so the app can tell
-    /// whether the cached account data on this iPhone is theirs.
-    func currentUserID(token: String) async throws -> String {
+    /// Who the token belongs to (GET /api/v1/me): the id, so the app can
+    /// tell whether the cached account data on this iPhone is theirs, and
+    /// the name for Home's greeting (nil when the account has none).
+    func currentUser(token: String) async throws -> CurrentUser {
         struct Me: Decodable {
-            struct User: Decodable { let id: String }
-            let user: User
+            let user: CurrentUser
         }
         let url = AppConfig.apiBaseURL.appending(path: "me")
         let (data, http) = try await send(url: url, method: "GET", body: nil, token: token)
         switch http.statusCode {
         case 200..<300:
             guard let me = try? JSONDecoder().decode(Me.self, from: data) else { throw AuthError.unexpectedResponse }
-            return me.user.id
+            return me.user
         case 401: throw AuthError.sessionExpired
         default: throw AuthError.server
         }
@@ -233,4 +233,10 @@ nonisolated enum AuthError: LocalizedError, Equatable {
             "Something went wrong signing in. Try again."
         }
     }
+}
+
+/// The signed-in person, from GET /me's `user`. Other keys are ignored.
+nonisolated struct CurrentUser: Decodable, Hashable, Sendable {
+    let id: String
+    let name: String?
 }

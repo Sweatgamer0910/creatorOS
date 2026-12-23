@@ -117,6 +117,23 @@ extension TeamDesk {
         return script
     }
 
+    /// "Start Script" for a Pipeline card with no room (Home's hero).
+    /// Through its idea when it has one; otherwise a script linked to the
+    /// card alone.
+    func startScript(forCard card: ContentItem, api: any CreatorAPI) async throws -> Script {
+        if let ideaID = card.ideaId,
+           let idea = try? await api.listIdeas().first(where: { $0.id == resolvedID(ideaID, in: api) }) {
+            return try await startScript(for: idea, api: api)
+        }
+        if let id = card.scriptId, let existing = try? await api.getScript(id: id) {
+            return existing
+        }
+        let script = try await api.createScript(title: card.title, ideaID: nil)
+        await link(card, ideaID: nil, script: script, api: api)
+        changeCount += 1
+        return script
+    }
+
     /// "Blank script" in the Scripts tab: no idea, card or room.
     func startBlankScript(api: any CreatorAPI) async throws -> Script {
         let script = try await api.createScript(title: Self.blankScriptTitle, ideaID: nil)

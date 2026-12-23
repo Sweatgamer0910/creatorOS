@@ -14,6 +14,9 @@ struct ScriptEditorView: View {
     let script: Script
     /// True for a script that was just started: the hook gets the cursor.
     var startsWriting = false
+    /// The section that gets the cursor when `startsWriting` (Home's
+    /// "Finish the Intro" opens at the intro).
+    var startSection: ScriptSection = .hook
     let onSaved: (Script) -> Void
 
     @Environment(\.creatorAPI) private var api
@@ -25,7 +28,7 @@ struct ScriptEditorView: View {
     var body: some View {
         Group {
             if let model, let writer, let tools {
-                ScriptEditor(model: model, writer: writer, tools: tools, startsWriting: startsWriting)
+                ScriptEditor(model: model, writer: writer, tools: tools, startsWriting: startsWriting, startSection: startSection)
             } else {
                 Theme.Palette.background.ignoresSafeArea()
             }
@@ -46,38 +49,49 @@ private struct ScriptEditor: View {
     @Bindable var writer: WriterModel
     @Bindable var tools: ScriptToolsModel
     let startsWriting: Bool
+    let startSection: ScriptSection
 
     @State private var isShowingTeleprompter = false
     @State private var openTool: ScriptTool?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.base) {
-                ScriptEditorHeader(model: model)
-                    .scrollingTitleHeader()
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.base) {
+                    ScriptEditorHeader(model: model)
+                        .scrollingTitleHeader()
 
-                if !writer.availability.isReady {
-                    // In place of the Writer's controls; the editor itself
-                    // works exactly the same.
-                    TeamUnavailableView(availability: writer.availability, onRetry: writer.refreshAvailability)
-                }
+                    if !writer.availability.isReady {
+                        // In place of the Writer's controls; the editor itself
+                        // works exactly the same.
+                        TeamUnavailableView(availability: writer.availability, onRetry: writer.refreshAvailability)
+                    }
 
-                ForEach(ScriptSection.allCases) { section in
-                    sectionWithMargin(section)
-                }
+                    ForEach(ScriptSection.allCases) { section in
+                        sectionWithMargin(section)
+                            .id(section)
+                    }
 
-                Button {
-                    isShowingTeleprompter = true
-                } label: {
-                    Label("Start Teleprompter", systemImage: "play.rectangle")
-                        .frame(maxWidth: .infinity)
+                    Button {
+                        isShowingTeleprompter = true
+                    } label: {
+                        Label("Start Teleprompter", systemImage: "play.rectangle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.creatorPrimary)
+                    .disabled(model.draft.readableSections.isEmpty)
+                    .padding(.top, Theme.Space.sm)
                 }
-                .buttonStyle(.creatorPrimary)
-                .disabled(model.draft.readableSections.isEmpty)
-                .padding(.top, Theme.Space.sm)
+                .padding(Theme.Space.base)
             }
-            .padding(Theme.Space.base)
+            .onAppear {
+                // Opened to finish a later section (Home's next step): start
+                // there, with the cursor in it.
+                if startsWriting, startSection != ScriptSection.allCases[0] {
+                    proxy.scrollTo(startSection, anchor: .top)
+                }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.Palette.background)
@@ -148,7 +162,7 @@ private struct ScriptEditor: View {
                     // until it's used or closed, so its buttons can be tapped.
                     if let text { tools.selection = .init(section: section, text: text) }
                 },
-                startsEditing: startsWriting && section == .hook
+                startsEditing: startsWriting && section == startSection
             )
             if !isCollapsed {
                 SectionToolsInline(section: section, tools: tools, writer: writer)

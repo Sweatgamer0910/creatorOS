@@ -2,10 +2,10 @@
 //  HomeModel.swift
 //  CreatorOS
 //
-//  Everything the Home tab shows: the health score, the channel snapshot,
-//  the next pipeline item that's due, the filming buffer (rooms and
-//  scripts, counted by FilmingBuffer), and the Producer's week-after
-//  questions (ProducerRetro).
+//  Everything the Home tab shows: the next video and its one step
+//  (NextStep), the filming buffer (rooms and scripts, counted by
+//  FilmingBuffer), the Producer's week-after questions (ProducerRetro),
+//  the channel snapshot and health score, and Growth's top insight.
 //
 //  Only the Pipeline is required. Without a YouTube channel (or when the
 //  channel numbers can't load) everything else on Home still shows, and
@@ -33,6 +33,9 @@ final class HomeModel {
     private(set) var pipeline: [ContentItem] = []
     private(set) var rooms: [VideoRoom] = []
     private(set) var scripts: [Script] = []
+    private(set) var ideas: [Idea] = []
+    /// Growth's insights, in Growth's order; Home shows the first.
+    private(set) var insights: [CoachInsight] = []
     private(set) var phase: Phase = .loading
     /// The channel's numbers are on their way (after the rest of Home).
     private(set) var isLoadingChannel = false
@@ -62,9 +65,11 @@ final class HomeModel {
             // still shows.
             async let rooms = try? api.listRooms()
             async let scripts = try? api.listScripts()
+            async let ideas = try? api.listIdeas()
             self.pipeline = try await pipeline
             self.rooms = await rooms ?? self.rooms
             self.scripts = await scripts ?? self.scripts
+            self.ideas = await ideas ?? self.ideas
             if !hasLoaded { PerformanceMarks.firstContent() }
             phase = .loaded
             hasLoaded = true
@@ -93,6 +98,7 @@ final class HomeModel {
         async let health = try? api.healthScore()
         async let dashboard = try? api.dashboardSnapshot()
         async let videos = try? api.listPublishedVideos()
+        async let insights = try? api.coachInsights()
         let loadedDashboard = await dashboard
         self.dashboard = loadedDashboard ?? self.dashboard
         self.health = await health ?? self.health
@@ -101,23 +107,118 @@ final class HomeModel {
             channel = ChannelConnection(dashboard: loadedDashboard)
         }
         youtubeVideos = await videos ?? youtubeVideos
+        self.insights = await insights ?? self.insights
         // After the channel, so a video's YouTube publish date is known.
         refreshRetro()
         WidgetSync.update(pipeline: pipeline, health: self.health, isSampleData: isDeviceOnly(api))
     }
 
-    /// The Producer's next video, the same one the widget shows: the
-    /// unpublished item due soonest, overdue first.
-    var nextUp: ContentItem? {
-        ProducerSchedule.nextVideo(in: pipeline)
+    // MARK: The next video
+
+    /// Every video in progress: cards, rooms without cards, loose ideas.
+    var videos: [NextStep.Video] {
+        NextStep.videos(pipeline: pipeline, rooms: rooms, scripts: scripts, ideas: ideas)
     }
 
-    /// With nothing scheduled: the unpublished video changed most recently
-    /// that has no date yet, for Next Up to offer a date.
-    var undated: ContentItem? {
-        pipeline
-            .filter { $0.status != .published && $0.dueDate == nil }
-            .max { ($0.updatedAt ?? .distantPast) < ($1.updatedAt ?? .distantPast) }
+    /// Home's hero: overdue or soonest dated, else changed most recently.
+    /// Nil with nothing in progress, when the hero becomes quick capture.
+    var hero: NextStep.Video? {
+        NextStep.pick(videos)
+    }
+
+    // MARK: Taking the step
+
+    /// Where the hero's button leads once its step is done.
+    enum StepOutcome: Hashable {
+        /// The script editor, with the cursor in this section.
+        case script(Script, ScriptSection)
+        /// The room, opened at a part of it.
+        case room(StandupDestination, RoomFocus?)
+        /// The camera, for this room.
+        case filming(VideoRoom.ID, Script?)
+        /// The stage moved; Home already shows the next step.
+        case moved
+    }
+
+    /// The button is working (starting a script, moving a stage).
+    private(set) var isTakingStep = false
+    /// Why the last step or quick capture failed, shown once.
+    var stepError: String?
+
+    /// Takes the hero's step. Saves happen here, with the haptic after the
+    /// real result; opening a screen is left to the view.
+    func take(_ step: NextStep, on video: NextStep.Video) async -> StepOutcome? {
+        guard !isTakingStep else { return nil }
+        isTakingStep = true
+        defer { isTakingStep = false }
+        let desk = TeamDesk.shared
+        do {
+            switch step {
+            case .startScript:
+                let script: Script
+                if let room = video.room {
+                    script = try await desk.startScript(in: room, api: api)
+                } else if let idea = video.idea {
+                    script = try await desk.startScript(for: idea, api: api)
+                } else if let item = video.item {
+                    script = try await desk.startScript(forCard: item, api: api)
+                } else {
+                    return nil
+                }
+                Haptics.success()
+                await load()
+                return .script(script, ScriptSection.allCases[0])
+            case .finish(let section):
+                guard let script = video.script else { return nil }
+                return .script(script, section)
+            case .planShots:
+                return video.destination.map { .room($0, .shots) }
+            case .startFilming:
+                // Takes belong to a room; without one, the room screen
+                // offers to open it.
+                guard let room = video.room else { return video.destination.map { .room($0, .shots) } }
+                return .filming(room.id, video.script)
+            case .moveToEditing, .markPublished:
+                let stage: PipelineStatus = step == .moveToEditing ? .editing : .published
+                if let room = video.room {
+                    _ = try await desk.moveStage(of: room, to: stage, api: api)
+                } else if let item = video.item {
+                    _ = try await api.moveContentItem(id: item.id, to: stage)
+                    await Reminders.shared.reschedule(using: api)
+                } else {
+                    return nil
+                }
+                // A stage change is `.selection` (DESIGN.md rule 8).
+                Haptics.selection()
+                await load()
+                return .moved
+            }
+        } catch is CancellationError {
+            return nil
+        } catch {
+            stepError = ChannelMemoryModel.message(for: error)
+            Haptics.error()
+            return nil
+        }
+    }
+
+    /// Quick capture, when nothing is in progress: saves the idea to Idea
+    /// Lab, and it becomes the hero.
+    func saveIdea(_ title: String) async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !isTakingStep else { return false }
+        isTakingStep = true
+        defer { isTakingStep = false }
+        do {
+            _ = try await api.createIdea(NewIdea(title: trimmed))
+            Haptics.success()
+            await load()
+            return true
+        } catch {
+            stepError = ChannelMemoryModel.message(for: error)
+            Haptics.error()
+            return false
+        }
     }
 
     // MARK: The Producer's week-after questions

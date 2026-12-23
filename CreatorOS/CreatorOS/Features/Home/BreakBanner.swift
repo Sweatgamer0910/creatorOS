@@ -2,8 +2,9 @@
 //  BreakBanner.swift
 //  CreatorOS
 //
-//  A quiet line at the top of Home while the creator is on a break. It
-//  says when things pick up again and nothing else.
+//  A quiet line at the top of Home while the creator is on a break, and
+//  HomeNotice, the one-line shape it shares with the week-after question
+//  and sync errors.
 //
 
 import SwiftUI
@@ -13,32 +14,39 @@ struct BreakBanner: View {
     let onEnd: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.md) {
-            Image(systemName: "moon.zzz")
-                .foregroundStyle(Theme.Palette.textMuted)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text("On a break until \(BreakMode.label(for: BreakMode.lastDay(before: returnDay)))")
-                    .font(Theme.Font.body.weight(.medium))
-                    .foregroundStyle(Theme.Palette.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Reminders and nudges pick up on \(BreakMode.label(for: returnDay)).")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
+        HomeNotice(systemImage: "moon.zzz") {
+            Text("On a break until \(BreakMode.label(for: BreakMode.lastDay(before: returnDay)))")
+                .accessibilityHint("Reminders and nudges pick up on \(BreakMode.label(for: returnDay))")
+        } actions: {
             Button("End", action: onEnd)
-                .font(Theme.Font.caption.weight(.medium))
-                .foregroundStyle(Theme.Palette.textMuted)
-                .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
+                .buttonStyle(.creatorQuiet)
+                .fixedSize()
                 .accessibilityLabel("End the break")
         }
-        .padding(.horizontal, Theme.Space.base)
-        .padding(.vertical, Theme.Space.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.lg).fill(Theme.Palette.surface))
+    }
+}
+
+/// One quiet line above Today: a symbol, the words, and a small action.
+/// Not a card, so it sits straight on the background.
+struct HomeNotice<Message: View, Actions: View>: View {
+    let systemImage: String
+    @ViewBuilder let message: Message
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.sm) {
+            Image(systemName: systemImage)
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .accessibilityHidden(true)
+            message
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            actions
+        }
+        .frame(minHeight: Theme.Size.minTapTarget)
     }
 }
 

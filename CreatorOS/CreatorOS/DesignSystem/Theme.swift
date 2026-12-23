@@ -110,6 +110,9 @@ enum Theme {
         /// The smaller ring in the medium home screen widget.
         static let scoreRingCompact: CGFloat = 64
         static let scoreRingCompactStroke: CGFloat = 7
+        /// The ring in Home's health row.
+        static let scoreRingRow: CGFloat = 44
+        static let scoreRingRowStroke: CGFloat = 4
         /// The circular teammate glyph on contribution cards.
         static let teammateGlyph: CGFloat = 28
         /// How soft a streamed line starts before it settles ("ink settle").
@@ -181,6 +184,8 @@ enum Theme {
         static let defaultTarget = 3
         /// One slot per targeted video in the meter.
         static let slotHeight: CGFloat = 6
+        /// The meter's width in Home's Ready to Film row.
+        static let rowMeterWidth: CGFloat = 88
         /// Most "closest to ready" videos listed under the count.
         static let almostShown = 3
     }

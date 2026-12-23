@@ -28,6 +28,9 @@ Written December 11, 2026, and extended as prompts were built.
   for cached data), videos, scripts and rooms zoom open from their row on
   iOS 18+, numbers roll when they refresh, and every haptic matches the
   table in DESIGN.md.
+- Prompt 47 is built: Home answers one question, "What should I do
+  next?": the next video with one amber button for its real next step,
+  then Today, Ready to Film, the channel and one Growth insight.
 - The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -440,6 +443,84 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   switch it; the code paths fall back to a push and cross-fades),
   haptics on a real iPhone (the Simulator has none), a slow uncached
   launch on a signed-in account, and iOS 17/18.
+
+### Home, rebuilt around one answer (prompt 47)
+
+- **Title:** today's date in words as the large title ("Tuesday,
+  December 22", or "Tuesday, Dec 22" when it won't fit on one line), and
+  "Tue, Dec 22" in the bar once scrolled. Above it, "Good evening, Sam"
+  when `GET /me` has a name (`HomeGreeting`). The custom large title uses
+  the `.largeTitle` toolbar placement, so on iOS 17/18 it's the date
+  alone, with no greeting.
+- **The name:** `AuthClient.currentUser(token:)` now returns `{id, name}`.
+  The name is cached on the account's `LocalStore` (`displayName`, kept in
+  its defaults). It's saved at sign-in and refreshed once per launch, and
+  `wipe()` clears it, so signing out or deleting the account forgets it.
+  An expired session keeps it with the rest of the account's data.
+- **The hero** (`HomeHero.swift`, rule in `Services/Team/NextStep.swift`):
+  - **Which video:** the overdue or soonest dated one (the widget's), else
+    the one changed most recently across the card, room and script.
+    Videos are Pipeline cards, rooms without a card, and ideas not yet
+    made into either.
+  - **The step:** no script → Start Script; not final → "Finish the
+    Intro" (the first open section); no shot list → Plan the Shots;
+    ready → Start Filming; Filming with takes → Move to Editing; Editing
+    → Mark as Published. "Final" and "shot list" reuse FilmingBuffer's
+    rules, so the hero and Ready to Film always agree.
+  - **Tapping:** the video opens its room (zoom on iOS 18+). The button
+    goes straight to the step: Start Script creates the script and opens
+    the editor, Finish opens the editor at that section with the cursor
+    in it, Plan the Shots opens the room at its shot list, Start Filming
+    opens the camera, and the stage moves happen in place, with
+    `.selection` after the save. A small calendar button sets or changes
+    the due date.
+  - **Nothing in progress:** quick capture ("What's your next video
+    about?"), which saves to Idea Lab and becomes the hero.
+- **Notices, one line each, above Today:** sync errors with Retry, the
+  break with End, and the week-after question with Answer and an ×. The
+  retro's old amber Answer button is now quiet, so Home has one amber
+  button.
+- **Today:** the Producer's sentence and badge, then at most three rows in
+  one group, with Show All (a full screen by section) once there are
+  more. How the rows are counted is behind the info button.
+- **Ready to Film:** one row with the count and meter. It opens the full
+  screen with the target picker (in the toolbar), the ready videos, the
+  Producer's nudge and the closest videos.
+- **Your Channel:** subscribers and views side by side with sparklines of
+  real captures only, the "as of" time ("· Sample" when signed out), and
+  the health score as a row with its badge. Tapping opens Growth until
+  channel detail exists (prompt 49). Without a channel it's one row that
+  opens the web settings in Safari.
+- **From Growth:** the top insight, if there is one.
+- **Kept:** ProducerStandup, FilmingBuffer, ProducerRetro and BreakMode,
+  unchanged. FilmingBuffer's script check was split out
+  (`scriptMissing`, `hasShotList`) so NextStep can share it.
+- **Removed:** `NextUpCard`, `HealthScoreCard` and the card versions of the
+  standup, buffer and channel stats.
+- **Also changed:** `ScriptEditorView(startSection:)`,
+  `RoomScreen(focus: .shots)`, `TeamDesk.startScript(forCard:)` for a card
+  with no idea or room, `TabRouter.requestedTab`, and `MockCreatorAPI`
+  can start empty for previews.
+- **Checked:**
+  - The build has no new warnings, and 286 tests pass (21 new for
+    NextStep at every stage, the video choice and the greeting).
+  - Previews: loaded, no channel, nothing made yet, loading, AX5, the
+    channel section, the buffer screen and Today.
+  - In the iOS 27.3 Simulator on iPhone 17e, at the default size, the
+    hero, its button and three Today rows show above the tab bar. "Finish
+    the Body" opens the editor at the Body with the cursor in it, the
+    hero opens the room, Ready to Film opens its screen, and the channel
+    row opens Growth.
+- **Not checked here:**
+  - The greeting with a real account. Previews and signed-out use have no
+    name, so no greeting shows.
+  - Start Filming, Move to Editing and Mark as Published tapped in the
+    Simulator. They run through the same code as the room, but the sample
+    hero was at Finish the Body.
+  - VoiceOver, Reduce Motion and Reduce Transparency in the Simulator,
+    and iOS 17/18.
+  - There's no error preview: no failing mock API exists. The error
+    state is the unchanged `EmptyStateView` with Try Again.
 
 ---
 

@@ -24,6 +24,9 @@ final class TabRouter {
     private(set) var scrollRequests: [AppTab: Int] = [:]
     /// Item-based pushes showing in each tab (not in the path).
     private var itemPushes: [AppTab: Int] = [:]
+    /// A screen asked to switch tabs (Home's channel row opens Growth).
+    /// The tab bar switches and clears it.
+    var requestedTab: AppTab?
 
     func path(for tab: AppTab) -> Binding<NavigationPath> {
         Binding(

@@ -11,16 +11,25 @@
 
 import SwiftUI
 
+/// A part of the room to open at, for a step that happens there.
+enum RoomFocus: Hashable {
+    /// The shot list (Home's "Plan the Shots").
+    case shots
+}
+
 struct RoomResearchView: View {
     let source: RoomResearchModel.Source
+    var focus: RoomFocus?
 
-    init(idea: Idea) {
+    init(idea: Idea, focus: RoomFocus? = nil) {
         source = .idea(idea)
+        self.focus = focus
     }
 
     /// Opens a room directly (from Home's standup or a reminder).
-    init(roomID: VideoRoom.ID, title: String) {
+    init(roomID: VideoRoom.ID, title: String, focus: RoomFocus? = nil) {
         source = .room(id: roomID, title: title)
+        self.focus = focus
     }
 
     @Environment(\.creatorAPI) private var api
@@ -30,7 +39,7 @@ struct RoomResearchView: View {
     var body: some View {
         Group {
             if let model {
-                RoomResearchContent(model: model)
+                RoomResearchContent(model: model, focus: focus)
             } else {
                 Theme.Palette.background.ignoresSafeArea()
             }
@@ -47,6 +56,7 @@ struct RoomResearchView: View {
 
 private struct RoomResearchContent: View {
     @Bindable var model: RoomResearchModel
+    let focus: RoomFocus?
     @State private var editing: Contribution?
     /// A script just started here, opened with the cursor in the hook.
     @State private var startedScript: Script?
@@ -108,29 +118,36 @@ private struct RoomResearchContent: View {
             )
             .frame(maxHeight: .infinity)
         case .loaded:
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    RoomHeader(model: model, onEditDate: { editingDate = DueDateTarget($0) })
-                        .scrollingTitleHeader()
-                    if !model.availability.isReady {
-                        // Once for the whole room, in place of every
-                        // teammate's controls. Rules-based parts (the
-                        // filming checklist) keep working below.
-                        TeamUnavailableView(availability: model.availability)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                        RoomHeader(model: model, onEditDate: { editingDate = DueDateTarget($0) })
+                            .scrollingTitleHeader()
+                        if !model.availability.isReady {
+                            // Once for the whole room, in place of every
+                            // teammate's controls. Rules-based parts (the
+                            // filming checklist) keep working below.
+                            TeamUnavailableView(availability: model.availability)
+                        }
+                        BriefSection(model: model, onEdit: { editing = $0 })
+                        ResearchNotesSection(model: model)
+                        RoomScriptSection(script: model.script, isStarting: model.isStartingScript) {
+                            Task { startedScript = await model.startScript() }
+                        }
+                        PackagingSection(model: model, onEdit: { editing = $0 })
+                        FilmingSection(model: model, onEdit: { editing = $0 })
+                            .id(RoomFocus.shots)
+                        ActivitySection(items: model.activity)
                     }
-                    BriefSection(model: model, onEdit: { editing = $0 })
-                    ResearchNotesSection(model: model)
-                    RoomScriptSection(script: model.script, isStarting: model.isStartingScript) {
-                        Task { startedScript = await model.startScript() }
-                    }
-                    PackagingSection(model: model, onEdit: { editing = $0 })
-                    FilmingSection(model: model, onEdit: { editing = $0 })
-                    ActivitySection(items: model.activity)
+                    .padding(Theme.Space.base)
+                    .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.contributions)
                 }
-                .padding(Theme.Space.base)
-                .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.contributions)
+                .scrollingNavigationTitle("Video Room", title: model.title)
+                .onAppear {
+                    // Opened for one step: start at the part where it happens.
+                    if let focus { proxy.scrollTo(focus, anchor: .top) }
+                }
             }
-            .scrollingNavigationTitle("Video Room", title: model.title)
         }
     }
 

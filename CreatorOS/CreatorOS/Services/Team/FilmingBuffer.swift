@@ -95,20 +95,26 @@ nonisolated enum FilmingBuffer {
 
     static func missing(for room: VideoRoom, script: Script?) -> [Missing] {
         var missing: [Missing] = []
-        let written = script.map { script in
-            ScriptSection.allCases.filter {
-                !script[keyPath: $0.text].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
-        } ?? []
-        if let script, !written.isEmpty {
-            let open = written.filter { !script[keyPath: $0.isComplete] }
-            if !open.isEmpty { missing.append(.sectionsNotFinal(open)) }
-        } else {
-            missing.append(.script)
-        }
-        let hasShots = room.shotList.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        if !hasShots { missing.append(.shotList) }
+        if let scriptMissing = scriptMissing(script) { missing.append(scriptMissing) }
+        if !hasShotList(room) { missing.append(.shotList) }
         return missing
+    }
+
+    /// What the script still needs to count as final: nil when it has text
+    /// and every written section is marked complete. Home's next step
+    /// (NextStep) uses the same rule, so the two never disagree.
+    static func scriptMissing(_ script: Script?) -> Missing? {
+        guard let script else { return .script }
+        let written = ScriptSection.allCases.filter {
+            !script[keyPath: $0.text].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if written.isEmpty { return .script }
+        let open = written.filter { !script[keyPath: $0.isComplete] }
+        return open.isEmpty ? nil : .sectionsNotFinal(open)
+    }
+
+    static func hasShotList(_ room: VideoRoom) -> Bool {
+        room.shotList.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     // MARK: The Producer's nudge

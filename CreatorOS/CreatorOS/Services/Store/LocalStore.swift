@@ -68,6 +68,7 @@ final class LocalStore {
             defaults = nil
         }
         loadPulledDates()
+        displayName = defaults?.string(forKey: displayNameKey)
         refreshPendingKeys()
     }
 
@@ -437,6 +438,24 @@ final class LocalStore {
         }
     }
 
+    // MARK: Who it belongs to
+
+    /// The account holder's name from GET /me, for Home's greeting. Kept
+    /// with the store, so wiping it (signing out) forgets the name too.
+    private(set) var displayName: String?
+
+    private var displayNameKey: String { "localStore.\(owner.rawValue).displayName" }
+
+    func setDisplayName(_ name: String?) {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        displayName = trimmed?.isEmpty == false ? trimmed : nil
+        if let displayName {
+            defaults?.set(displayName, forKey: displayNameKey)
+        } else {
+            defaults?.removeObject(forKey: displayNameKey)
+        }
+    }
+
     // MARK: Seeding and wiping
 
     /// Fills an empty device store with sample data, once.
@@ -449,7 +468,7 @@ final class LocalStore {
         }
     }
 
-    /// Everything goes: records, queue and pull dates.
+    /// Everything goes: records, queue, pull dates and the name.
     func wipe() {
         try? context.delete(model: StoredRecord.self)
         pulledAt = [:]
@@ -457,6 +476,7 @@ final class LocalStore {
         for kind in RecordKind.allCases {
             defaults?.removeObject(forKey: pulledKey(kind))
         }
+        setDisplayName(nil)
         didChange()
     }
 

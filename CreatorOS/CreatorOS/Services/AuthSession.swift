@@ -58,6 +58,9 @@ final class AuthSession {
         api = Self.deviceAPI
         if hasToken {
             api = makeAccountAPI()
+            // Signed in from an earlier launch: keep the greeting's name
+            // current (it can change on the web).
+            Task { await refreshName() }
         }
     }
 
@@ -140,17 +143,31 @@ final class AuthSession {
     private func claimAccountStore(token: String) async {
         let defaults = UserDefaults.standard
         let previousOwner = defaults.string(forKey: Self.ownerKey)
-        let owner = try? await authClient.currentUserID(token: token)
+        let user = try? await authClient.currentUser(token: token)
+        let owner = user?.id
         if let previousOwner, previousOwner != owner {
             LocalStore.account.wipe()
             TakeLibrary.account.wipe()
             await ScriptVersionStore.account.deleteAll()
+        }
+        if let user {
+            LocalStore.account.setDisplayName(user.name)
         }
         if let owner {
             defaults.set(owner, forKey: Self.ownerKey)
         } else {
             defaults.removeObject(forKey: Self.ownerKey)
         }
+    }
+
+    /// Re-reads the name for Home's greeting. Left as it is when offline;
+    /// a rejected token is handled by the data requests (LiveCreatorAPI).
+    private func refreshName() async {
+        guard let token = TokenStore.read(),
+              let user = try? await authClient.currentUser(token: token),
+              isSignedIn, TokenStore.read() == token,
+              UserDefaults.standard.string(forKey: Self.ownerKey) == user.id else { return }
+        LocalStore.account.setDisplayName(user.name)
     }
 
     private func endSession(wipingAccountData: Bool) {

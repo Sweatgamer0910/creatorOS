@@ -147,14 +147,17 @@ actor MockCreatorAPI: CreatorAPI {
         latency: Duration = .milliseconds(350),
         ideas: [Idea] = SampleData.ideas,
         memory: [ChannelMemoryEntry] = SampleData.channelMemory,
-        hasChannel: Bool = true
+        hasChannel: Bool = true,
+        scripts: [Script] = SampleData.scripts,
+        pipeline: [ContentItem] = SampleData.pipeline,
+        rooms: [VideoRoom] = SampleData.rooms
     ) {
         self.latency = latency
         self.hasChannel = hasChannel
         self.ideas = ideas
-        scripts = SampleData.scripts
-        pipeline = SampleData.pipeline
-        rooms = SampleData.rooms
+        self.scripts = scripts
+        self.pipeline = pipeline
+        self.rooms = rooms
         contributions = SampleData.contributions
         handoffs = SampleData.handoffs
         self.memory = memory

@@ -61,11 +61,13 @@ struct RoomScriptSection: View {
 /// The room a standup row, reminder, script or pipeline card points at.
 struct RoomScreen: View {
     let destination: StandupDestination
+    /// Where to open the room (Home's next step), or at the top.
+    var focus: RoomFocus?
 
     var body: some View {
         switch destination {
-        case .room(let id, let title): RoomResearchView(roomID: id, title: title)
-        case .idea(let idea): RoomResearchView(idea: idea)
+        case .room(let id, let title): RoomResearchView(roomID: id, title: title, focus: focus)
+        case .idea(let idea): RoomResearchView(idea: idea, focus: focus)
         }
     }
 }

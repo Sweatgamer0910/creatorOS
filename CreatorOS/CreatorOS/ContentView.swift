@@ -85,6 +85,12 @@ struct ContentView: View {
         } message: {
             Text("Your CreatorOS session ended. Changes that haven't synced are kept on this iPhone and upload when you sign in again.")
         }
+        .onChange(of: router.requestedTab) { _, tab in
+            // A screen linked to another tab (Home → Growth).
+            guard let tab else { return }
+            selectedTab = tab
+            router.requestedTab = nil
+        }
         .onChange(of: reminders.requestedTab, initial: true) { _, tab in
             // A reminder was tapped: go straight to its tab.
             guard let tab else { return }

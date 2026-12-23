@@ -1,56 +1,40 @@
 //
-//  ProducerRetroCard.swift
+//  ProducerRetroRow.swift
 //  CreatorOS
 //
 //  A week after a video goes out, the Producer asks three short questions
-//  on Home. The card asks; the sheet holds the answers, which are saved to
+//  on Home. One line asks; the sheet holds the answers, which are saved to
 //  Channel Memory word for word as the creator's own notes. Skipping is
 //  one tap and never asked again.
 //
 
 import SwiftUI
 
-struct ProducerRetroCard: View {
+/// One line on Home: the question, Answer, and Not This One.
+struct ProducerRetroRow: View {
     let video: ProducerRetro.Video
     let onAnswer: () -> Void
     let onSkip: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            AdaptiveHStack(alignment: .top, spacing: Theme.Space.sm) {
-                TeammateGlyph(teammate: .producer)
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    SectionHeader("One Week Later")
-                    Text(video.title)
-                        .font(Theme.Font.h3)
-                        .foregroundStyle(Theme.Palette.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Three quick questions while it's fresh. Your answers go to Channel Memory as your own notes, so the team can learn from them.")
-                        .font(Theme.Font.body)
-                        .foregroundStyle(Theme.Palette.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        HomeNotice(systemImage: Teammate.producer.systemImage) {
+            Text("How did \u{201C}\(video.title)\u{201D} go?")
+                .lineLimit(2)
+                .accessibilityLabel("The Producer asks: how did \(video.title) go? Three quick questions, saved to Channel Memory as your notes.")
+        } actions: {
+            Button("Answer", action: onAnswer)
+                .buttonStyle(.creatorQuiet)
+                .fixedSize()
+            Button(action: onSkip) {
+                Image(systemName: "xmark")
+                    .font(Theme.Font.caption.weight(.semibold))
+                    .foregroundStyle(Theme.Palette.textMuted)
+                    .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
             }
-            .accessibilityElement(children: .combine)
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Space.sm) { buttons }
-                VStack(alignment: .leading, spacing: Theme.Space.sm) { buttons }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
-    }
-
-    @ViewBuilder
-    private var buttons: some View {
-        Button("Answer", action: onAnswer)
-            .buttonStyle(.creatorPrimary)
-        Button("Not This One", action: onSkip)
-            .font(Theme.Font.body)
-            .foregroundStyle(Theme.Palette.textMuted)
-            .frame(minHeight: Theme.Size.minTapTarget)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Not This One")
             .accessibilityHint("The Producer won't ask about this video again")
+        }
     }
 }
 
@@ -166,7 +150,7 @@ private struct RetroQuestionField: View {
     @Previewable @State var isAsking = false
     let video = ProducerRetro.Video(id: "item:c5", title: "I tried posting every day for 30 days", publishedOn: .now)
     ScrollView {
-        ProducerRetroCard(video: video, onAnswer: { isAsking = true }, onSkip: {})
+        ProducerRetroRow(video: video, onAnswer: { isAsking = true }, onSkip: {})
             .padding(Theme.Space.base)
     }
     .background(Theme.Palette.background)
