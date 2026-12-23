@@ -148,7 +148,7 @@ private struct HomeContent: View {
             TodaySection(model: standup, onShowAll: { push(.standup) })
             ReadyToFilmRow(status: model.buffer(target: bufferTarget))
             HomeChannel(model: model, isSample: isDeviceOnly(api), onOpen: openGrowth)
-            if let insight = model.insights.first {
+            if let insight = GrowthAdvice.top(model.insights, marked: InsightProgressLog.log(for: store?.owner ?? .device).marked) {
                 TopInsight(insight: insight, onOpen: openGrowth)
             }
         }

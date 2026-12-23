@@ -127,7 +127,7 @@ struct NoChannelTests {
     }
 
     @Test func theAnalystSaysHowToConnectInsteadOfFailing() async {
-        let model = CoachModel(api: MockCreatorAPI(latency: .zero, hasChannel: false))
+        let model = CoachModel(api: MockCreatorAPI(latency: .zero, hasChannel: false), progress: InsightProgressLog(owner: .device, defaults: UserDefaults(suiteName: UUID().uuidString)!))
         await model.load()
         #expect(model.phase == .loaded)
         #expect(model.channel == .notConnected)

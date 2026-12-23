@@ -15,6 +15,9 @@ struct Sparkline: View {
     let values: [Double]
     /// What VoiceOver says instead of the chart, e.g. from `describe(_:noun:)`.
     let accessibilitySummary: String
+    /// A dot on each real capture (DESIGN.md rule 6), where the chart
+    /// stands for the channel's numbers rather than decorating a row.
+    var showsPoints = false
 
     static func isPlottable(_ values: [Double]?) -> Bool {
         (values?.count ?? 0) >= 2
@@ -52,6 +55,12 @@ struct Sparkline: View {
                     .foregroundStyle(tint)
                     .lineStyle(StrokeStyle(lineWidth: Theme.Size.sparklineStroke, lineCap: .round))
                     .interpolationMethod(.monotone)
+
+                if showsPoints {
+                    PointMark(x: .value("Point", index), y: .value("Value", value))
+                        .foregroundStyle(tint)
+                        .symbolSize(Theme.Size.sparklinePoint)
+                }
             }
         }
         .chartXAxis(.hidden)

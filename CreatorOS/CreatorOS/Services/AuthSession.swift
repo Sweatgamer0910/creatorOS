@@ -148,6 +148,7 @@ final class AuthSession {
         if let previousOwner, previousOwner != owner {
             LocalStore.account.wipe()
             TakeLibrary.account.wipe()
+            InsightProgressLog.log(for: .account).wipe()
             await ScriptVersionStore.account.deleteAll()
         }
         if let user {
@@ -178,6 +179,7 @@ final class AuthSession {
         if wipingAccountData {
             LocalStore.account.wipe()
             TakeLibrary.account.wipe()
+            InsightProgressLog.log(for: .account).wipe()
             Task { await ScriptVersionStore.account.deleteAll() }
             UserDefaults.standard.removeObject(forKey: Self.ownerKey)
         }

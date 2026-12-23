@@ -34,7 +34,7 @@ final class HomeModel {
     private(set) var rooms: [VideoRoom] = []
     private(set) var scripts: [Script] = []
     private(set) var ideas: [Idea] = []
-    /// Growth's insights, in Growth's order; Home shows the first.
+    /// Growth's insights; Home shows GrowthAdvice.top, Growth's first.
     private(set) var insights: [CoachInsight] = []
     private(set) var phase: Phase = .loading
     /// The channel's numbers are on their way (after the rest of Home).

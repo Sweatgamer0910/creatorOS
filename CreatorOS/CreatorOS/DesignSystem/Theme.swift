@@ -100,6 +100,8 @@ enum Theme {
         /// Height of a sparkline chart in a card.
         static let sparklineHeight: CGFloat = 44
         static let sparklineStroke: CGFloat = 2
+        /// The dot on each capture, as a Charts symbol size (area).
+        static let sparklinePoint: CGFloat = 16
         /// The Analyst's chart of a video's captured views.
         static let captureChartHeight: CGFloat = 120
         /// Dots marking each real capture on that chart.

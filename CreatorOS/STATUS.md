@@ -31,6 +31,10 @@ Written December 11, 2026, and extended as prompts were built.
 - Prompt 47 is built: Home answers one question, "What should I do
   next?": the next video with one amber button for its real next step,
   then Today, Ready to Film, the channel and one Growth insight.
+- Prompt 48 is built: Growth is prioritized advice that leads somewhere.
+  One sentence from real captures, then Try Next (best supported first),
+  each insight opening a detail with one real next step, and progress
+  (Trying, Done, Not for Me) kept on this iPhone.
 - The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -521,6 +525,74 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     and iOS 17/18.
   - There's no error preview: no failing mock API exists. The error
     state is the unchanged `EmptyStateView` with Try Again.
+
+### Growth, advice that leads somewhere (prompt 48)
+
+- **Rules in code** (`Services/Growth/GrowthAdvice.swift`, pure and
+  tested):
+  - **The lead sentence** comes from the first and last channel capture:
+    "Views are up 6,220 since December 16." With one capture it says a
+    trend appears after a second day. With none it says YouTube hasn't
+    reported yet. The views chart below it marks each real capture with a
+    dot (DESIGN.md rule 6). It doesn't open anything yet (prompt 49).
+  - **Try Next** is recommendations before hypotheses, then High before
+    Medium before Exploratory, then the server's order. Marked advice
+    leaves it. Home's "From Growth" uses the same rule (`top`).
+  - **One next step per insight id** (`GrowthStep`):
+    `recommendation-consistency` → Set a Due Date (the next video by
+    Home's rule, among Pipeline cards; with no card it opens Pipeline),
+    `recommendation-momentum` → Start an Idea (a one-line sheet that saves
+    to Idea Lab), `hypothesis-decline-reason` → Compare Recent Videos (the
+    Analyst's comparison for the newest video; hidden with no videos).
+    Any other id shows no button.
+- **The screen:** the lead, Try Next (the first in full with its amber
+  step, the rest as rows), What You've Tried, Published Videos (a row
+  group sortable by Newest or Most Views), and What the Numbers Say
+  (facts and patterns as quiet rows). Every insight opens
+  `InsightDetailSheet`: the badge, message, evidence, the chart only when
+  `trendData` exists, the step, and for advice, progress. There is no
+  chat box.
+- **Progress** (`InsightProgressLog`): Trying, Done or Not for Me, with
+  the date first marked and last changed, in UserDefaults per owner (this
+  iPhone, or the account) like PublishLog. Tapping the current status
+  again clears it. Signing out wipes the account's log. It keeps a copy
+  of each marked insight, so What You've Tried still reads right after
+  the server stops sending it. The screen says that marking records what
+  you did and that Growth can't tell whether it changed your numbers.
+- **"What happened?"** appears after Done. It's optional, and the answer
+  is saved word for word to Channel Memory as a lesson from you:
+  `Tried "a steadier upload schedule". What happened: <your words>`.
+- **Teaching states:** no channel shows the connect card (and What You've
+  Tried if anything is marked). No insights explains that advice appears
+  after a few days of reports. With everything marked, or nothing to try,
+  Try Next says so.
+- **Also changed:** `SampleData.insights` uses the server's real ids.
+  `Sparkline(showsPoints:)` and the `Theme.Size.sparklinePoint` token are
+  new. The Analyst header and the old card list are gone.
+- **Checked:**
+  - The build has no new warnings, and 313 tests pass (27 new: ordering,
+    the id mapping including unknown ids, the lead sentence, video sorting,
+    the lesson text kept word for word with no causal claim, and progress
+    marking, dates, persistence, owners, wipe and unmarking).
+  - Previews: loaded, no channel, loading, AX5, the sections (including
+    no captures and no insights), the detail sheet for advice and for a
+    pattern, and the idea sheet.
+  - In the iOS 27.3 Simulator on iPhone 17e: tapped a recommendation and
+    marked it Done. Its date showed, it moved to What You've Tried, and
+    the answer to "What happened?" appeared in Channel Memory word for
+    word. Set a Due Date opened the date sheet for the next video. Start
+    an Idea saved an idea that showed in Idea Lab. Sorting by Most Views
+    reordered the videos. The pattern row opened its detail with the
+    chart and no step.
+- **Not checked here:**
+  - Compare Recent Videos in the Simulator: the sample insights have no
+    `hypothesis-decline-reason`. It pushes onto the tab's path, the same
+    way Home's steps do.
+  - The too-little-data state with a live account, which the previews
+    cover.
+  - VoiceOver, Reduce Motion and Reduce Transparency in the Simulator,
+    and iOS 17/18.
+  - There's no error preview, because no failing mock API exists.
 
 ---
 

@@ -2,15 +2,18 @@
 //  CoachView.swift
 //  CreatorOS
 //
-//  The Analyst, in the Coach tab: each published video with YouTube's own
-//  counts (tap for the comparison and lessons), then the rule-based channel
-//  insights.
+//  The Growth tab: prioritized advice that leads somewhere. One sentence
+//  from the real captures and the views chart, then Try Next (best
+//  supported first), What You've Tried, the published videos, and What
+//  the Numbers Say. Every insight opens InsightDetailSheet; every next
+//  step does something real (a due date, an idea, a comparison). No chat.
 //
 
 import SwiftUI
 
 struct CoachView: View {
     @Environment(\.creatorAPI) private var api
+    @Environment(\.localStore) private var store
     @State private var model: CoachModel?
 
     var body: some View {
@@ -24,7 +27,7 @@ struct CoachView: View {
         .task {
             // Created here because the API comes from the environment.
             if model == nil {
-                model = CoachModel(api: api)
+                model = CoachModel(api: api, progress: .log(for: store?.owner ?? .device))
             }
         }
     }
@@ -33,11 +36,21 @@ struct CoachView: View {
 private struct CoachFeed: View {
     @Bindable var model: CoachModel
     @Environment(\.creatorAPI) private var api
+    @Environment(\.tabContext) private var tabContext
     @Namespace private var zoom
+
+    /// The insight whose detail is open.
+    @State private var selected: CoachInsight?
+    /// A step chosen in the detail, run once it has closed.
+    @State private var pendingStep: GrowthStep?
+    @State private var dueDateTarget: DueDateTarget?
+    @State private var isAddingIdea = false
+    /// A video opened outside the tab bar (previews).
+    @State private var openedVideo: PublishedVideo?
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: Theme.Space.base) {
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 content
             }
             .padding(Theme.Space.base)
@@ -50,7 +63,20 @@ private struct CoachFeed: View {
             VideoAnalysisView(video: video, all: model.videos)
                 .zoomDestination(id: video, in: zoom)
         }
+        .tabDestination(item: $openedVideo) { VideoAnalysisView(video: $0, all: model.videos) }
         .zoomNamespace(zoom)
+        .sheet(item: $selected, onDismiss: runPendingStep) { insight in
+            InsightDetailSheet(insight: insight, model: model) { pendingStep = $0 }
+        }
+        .sheet(isPresented: $isAddingIdea) {
+            QuickIdeaSheet(onSave: { await model.saveIdea($0) }, failureMessage: takeError)
+        }
+        .dueDateSheet(item: $dueDateTarget)
+        .alert("Couldn't do that", isPresented: isShowingError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
     }
 
     @ViewBuilder
@@ -62,11 +88,11 @@ private struct CoachFeed: View {
             VStack(spacing: Theme.Space.base) {
                 ForEach(SkeletonData.insights) { InsightCard(insight: $0) }
             }
-            .skeleton(label: "Loading insights")
+            .skeleton(label: "Loading Growth")
         case .failed(let message):
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",
-                title: "Couldn't load the Analyst",
+                title: "Couldn't load Growth",
                 message: message,
                 actionTitle: "Try Again",
                 action: { Task { await model.load() } }
@@ -77,132 +103,89 @@ private struct CoachFeed: View {
                     Task { await model.load() }
                 }
             }
-            AnalystHeader()
             if model.channel == .notConnected {
                 ConnectChannelCard.analyst
+                tried
             } else {
-                analysis
-            }
-            if isDeviceOnly(api), model.channel != .notConnected {
-                Text("Sample videos and insights until you sign in, not a real channel.")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                advice
             }
         }
     }
 
     @ViewBuilder
-    private var analysis: some View {
-        PublishedVideosSection(videos: model.videos, message: model.videosMessage) {
+    private var advice: some View {
+        GrowthLead(dashboard: model.dashboard, isSample: isDeviceOnly(api))
+        TryNextSection(
+            advice: model.tryNext,
+            hasInsights: !model.insights.isEmpty,
+            hasTried: !model.progress.entries.isEmpty,
+            step: { model.step(for: $0) },
+            onOpen: { selected = $0 },
+            onStep: run
+        )
+        tried
+        GrowthVideosSection(videos: model.sortedVideos, message: model.videosMessage, order: $model.videoOrder) {
             Task { await model.load() }
         }
-        if model.insights.isEmpty {
-            EmptyStateView(
-                systemImage: "sparkles",
-                title: "No channel insights yet",
-                message: "The Analyst looks for patterns in your uploads and views. Keep publishing; insights appear once there's enough data to say something useful."
-            )
-        } else {
-            SectionHeader("Across Your Channel")
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text("Each insight says what kind of claim it is and how sure the Analyst is.")
+        if !model.numbersSay.isEmpty {
+            NumbersSaySection(insights: model.numbersSay) { selected = $0 }
+        }
+        if isDeviceOnly(api) {
+            Text("Sample videos and insights until you sign in, not a real channel.")
                 .font(Theme.Font.caption)
                 .foregroundStyle(Theme.Palette.textMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(model.insights) { insight in
-                InsightCard(insight: insight)
-            }
         }
     }
 
-}
-
-private struct AnalystHeader: View {
-    var body: some View {
-        AdaptiveHStack(alignment: .top, spacing: Theme.Space.md) {
-            TeammateGlyph(teammate: .analyst)
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text("The Analyst")
-                    .font(Theme.Font.h2)
-                    .foregroundStyle(Theme.Palette.text)
-                Text("YouTube's own numbers, compared with your earlier videos using simple math. No scores. Lessons are proposals you can keep.")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    @ViewBuilder
+    private var tried: some View {
+        let entries = model.progress.tried
+        if !entries.isEmpty {
+            TriedSection(entries: entries) { selected = $0 }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
-}
 
-/// Published videos, newest first, each with YouTube's latest view count.
-private struct PublishedVideosSection: View {
-    let videos: [PublishedVideo]
-    let message: String?
-    let onRetry: () -> Void
+    // MARK: Steps
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            SectionHeader("Published Videos")
-            if let message {
-                InlineErrorBanner(message: "Couldn't load your videos. \(message)", onRetry: onRetry)
-            } else if videos.isEmpty {
-                Text("Publish a video and its views, likes and comments show here, with the date YouTube reported them.")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(videos.prefix(VideoComparison.previousCount)) { video in
-                        NavigationLink(value: video) { PublishedVideoRow(video: video) }
-                            .zoomSource(id: video)
-                            .buttonStyle(.plain)
-                        if video.id != videos.prefix(VideoComparison.previousCount).last?.id {
-                            Divider().overlay(Theme.Palette.border)
-                        }
-                    }
+    private func runPendingStep() {
+        guard let step = pendingStep else { return }
+        pendingStep = nil
+        run(step)
+    }
+
+    private func run(_ step: GrowthStep) {
+        switch step {
+        case .setNextDueDate:
+            Task {
+                if let item = await model.nextCardToDate() {
+                    dueDateTarget = DueDateTarget(item)
+                } else if model.errorMessage == nil {
+                    // Nothing on the Pipeline yet: that's where a video starts.
+                    tabContext?.router.requestedTab = .pipeline
                 }
-                .cardSurface()
+            }
+        case .startIdea:
+            isAddingIdea = true
+        case .compareRecentVideos:
+            guard let video = model.newestVideo else { return }
+            if let tabContext {
+                tabContext.router.paths[tabContext.tab, default: NavigationPath()].append(video)
+            } else {
+                openedVideo = video
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct PublishedVideoRow: View {
-    let video: PublishedVideo
-
-    var body: some View {
-        HStack(spacing: Theme.Space.sm) {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(video.title)
-                    .font(Theme.Font.bodyLarge.weight(.medium))
-                    .foregroundStyle(Theme.Palette.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(detail)
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(Theme.Font.caption.weight(.semibold))
-                .foregroundStyle(Theme.Palette.textMuted)
-                .accessibilityHidden(true)
-        }
-        .padding(.vertical, Theme.Space.sm)
-        .frame(minHeight: Theme.Size.minTapTarget)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the Analyst's read of this video")
     }
 
-    private var detail: String {
-        guard let latest = video.latest else { return "No captures yet" }
-        let date = latest.capturedAt.formatted(date: .abbreviated, time: .omitted)
-        return "\(latest.viewCount.formatted()) views as of \(date)"
+    private func takeError() -> String? {
+        defer { model.errorMessage = nil }
+        return model.errorMessage
+    }
+
+    private var isShowingError: Binding<Bool> {
+        Binding(
+            get: { model.errorMessage != nil && selected == nil && !isAddingIdea },
+            set: { if !$0 { model.errorMessage = nil } }
+        )
     }
 }
 
@@ -225,5 +208,24 @@ private struct PublishedVideoRow: View {
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero, hasChannel: false))
     .environment(\.teamEngine, MockTeamEngine(wordDelay: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Growth, loading") {
+    NavigationStack {
+        CoachView()
+            .navigationTitle("Growth")
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .seconds(60)))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Growth, AX5") {
+    NavigationStack {
+        CoachView()
+            .navigationTitle("Growth")
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .environment(\.dynamicTypeSize, .accessibility5)
     .preferredColorScheme(.dark)
 }

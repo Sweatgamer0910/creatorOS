@@ -781,10 +781,28 @@ nonisolated enum SampleData {
         }
     }()
 
+    /// Shaped like the server's rule-based Growth Coach, with its stable
+    /// ids (src/lib/growth-coach/coach.ts), so previews map next steps the
+    /// way the live app does. Index 1 carries a real-looking daily series.
     static let insights: [CoachInsight] = [
-        CoachInsight(id: "fact-uploads", type: .fact, confidence: .high, message: "You uploaded 4 videos in the last 30 days.", evidence: "Counted from your channel's public upload list."),
-        CoachInsight(id: "pattern-cadence", type: .pattern, confidence: .medium, message: "Uploads roughly every 6 days.", evidence: "Average gap between your last 8 uploads. Daily views over the past week below.", trendData: [120, 180, 150, 210, 260, 240, 300]),
-        CoachInsight(id: "rec-schedule", type: .recommendation, confidence: .medium, message: "Tighten the schedule to build a viewing habit."),
+        CoachInsight(
+            id: "fact-overview", type: .fact, confidence: .high,
+            message: "Your channel currently has 1,251 subscribers and 41 published videos."
+        ),
+        CoachInsight(
+            id: "pattern-trend-up", type: .pattern, confidence: .high,
+            message: "Views in the last week are trending up compared to a month ago (roughly 18% higher).",
+            evidence: "Based on comparing average daily views across the two periods.",
+            trendData: [120, 180, 150, 210, 260, 240, 300]
+        ),
+        CoachInsight(
+            id: "recommendation-momentum", type: .recommendation, confidence: .medium,
+            message: "Whatever you changed recently seems to be working. Consider keeping a similar upload style or topic for your next couple of videos to see if the trend holds."
+        ),
+        CoachInsight(
+            id: "recommendation-consistency", type: .recommendation, confidence: .medium,
+            message: "Focusing on consistent upload frequency over the next few weeks is usually the highest-leverage thing to try first."
+        ),
     ]
 
     static let pipeline: [ContentItem] = [
