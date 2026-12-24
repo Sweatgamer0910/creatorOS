@@ -12,8 +12,12 @@
 //  its video's next step.
 //
 //  Kept from the card editor: autosave, version history, focus mode, the
-//  Tools menu (beat outline, generic-line flags, Match My Style), "Tighten
-//  this" on a selection, and the Writer's margin.
+//  Tools menu (beat outline, generic-line flags, Match My Style).
+//
+//  The Writer (prompt 53): one bar along the bottom acts on the section
+//  the creator is in, or on the selection. Its drafts appear where they'd
+//  go, under that section's text, and only the first one waiting carries
+//  the page's amber button.
 //
 
 import SwiftUI
@@ -83,6 +87,8 @@ private struct ScriptEditor: View {
     @State private var notice: ScriptPage.SaveNotice?
     @State private var filming: FilmingTarget?
     @State private var room: RoomTarget?
+    /// The section the Writer bar acts on: the one the cursor was last in.
+    @State private var barSection: ScriptSection
     @FocusState private var field: PageField?
     @AppStorage(ScriptPage.TextStyle.storageKey) private var textStyle: ScriptPage.TextStyle = .serif
     @Environment(\.localStore) private var store
@@ -94,6 +100,39 @@ private struct ScriptEditor: View {
         isQuiet ? Theme.Page.quietOpacity(reduceTransparency: reduceTransparency) : 1
     }
     private var takeLibrary: TakeLibrary { .library(for: store?.owner ?? .device) }
+
+    init(
+        model: ScriptEditorModel, writer: WriterModel, tools: ScriptToolsModel,
+        nextStep: ScriptNextStepModel, startsWriting: Bool, startSection: ScriptSection
+    ) {
+        self.model = model
+        self.writer = writer
+        self.tools = tools
+        self.nextStep = nextStep
+        self.startsWriting = startsWriting
+        self.startSection = startSection
+        _barSection = State(initialValue: startSection)
+    }
+
+    /// The video's next step, when the whole page is done.
+    private var endStep: (step: NextStep, video: NextStep.Video)? {
+        let script = model.draft
+        guard ScriptLibrary.isReady(script), let video = nextStep.video(for: script),
+              let step = ScriptPage.nextStep(
+                  for: script, video: video,
+                  takeCount: video.room.map { takeLibrary.takes(for: $0.id).count } ?? 0
+              ) else { return nil }
+        return (step, video)
+    }
+
+    /// The one thing on the page with an amber button.
+    private var amber: ScriptReview.Amber? {
+        let pending = ScriptReview.pending(writer: writer.reviewDrafts, rules: tools.reviewDrafts)
+        return ScriptReview.amber(pending: pending, hasNextStep: endStep != nil)
+    }
+
+    /// The bar acts on the selection's section, else where the cursor was.
+    private var writerSection: ScriptSection { tools.selection?.section ?? barSection }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -115,6 +154,8 @@ private struct ScriptEditor: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.Palette.background)
         .overlay(alignment: .top) { saveNotice }
+        // Floats over the page: changing what it shows moves nothing.
+        .overlay(alignment: .bottom) { writerBar }
         // While typing, the bar steps back too: no title.
         .scrollingNavigationTitle(isQuiet ? "" : "Script", title: isQuiet ? "" : model.draft.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -143,6 +184,7 @@ private struct ScriptEditor: View {
         }
         .onChange(of: field) { _, now in
             if now == nil { setQuiet(.keyboardDismissed) }
+            if case .section(let section) = now { barSection = section }
         }
         .onChange(of: openTool) { if openTool != nil { setQuiet(.toolOpened) } }
         .onChange(of: tools.showsFlags) { setQuiet(.toolOpened) }
@@ -150,8 +192,11 @@ private struct ScriptEditor: View {
         .onDisappear {
             // Leaving mid-countdown still saves.
             Task { await model.saveNow() }
+            writer.commitRecent()
         }
-        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.proposals.count)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.reviewDrafts)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.recent)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.recent)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.isBusy)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.showsFlags)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.ruleProposals)
@@ -187,14 +232,22 @@ private struct ScriptEditor: View {
                     .padding(.bottom, Theme.Page.sectionGap)
             }
 
-            PageEnd(script: model.draft, nextStep: nextStep, takeLibrary: takeLibrary, onTake: take)
+            if let endStep {
+                PageEnd(
+                    step: endStep.step, isPrimary: amber == .nextStep, isTakingStep: nextStep.isTakingStep,
+                    onTake: { take(endStep.step, on: endStep.video) }
+                )
                 .opacity(quietOpacity)
+                .transition(.opacity)
+            }
         }
+        // Room for the last lines to scroll clear of the Writer bar.
+        .padding(.bottom, Theme.Page.writerBarClearance)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: isQuiet)
     }
 
-    /// One section, with its tools and the Writer's margin under it unless
-    /// it's collapsed.
+    /// One section, with what's waiting for it underneath unless it's
+    /// collapsed.
     private func sectionWithMargin(_ section: ScriptSection) -> some View {
         let isCollapsed = model.focusedSection.map { $0 != section } ?? false
         return VStack(alignment: .leading, spacing: Theme.Space.sm) {
@@ -220,11 +273,9 @@ private struct ScriptEditor: View {
                 onTyped: { if !quiet.isQuiet { setQuiet(.typed) } }
             )
             if !isCollapsed {
-                Group {
-                    SectionToolsInline(section: section, tools: tools, writer: writer)
-                    WriterMargin(section: section, script: model.draft, writer: writer)
-                }
-                .opacity(quietOpacity)
+                SectionDrafts(section: section, writer: writer, tools: tools, amber: amber)
+                    .padding(.top, Theme.Space.sm)
+                    .opacity(quietOpacity)
             }
         }
     }
@@ -239,6 +290,21 @@ private struct ScriptEditor: View {
                 if !quiet.isQuiet { setQuiet(.typed) }
             }
         )
+    }
+
+    // MARK: The Writer bar
+
+    @ViewBuilder
+    private var writerBar: some View {
+        // Steps away while the creator types, like everything else.
+        if !isQuiet, WriterBar.isAvailable(section: writerSection, writer: writer, tools: tools) {
+            WriterBar(
+                section: writerSection, script: model.draft, writer: writer, tools: tools,
+                onMatchStyle: { openTool = .style }
+            )
+            .frame(maxWidth: Theme.Page.readableWidth)
+            .transition(.opacity)
+        }
     }
 
     // MARK: Toolbars
@@ -380,36 +446,34 @@ private struct EditorSheets: ViewModifier {
 
 // MARK: - The end of the page
 
-/// When every written section is complete: one amber button, the video's
-/// next step. Otherwise the page just ends.
+/// When every written section is complete: the video's next step. It's
+/// amber unless a draft above is waiting (that one has the amber then).
 private struct PageEnd: View {
-    let script: Script
-    let nextStep: ScriptNextStepModel
-    let takeLibrary: TakeLibrary
-    let onTake: (NextStep, NextStep.Video) -> Void
+    let step: NextStep
+    let isPrimary: Bool
+    let isTakingStep: Bool
+    let onTake: () -> Void
 
     var body: some View {
-        if ScriptLibrary.isReady(script), let video = nextStep.video(for: script),
-           let step = ScriptPage.nextStep(
-               for: script, video: video,
-               takeCount: video.room.map { takeLibrary.takes(for: $0.id).count } ?? 0
-           ) {
-            VStack(alignment: .leading, spacing: Theme.Space.md) {
-                Text("Every written section is complete.")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                Button {
-                    onTake(step, video)
-                } label: {
-                    Label(step.title, systemImage: step.systemImage)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.creatorPrimary)
-                .disabled(nextStep.isTakingStep)
-                .accessibilityHint(step.hint)
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            Text("Every written section is complete.")
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
+            if isPrimary {
+                button.buttonStyle(.creatorPrimary)
+            } else {
+                button.buttonStyle(.creatorSecondary)
             }
-            .transition(.opacity)
         }
+    }
+
+    private var button: some View {
+        Button(action: onTake) {
+            Label(step.title, systemImage: step.systemImage)
+                .frame(maxWidth: .infinity)
+        }
+        .disabled(isTakingStep)
+        .accessibilityHint(step.hint)
     }
 }
 

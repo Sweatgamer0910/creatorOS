@@ -5,7 +5,9 @@
 //  Building blocks for the AI team (CLAUDE.md, "The team"):
 //
 //  - ContributionCard: one teammate's proposal, always labeled, with
-//    Accept, Edit and Dismiss. The creator is the director.
+//    Accept, Edit and Dismiss (never amber). The creator is the director.
+//  - EvidenceLine: the "why", in full on tap. UndoLine: a few seconds to
+//    take a decision back.
 //  - TeammatePresence: "Writer is drafting the hook…" while a draft streams.
 //  - StreamingText: streamed text settling in line by line.
 //  - TeamUnavailableView: why drafting is off, and what still works.
@@ -151,23 +153,72 @@ private struct ContributionHeader: View {
     }
 }
 
-/// The one-line "why". With no evidence, it says so plainly.
-private struct EvidenceLine: View {
+/// The "why": one line until tapped, then every piece of evidence in
+/// full. With no evidence, it says so plainly.
+struct EvidenceLine: View {
     let evidence: [String]
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var isExpanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Label {
-            Text(evidence.first.map { "Why: \($0)" } ?? "No evidence yet. Treat this as a guess.")
-                // One line normally; room to be readable at large sizes.
-                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-        } icon: {
-            Image(systemName: evidence.isEmpty ? "questionmark.circle" : "text.quote")
-                .accessibilityHidden(true)
+        if evidence.isEmpty {
+            Label("No evidence yet. Treat this as a guess.", systemImage: "questionmark.circle")
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Button {
+                withAnimation(Theme.Motion.standard(reduceMotion: reduceMotion)) { isExpanded.toggle() }
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        if isExpanded {
+                            ForEach(Array(evidence.enumerated()), id: \.offset) { index, line in
+                                Text(index == 0 ? "Why: \(line)" : line)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } else {
+                            Text("Why: \(evidence[0])")
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } icon: {
+                    Image(systemName: "text.quote")
+                }
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: Theme.Size.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Evidence: \(evidence.joined(separator: ". "))")
+            .accessibilityHint(isExpanded ? "Shows less" : "Shows the evidence in full")
         }
-        .font(Theme.Font.caption)
-        .foregroundStyle(Theme.Palette.textMuted)
-        .accessibilityLabel(evidence.isEmpty ? "No evidence. Treat this as a guess." : "Evidence: \(evidence.joined(separator: ". "))")
+    }
+}
+
+/// "Dismissed. Undo" where the thing was, for a few seconds.
+struct UndoLine: View {
+    let text: String
+    let onUndo: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.sm) {
+            Text(text)
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Theme.Space.sm)
+            Button("Undo", action: onUndo)
+                .font(Theme.Font.caption.weight(.semibold))
+                .foregroundStyle(Theme.Palette.text)
+                .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
+                .accessibilityHint("Takes it back")
+        }
+        .accessibilityElement(children: .contain)
+        .onAppear { AccessibilityNotification.Announcement("\(text) Undo is available.").post() }
     }
 }
 
@@ -188,11 +239,13 @@ private struct ContributionActions: View {
 
     @ViewBuilder
     private var buttons: some View {
+        // Never amber: cards repeat down a screen, and only one thing on a
+        // screen is amber (DESIGN.md rule 2). Decks carry the amber choice.
         Button(acceptTitle, action: onAccept)
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(.creatorSecondary)
         if allowsEdit {
             Button("Edit", action: onEdit)
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(.creatorQuiet)
         }
         Button("Dismiss", action: onDismiss)
             .buttonStyle(.creatorQuiet)

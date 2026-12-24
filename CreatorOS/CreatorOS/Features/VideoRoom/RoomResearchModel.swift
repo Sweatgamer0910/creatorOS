@@ -47,6 +47,12 @@ final class RoomResearchModel {
     /// The video's Pipeline card, for its due date.
     private(set) var card: ContentItem?
     var errorMessage: String?
+    /// The proposal skipped last: it can be brought back until the undo
+    /// window closes, and only then is the room told.
+    private(set) var skipped: Contribution?
+    /// How long Undo stays. Tests shorten it.
+    var undoWindow: Duration = Theme.Motion.undoWindow
+    private var skipTask: Task<Void, Never>?
 
     private let api: any CreatorAPI
     private let engine: any TeamEngine
@@ -83,7 +89,7 @@ final class RoomResearchModel {
 
     /// Brief proposals still waiting for a decision, newest first.
     var briefProposals: [Contribution] {
-        contributions.filter { $0.target == .brief && $0.status == .proposed }.reversed()
+        contributions.filter { $0.target == .brief && $0.status == .proposed && $0.id != skipped?.id }.reversed()
     }
 
     /// The newest summary of the research notes.
@@ -332,7 +338,38 @@ final class RoomResearchModel {
     }
 
     func packagingProposals(for target: ContributionTarget) -> [Contribution] {
-        contributions.filter { $0.target == target && $0.status == .proposed }
+        contributions.filter { $0.target == target && $0.status == .proposed && $0.id != skipped?.id }
+    }
+
+    // MARK: Skip, with Undo
+
+    /// Sets a proposal aside at once; the room hears after the undo window.
+    func skip(_ contribution: Contribution) {
+        commitSkip()
+        skipped = contribution
+        skipTask = Task { [undoWindow] in
+            try? await Task.sleep(for: undoWindow)
+            guard !Task.isCancelled, skipped?.id == contribution.id else { return }
+            commitSkip()
+        }
+    }
+
+    func undoSkip() {
+        skipTask?.cancel()
+        skipped = nil
+        Haptics.selection()
+    }
+
+    /// Makes the skip final now (a new skip, or leaving the room).
+    func commitSkip() {
+        guard let contribution = skipped else { return }
+        skipTask?.cancel()
+        // Stays hidden until the room confirms it, so it can't flash back.
+        if let index = contributions.firstIndex(where: { $0.id == contribution.id }) {
+            contributions[index].status = .dismissed
+        }
+        skipped = nil
+        Task { await decide(contribution, status: .dismissed) }
     }
 
     /// Throws so the edit sheet can show the error itself.

@@ -46,6 +46,12 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 53 is built: reviewing proposals. One Writer bar in glass at
+  the bottom of the script page replaces the per-section menus. Drafts sit
+  in place under their section, and only the first one waiting is amber.
+  A shared `ProposalDeck` shows hooks, titles, thumbnail briefs and
+  lessons one at a time, with Compare. Every Accept, Got It, Dismiss and
+  Skip can be undone for 5 seconds, and the "why" opens in full on tap.
 - Prompt 52 is built: the script editor is one continuous page to write
   on (no cards). While typing, everything but the words steps back and
   the keyboard bar carries previous/next section, Undo, Redo, Tools and
@@ -906,6 +912,81 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### Reviewing proposals (prompt 53)
+
+- **One Writer bar** (`WriterBar.swift`) floats at the bottom of the
+  script page in `studioGlass`. It acts on the section the cursor was last
+  in, or on the selection: Next Beat, Tighten, Hooks (in the hook only),
+  Pacing and More (Outline Beats, the payoff check in the outro, Match My
+  Style). With text selected it offers Tighten (Writer), Cut Filler (rules,
+  no AI) and Close. While the Writer works, it becomes the presence line
+  with Stop. It floats over the page, so swapping what it shows moves
+  nothing, and it steps away while the creator types. The per-section
+  "Ask the Writer" menus and `WriterMargin.swift` are gone.
+- **Drafts sit where they'd go** (`InlineDrafts.swift`). Under the
+  section's text they show in SF Pro with the Writer's tint line, the
+  author, the badge, where the draft goes ("Adds to the end of the body",
+  "Replaces your hook", "Replaces “…”"), and the "why". Accept puts the
+  text into the page in the creator's style. Tighten and line rewrites
+  can't sit inside the text editor itself, so they appear under the
+  section and quote the passage they replace.
+- **One amber button on the page** (`ScriptReview.amber`). Only the first
+  waiting draft, in page order, gets an amber Accept. The page's next step
+  is amber only when nothing is waiting. Every other Accept is secondary,
+  and notes are never amber.
+- **`ProposalDeck`** (`DesignSystem/ProposalDeck.swift`) shows one
+  proposal at a time with "2 of 5", previous and next, one primary action,
+  and quiet Edit and Skip buttons. Compare opens a sheet listing every
+  proposal as plain text to pick from. VoiceOver can swipe up and down on
+  the counter to page. At accessibility sizes the header stacks. The deck
+  is used for:
+  - the alternate hooks ("Use This Hook");
+  - Packaging titles ("Keep") and thumbnail briefs ("Use This Brief"). The
+    brief's deck is amber only when no titles are waiting;
+  - the Analyst's lessons (`LessonPager` rebuilt on it).
+- **Undo for a few seconds** (`Theme.Motion.undoWindow`, 5 s):
+  - Writer Accept, Got It and Dismiss. Using one hook sets the others
+    aside, and Undo brings them all back. The room is told only once the
+    window closes, or right away when the next decision comes or the
+    screen closes.
+  - Undoing an Accept takes the text back out only if it hasn't been
+    changed since. Otherwise it says why and points to the keyboard's Undo.
+  - Rules rewrites, room brief dismissals, Packaging skips and lesson
+    skips.
+- **"Why" in full:** `EvidenceLine` shows one line, and a tap opens every
+  piece of evidence in full. It's used on every `ContributionCard`, draft,
+  deck page and lesson.
+- **Margin notes:** pacing and payoff notes have only "Got It". It changes
+  nothing and can be undone.
+- **Cards repeat, so they're never amber:** `ContributionCard`'s Accept is
+  secondary everywhere now, and Edit is quiet.
+- **Tests:** `ReviewingTests.swift`, 21 tests. They cover page order,
+  hooks sharing one deck, notes never amber, one amber at a time, the next
+  step only when nothing waits, placement text, Undo refusing after
+  typing, deck paging, nothing changing before Accept, authors and labels,
+  Accept/Undo, Dismiss/Undo, the window closing, hooks set aside and
+  restored, Got It, rules Undo and lesson Undo. All 422 tests pass,
+  including the honesty suites.
+- **Checked in the Simulator (iPhone 17e, iOS 27.3):**
+  - The bar acts on the hook. It steps away while typing and comes back
+    after Done.
+  - Hooks turns the bar into "Writer is writing three alternate hooks…"
+    with Stop, and the draft starts streaming under the hook with the tint
+    line.
+  - Previews cover the drafts with one amber, the bar in all four states,
+    the deck at default size and AX5, Packaging, and the editor at default
+    size and AX5.
+- **Found, not fixed (not part of this prompt):** in the Simulator, the
+  real on-device model answered the Writer's alternate hooks with
+  `TeamError.tooLong` ("That's too much for the Writer to read at once"),
+  even on a 13-word script. The model reports an 8,192-token window and
+  normal token counts, so the cause is probably in how the Writer's
+  prompt or schema is counted (`PromptBudget`, `WriterPrompt`). Because of
+  this, Accept and Undo were checked in tests and previews, not with a
+  real model's draft.
+- **Not checked:** VoiceOver by ear, Reduce Motion and Reduce Transparency
+  with the settings actually on, and iOS 17 and 18 (not installed).
 
 ---
 

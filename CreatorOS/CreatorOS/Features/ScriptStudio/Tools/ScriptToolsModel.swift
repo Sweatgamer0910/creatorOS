@@ -98,6 +98,23 @@ final class ScriptToolsModel {
         ruleProposals.filter { $0.section == section }
     }
 
+    /// The last Accept or Dismiss, which Undo can take back for a few
+    /// seconds.
+    struct Decision: Equatable {
+        let proposal: RuleProposal
+        let index: Int
+        let applied: ScriptReview.Applied?
+    }
+
+    private(set) var recent: Decision?
+    /// How long Undo stays. Tests shorten it.
+    var undoWindow: Duration = Theme.Motion.undoWindow
+    private var expiry: Task<Void, Never>?
+
+    var reviewDrafts: [ScriptReview.RuleDraft] {
+        ruleProposals.map { ScriptReview.RuleDraft(id: $0.id, section: $0.section) }
+    }
+
     func accept(_ proposal: RuleProposal) {
         let keyPath = proposal.section.text
         let current = editor.draft[keyPath: keyPath]
@@ -106,13 +123,46 @@ final class ScriptToolsModel {
             Haptics.error()
             return
         }
-        editor.draft[keyPath: keyPath] = current.replacingCharacters(in: range, with: proposal.result.text)
-        ruleProposals.removeAll { $0.id == proposal.id }
+        let updated = current.replacingCharacters(in: range, with: proposal.result.text)
+        editor.draft[keyPath: keyPath] = updated
+        decide(proposal, applied: .init(section: proposal.section, before: current, after: updated))
         Haptics.success()
     }
 
     func dismiss(_ proposal: RuleProposal) {
-        ruleProposals.removeAll { $0.id == proposal.id }
+        decide(proposal, applied: nil)
+    }
+
+    /// Puts the proposal back, and takes an accepted rewrite back out of
+    /// the page if it hasn't been changed since.
+    func undo() {
+        guard let decision = recent else { return }
+        if let applied = decision.applied {
+            let keyPath = applied.section.text
+            guard let restored = ScriptReview.undo(applied, current: editor.draft[keyPath: keyPath]) else {
+                message = "You've changed that text since, so Undo can't take the rewrite back out without losing your edits. Use the keyboard's Undo instead."
+                Haptics.error()
+                return
+            }
+            editor.draft[keyPath: keyPath] = restored
+        }
+        expiry?.cancel()
+        recent = nil
+        ruleProposals.insert(decision.proposal, at: min(decision.index, ruleProposals.count))
+        Haptics.selection()
+    }
+
+    private func decide(_ proposal: RuleProposal, applied: ScriptReview.Applied?) {
+        guard let index = ruleProposals.firstIndex(where: { $0.id == proposal.id }) else { return }
+        ruleProposals.remove(at: index)
+        let decision = Decision(proposal: proposal, index: index, applied: applied)
+        recent = decision
+        expiry?.cancel()
+        expiry = Task { [undoWindow] in
+            try? await Task.sleep(for: undoWindow)
+            guard !Task.isCancelled, recent == decision else { return }
+            recent = nil
+        }
     }
 
     private func propose(_ proposal: RuleProposal) {

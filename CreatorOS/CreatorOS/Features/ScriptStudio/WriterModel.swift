@@ -3,9 +3,11 @@
 //  CreatorOS
 //
 //  The Writer inside Script Studio. Runs one small job at a time, streams
-//  it into the margin, and keeps each result as a proposal. The creator's
-//  text changes only when they tap Accept (or Edit, which pulls the draft
-//  into the page to change it). Notes never change the text.
+//  it into place on the page, and keeps each result as a proposal. The
+//  creator's text changes only when they tap Accept (or Edit, which pulls
+//  the draft into the page to change it). Notes never change the text.
+//  Accept, Got It and Dismiss can be undone for a few seconds; the room
+//  hears about a decision once that window closes.
 //
 
 import Foundation
@@ -154,26 +156,120 @@ final class WriterModel {
 
     // MARK: The creator decides
 
-    /// Puts the draft into the script (notes change nothing).
+    /// The last Accept, Got It or Dismiss, which can be taken back until
+    /// the undo window closes. Only then does the room hear about it.
+    struct Decision: Equatable {
+        let proposalID: Proposal.ID
+        let status: ContributionStatus
+        /// What Accept changed on the page, to put back on Undo.
+        let applied: ScriptReview.Applied?
+        /// Other hooks set aside when one was used; Undo brings them back.
+        let alsoDismissed: [Proposal.ID]
+    }
+
+    private(set) var recent: Decision?
+    /// How long Undo stays. Tests shorten it.
+    var undoWindow: Duration = Theme.Motion.undoWindow
+    private var commitTask: Task<Void, Never>?
+
+    /// Proposals still waiting for the creator, in the order they came.
+    var pending: [Proposal] { proposals.filter { $0.contribution.status == .proposed } }
+
+    func pending(for section: ScriptSection) -> [Proposal] {
+        pending.filter { $0.task.section == section }
+    }
+
+    /// The alternate hooks still waiting, for the hooks deck.
+    var hookOptions: [Proposal] { pending.filter { $0.task == .alternateHooks } }
+
+    /// For the page's order and its one amber button.
+    var reviewDrafts: [ScriptReview.WriterDraft] {
+        pending.map {
+            ScriptReview.WriterDraft(
+                id: $0.id, section: $0.task.section,
+                isNote: $0.task.isNote, isHookOption: $0.task == .alternateHooks
+            )
+        }
+    }
+
+    func proposal(_ id: Proposal.ID) -> Proposal? {
+        proposals.first { $0.id == id }
+    }
+
+    /// Puts the draft into the script (a note changes nothing: "Got It").
+    /// Using one hook sets the other hooks aside too.
     func accept(_ proposal: Proposal) {
-        guard proposal.task.isNote || apply(proposal, forEditing: false) else { return }
-        setStatus(.accepted, for: proposal)
+        var applied: ScriptReview.Applied?
+        if !proposal.task.isNote {
+            guard let change = apply(proposal, forEditing: false) else { return }
+            applied = change
+        }
+        var others: [Proposal.ID] = []
+        if proposal.task == .alternateHooks {
+            others = hookOptions.map(\.id).filter { $0 != proposal.id }
+            others.forEach { setLocalStatus(.dismissed, for: $0) }
+        }
+        decide(Decision(proposalID: proposal.id, status: .accepted, applied: applied, alsoDismissed: others))
     }
 
     /// Pulls the draft into the page and brings that section into focus,
-    /// so the creator can change it there.
+    /// so the creator can change it there. Final at once: the text is
+    /// theirs now, and the keyboard's Undo covers it.
     func edit(_ proposal: Proposal) {
-        guard !proposal.task.isNote, apply(proposal, forEditing: true) else { return }
-        setStatus(.edited, for: proposal)
+        guard !proposal.task.isNote, apply(proposal, forEditing: true) != nil else { return }
+        commitRecent()
+        setLocalStatus(.edited, for: proposal.id)
+        send(proposal.id)
         editor.focus(on: proposal.task.section)
     }
 
     func dismiss(_ proposal: Proposal) {
-        setStatus(.dismissed, for: proposal)
+        decide(Decision(proposalID: proposal.id, status: .dismissed, applied: nil, alsoDismissed: []))
     }
 
-    /// Returns false (and explains) when it can't be applied safely.
-    private func apply(_ proposal: Proposal, forEditing: Bool) -> Bool {
+    /// Takes back the last decision. An Accept comes out of the page only
+    /// if that text hasn't been changed since.
+    func undo() {
+        guard let decision = recent else { return }
+        if let applied = decision.applied {
+            let keyPath = applied.section.text
+            guard let restored = ScriptReview.undo(applied, current: editor.draft[keyPath: keyPath]) else {
+                errorMessage = "You've changed that text since, so Undo can't take the draft back out without losing your edits. Use the keyboard's Undo instead."
+                Haptics.error()
+                return
+            }
+            editor.draft[keyPath: keyPath] = restored
+        }
+        commitTask?.cancel()
+        recent = nil
+        setLocalStatus(.proposed, for: decision.proposalID)
+        decision.alsoDismissed.forEach { setLocalStatus(.proposed, for: $0) }
+        Haptics.selection()
+    }
+
+    /// Makes the last decision final now (leaving the screen, or a new one).
+    func commitRecent() {
+        guard let decision = recent else { return }
+        commitTask?.cancel()
+        recent = nil
+        send(decision.proposalID)
+        decision.alsoDismissed.forEach(send)
+    }
+
+    private func decide(_ decision: Decision) {
+        commitRecent()
+        setLocalStatus(decision.status, for: decision.proposalID)
+        recent = decision
+        commitTask = Task { [undoWindow] in
+            try? await Task.sleep(for: undoWindow)
+            guard !Task.isCancelled, recent == decision else { return }
+            commitRecent()
+        }
+    }
+
+    /// Returns what changed, or nil (and explains) when it can't be
+    /// applied safely.
+    private func apply(_ proposal: Proposal, forEditing: Bool) -> ScriptReview.Applied? {
         let keyPath = proposal.task.section.text
         let current = editor.draft[keyPath: keyPath]
         let draft = proposal.contribution.body
@@ -191,13 +287,13 @@ final class WriterModel {
             } else {
                 errorMessage = "That text changed after the Writer read it, so Accept can't swap it in safely. Tap Edit to add the draft below your text instead."
                 Haptics.error()
-                return false
+                return nil
             }
         default:
             updated = Self.appending(draft, to: current)
         }
         editor.draft[keyPath: keyPath] = updated
-        return true
+        return ScriptReview.Applied(section: proposal.task.section, before: current, after: updated)
     }
 
     private static func appending(_ addition: String, to text: String) -> String {
@@ -205,13 +301,16 @@ final class WriterModel {
         return trimmed.isEmpty ? addition : "\(trimmed)\n\n\(addition)"
     }
 
-    private func setStatus(_ status: ContributionStatus, for proposal: Proposal) {
-        guard let index = proposals.firstIndex(where: { $0.id == proposal.id }) else { return }
+    private func setLocalStatus(_ status: ContributionStatus, for id: Proposal.ID) {
+        guard let index = proposals.firstIndex(where: { $0.id == id }) else { return }
         proposals[index].contribution.status = status
-        guard proposal.isSaved else { return }
-        let contribution = proposals[index].contribution
-        // Best effort: the script already reflects the decision, and the
-        // room's record catching up later is harmless.
+    }
+
+    /// Tells the room. Best effort: the script already reflects the
+    /// decision, and the room's record catching up later is harmless.
+    private func send(_ id: Proposal.ID) {
+        guard let proposal = proposal(id), proposal.isSaved else { return }
+        let contribution = proposal.contribution
         Task { _ = try? await api.updateContribution(contribution) }
     }
 }

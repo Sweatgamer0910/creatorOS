@@ -5,7 +5,9 @@
 //  The room's Packaging: title options and a thumbnail brief from the
 //  Packager (words only, never images), and a thumbnail check that measures
 //  a picked image on device. The Packager never claims anything about
-//  click-through.
+//  click-through. Proposals come one at a time in a ProposalDeck: the
+//  titles deck has the section's amber; the brief's deck takes it only
+//  when no titles are waiting.
 //
 
 import PhotosUI
@@ -44,16 +46,21 @@ private struct TitlesBlock: View {
             if let work = model.work, isWriting {
                 TeammateWorking(work: work)
             }
-            ForEach(proposals) { proposal in
-                ContributionCard(
-                    contribution: proposal,
-                    isSample: model.usesSampleAnswers,
-                    acceptTitle: "Keep",
-                    onAccept: { accept(proposal, model: model) },
-                    onEdit: { onEdit(proposal) },
-                    onDismiss: { Task { await model.decide(proposal, status: .dismissed) } }
-                )
+            if !proposals.isEmpty {
+                ProposalDeck(
+                    items: proposals,
+                    noun: "title",
+                    primaryTitle: "Keep",
+                    compareText: { PackagingText.title(from: $0.body) },
+                    onPrimary: { accept($0, model: model) },
+                    onEdit: onEdit,
+                    onSkip: model.skip
+                ) { proposal in
+                    PackagerPage(contribution: proposal, isSample: model.usesSampleAnswers)
+                }
+                .cardSurface()
             }
+            SkipUndo(model: model, target: .titleOptions, text: "Title skipped.")
             if proposals.isEmpty && !isWriting && model.availability.isReady {
                 Button(kept.isEmpty ? "Ask the Packager for Five Titles" : "Five More Titles",
                        systemImage: Teammate.packager.systemImage,
@@ -116,15 +123,23 @@ private struct ThumbnailBriefBlock: View {
             if let work = model.work, isWriting {
                 TeammateWorking(work: work)
             }
-            ForEach(proposals) { proposal in
-                ContributionCard(
-                    contribution: proposal,
-                    isSample: model.usesSampleAnswers,
-                    onAccept: { accept(proposal, model: model) },
-                    onEdit: { onEdit(proposal) },
-                    onDismiss: { Task { await model.decide(proposal, status: .dismissed) } }
-                )
+            if !proposals.isEmpty {
+                ProposalDeck(
+                    items: proposals,
+                    noun: "brief",
+                    primaryTitle: "Use This Brief",
+                    // The titles deck has the amber while it's waiting.
+                    prominence: model.packagingProposals(for: .titleOptions).isEmpty ? .primary : .secondary,
+                    compareText: \.body,
+                    onPrimary: { accept($0, model: model) },
+                    onEdit: onEdit,
+                    onSkip: model.skip
+                ) { proposal in
+                    PackagerPage(contribution: proposal, isSample: model.usesSampleAnswers)
+                }
+                .cardSurface()
             }
+            SkipUndo(model: model, target: .thumbnail, text: "Thumbnail brief skipped.")
             if proposals.isEmpty && !isWriting && model.availability.isReady {
                 VStack(alignment: .leading, spacing: Theme.Space.sm) {
                     Text("In words only: the subject, the emotion, at most four words of text, and colors. The Packager doesn't make images.")
@@ -138,6 +153,49 @@ private struct ThumbnailBriefBlock: View {
                         .disabled(model.work != nil)
                 }
             }
+        }
+    }
+}
+
+/// One Packager proposal in a deck: who, its label, the text and why.
+private struct PackagerPage: View {
+    let contribution: Contribution
+    let isSample: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            HStack(spacing: Theme.Space.sm) {
+                TeammateGlyph(teammate: contribution.author)
+                Text(contribution.author.roleName)
+                    .font(Theme.Font.h3)
+                    .foregroundStyle(Theme.Palette.text)
+                if isSample {
+                    Text("Sample")
+                        .font(Theme.Font.eyebrow)
+                        .foregroundStyle(Theme.Palette.textMuted)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            InsightBadge(kind: contribution.kind, confidence: contribution.confidence)
+            Text(contribution.body)
+                .font(Theme.Font.bodyLarge)
+                .foregroundStyle(Theme.Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+            EvidenceLine(evidence: contribution.evidence)
+        }
+    }
+}
+
+/// "Title skipped. Undo" for a few seconds after a skip.
+struct SkipUndo: View {
+    let model: RoomResearchModel
+    let target: ContributionTarget
+    let text: String
+
+    var body: some View {
+        if model.skipped?.target == target {
+            UndoLine(text: text, onUndo: model.undoSkip)
+                .transition(.opacity)
         }
     }
 }

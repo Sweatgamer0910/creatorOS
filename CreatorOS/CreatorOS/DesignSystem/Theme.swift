@@ -129,6 +129,8 @@ enum Theme {
         static let inkBlur: CGFloat = 3
         /// The thin rule down the side of a teammate's margin notes.
         static let marginRule: CGFloat = 2
+        /// The glyph box in the Writer bar, so every glyph sits on one line.
+        static let barGlyph: CGFloat = 22
     }
 
     // MARK: Teleprompter
@@ -282,6 +284,11 @@ enum Theme {
         /// container inset and line padding), given back so the creator's
         /// text lines up with the heading.
         static let editorInset = EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
+        /// Room at the end of the page so its last lines can scroll clear
+        /// of the Writer bar.
+        static let writerBarClearance: CGFloat = 96
+        /// The Writer's tint line beside a draft that isn't the creator's yet.
+        static let draftRuleOpacity: Double = 0.6
     }
 
     // MARK: Lines and states
@@ -352,6 +359,10 @@ enum Theme {
         /// How long typing pauses before the script page takes in the new
         /// text (word counts, the Writer, autosave's countdown).
         static let typingSettle: Duration = .milliseconds(250)
+
+        /// How long a dismissed or accepted proposal can be taken back
+        /// before the decision is final.
+        static let undoWindow: Duration = .seconds(5)
 
         /// Respect Reduce Motion: pass the environment value in.
         static func standard(reduceMotion: Bool) -> Animation {

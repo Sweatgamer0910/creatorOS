@@ -254,9 +254,10 @@ private struct BriefSection: View {
                     isSample: model.usesSampleAnswers,
                     onAccept: { accept(proposal) },
                     onEdit: { onEdit(proposal) },
-                    onDismiss: { Task { await model.decide(proposal, status: .dismissed) } }
+                    onDismiss: { model.skip(proposal) }
                 )
             }
+            SkipUndo(model: model, target: .brief, text: "Brief dismissed.")
             if let brief = model.room?.brief, !brief.isEmpty {
                 CurrentBrief(text: brief)
             } else if model.briefProposals.isEmpty && !isDraftingBrief {

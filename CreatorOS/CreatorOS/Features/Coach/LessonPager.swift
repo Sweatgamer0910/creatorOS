@@ -2,10 +2,11 @@
 //  LessonPager.swift
 //  CreatorOS
 //
-//  The Analyst's lessons, one at a time: one amber "Save to Memory", with
-//  Edit and Skip as quiet buttons. A saved lesson shows its done state,
-//  holds a moment, then moves on. Prompt 53 turns this into a shared
-//  component; until then it reads VideoAnalysisModel directly.
+//  The Analyst's lessons, one at a time, in the shared ProposalDeck: one
+//  amber "Save to Memory", with Edit and Skip as quiet buttons, and
+//  Compare to read them side by side. A saved lesson shows its done state,
+//  holds a moment, then the next takes its place. A skip can be undone for
+//  a few seconds.
 //
 
 import SwiftUI
@@ -14,28 +15,13 @@ struct LessonPager: View {
     let model: VideoAnalysisModel
     let onEdit: (AnalystLesson) -> Void
 
-    @State private var currentID: AnalystLesson.ID?
-    /// The lesson showing its done state before the pager moves on.
+    /// The lesson showing its done state before the deck moves on.
     @State private var justSaved: AnalystLesson.ID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Lessons still in the pager: skipped ones leave it.
-    private var visible: [AnalystLesson] {
-        model.lessons.filter { model.state(of: $0) != .dismissed }
-    }
-
-    private var unreviewed: [AnalystLesson] {
-        visible.filter { model.state(of: $0) == .proposed }
-    }
-
-    /// The lesson on show: the chosen one while it's still in the pager,
-    /// else the first not yet reviewed.
-    private var current: AnalystLesson? {
-        if let currentID, let lesson = visible.first(where: { $0.id == currentID }),
-           model.state(of: lesson) == .proposed || lesson.id == justSaved {
-            return lesson
-        }
-        return unreviewed.first
+    /// Lessons still to review, plus the one holding its done state.
+    private var deck: [AnalystLesson] {
+        model.lessons.filter { model.state(of: $0) == .proposed || $0.id == justSaved }
     }
 
     private var savedCount: Int {
@@ -75,20 +61,24 @@ struct LessonPager: View {
                 TeammatePresence(teammate: .analyst, activity: "reading the numbers")
                 if !streaming.isEmpty { StreamingText(text: streaming) }
             }
-            if let lesson = current {
-                pagerHeader(for: lesson)
-                LessonPage(
-                    lesson: lesson,
-                    isSaved: model.state(of: lesson) == .saved,
-                    isSample: model.usesSampleAnswers,
-                    onSave: { save(lesson) },
-                    onEdit: { onEdit(lesson) },
-                    onSkip: { skip(lesson) }
-                )
-                .id(lesson.id)
-                .transition(.opacity)
-            } else if !model.isWriting {
-                finished
+            if !deck.isEmpty {
+                ProposalDeck(
+                    items: deck,
+                    noun: "lesson",
+                    primaryTitle: "Save to Memory",
+                    compareText: \.text,
+                    doneLabel: { model.state(of: $0) == .saved ? "Saved to Channel Memory" : nil },
+                    onPrimary: save,
+                    onEdit: onEdit,
+                    onSkip: skip,
+                    undo: undo
+                ) { lesson in
+                    LessonPage(lesson: lesson, isSample: model.usesSampleAnswers)
+                }
+                .cardSurface()
+            } else {
+                if let undo { UndoLine(text: undo.text, onUndo: undo.action) }
+                if !model.isWriting { finished }
             }
             if let failure = model.failure {
                 Label(failure, systemImage: "exclamationmark.triangle")
@@ -98,46 +88,10 @@ struct LessonPager: View {
         }
     }
 
-    // MARK: Paging
-
-    /// "Lesson 2 of 3" with quiet previous and next.
-    private func pagerHeader(for lesson: AnalystLesson) -> some View {
-        let index = visible.firstIndex { $0.id == lesson.id } ?? 0
-        return HStack(spacing: Theme.Space.xs) {
-            Text("Lesson \(index + 1) of \(visible.count)")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
-            Spacer(minLength: 0)
-            if visible.count > 1 {
-                pageButton("Previous Lesson", systemImage: "chevron.left", target: index - 1)
-                pageButton("Next Lesson", systemImage: "chevron.right", target: index + 1)
-            }
-        }
-    }
-
-    private func pageButton(_ label: String, systemImage: String, target: Int) -> some View {
-        Button {
-            Haptics.selection()
-            go(to: visible[target].id)
-        } label: {
-            Image(systemName: systemImage)
-                .frame(width: Theme.Size.minTapTarget, height: Theme.Size.minTapTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.creatorQuiet)
-        .disabled(!visible.indices.contains(target) || justSaved != nil)
-        .accessibilityLabel(label)
-    }
-
-    private func go(to id: AnalystLesson.ID?) {
-        withAnimation(Theme.Motion.standard(reduceMotion: reduceMotion)) { currentID = id }
-    }
-
-    /// The next lesson still to review after this one, wrapping round.
-    private func next(after id: AnalystLesson.ID) -> AnalystLesson.ID? {
-        guard let start = visible.firstIndex(where: { $0.id == id }) else { return unreviewed.first?.id }
-        let ordered = visible[visible.index(after: start)...] + visible[..<start]
-        return ordered.first { model.state(of: $0) == .proposed && $0.id != id }?.id
+    private var undo: (text: String, action: () -> Void)? {
+        guard model.recentlySkipped != nil else { return nil }
+        let model = model
+        return (text: "Lesson skipped.", action: { model.undoSkip() })
     }
 
     // MARK: Actions
@@ -153,23 +107,18 @@ struct LessonPager: View {
     }
 
     private func skip(_ lesson: AnalystLesson) {
-        let upcoming = next(after: lesson.id)
         withAnimation(Theme.Motion.standard(reduceMotion: reduceMotion)) {
             model.dismiss(lesson)
-            currentID = upcoming
         }
     }
 
-    /// Shows the saved lesson done, holds, then moves on.
+    /// Shows the saved lesson done, holds, then lets the next take its place.
     private func showDone(_ id: AnalystLesson.ID) {
-        let upcoming = next(after: id)
-        currentID = id
         justSaved = id
         Task {
             try? await Task.sleep(for: Theme.Motion.doneHold)
             withAnimation(Theme.Motion.standard(reduceMotion: reduceMotion)) {
-                justSaved = nil
-                currentID = upcoming
+                if justSaved == id { justSaved = nil }
             }
         }
     }
@@ -201,13 +150,10 @@ struct LessonPager: View {
 
 // MARK: - One lesson
 
+/// The Analyst's label, the lesson, and the numbers it came from in full.
 private struct LessonPage: View {
     let lesson: AnalystLesson
-    let isSaved: Bool
     let isSample: Bool
-    let onSave: () -> Void
-    let onEdit: () -> Void
-    let onSkip: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
@@ -223,37 +169,8 @@ private struct LessonPage: View {
                 .font(Theme.Font.bodyLarge)
                 .foregroundStyle(Theme.Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
-            if !lesson.evidence.isEmpty {
-                Label(lesson.evidence.joined(separator: "\n"), systemImage: "chart.bar.doc.horizontal")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if isSaved {
-                Label("Saved to Channel Memory", systemImage: "checkmark.circle.fill")
-                    .font(Theme.Font.body.weight(.medium))
-                    .foregroundStyle(Theme.Palette.teal)
-                    .frame(minHeight: Theme.Size.minTapTarget)
-                    .transition(.opacity)
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.sm) { buttons }
-                    VStack(alignment: .leading, spacing: Theme.Space.sm) { buttons }
-                }
-            }
+            EvidenceLine(evidence: lesson.evidence)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
-    }
-
-    @ViewBuilder
-    private var buttons: some View {
-        Button("Save to Memory", action: onSave)
-            .buttonStyle(.creatorPrimary)
-        Button("Edit", action: onEdit)
-            .buttonStyle(.creatorQuiet)
-        Button("Skip", action: onSkip)
-            .buttonStyle(.creatorQuiet)
     }
 }
 

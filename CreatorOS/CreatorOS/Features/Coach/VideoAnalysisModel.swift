@@ -149,7 +149,28 @@ final class VideoAnalysisModel {
         }
     }
 
+    /// The lesson skipped last, which Undo can bring back for a few seconds.
+    private(set) var recentlySkipped: AnalystLesson.ID?
+    /// How long Undo stays. Tests shorten it.
+    var undoWindow: Duration = Theme.Motion.undoWindow
+    private var skipExpiry: Task<Void, Never>?
+
     func dismiss(_ lesson: AnalystLesson) {
         states[lesson.id] = .dismissed
+        recentlySkipped = lesson.id
+        skipExpiry?.cancel()
+        skipExpiry = Task { [undoWindow] in
+            try? await Task.sleep(for: undoWindow)
+            guard !Task.isCancelled, recentlySkipped == lesson.id else { return }
+            recentlySkipped = nil
+        }
+    }
+
+    func undoSkip() {
+        guard let id = recentlySkipped else { return }
+        skipExpiry?.cancel()
+        states[id] = .proposed
+        recentlySkipped = nil
+        Haptics.selection()
     }
 }
