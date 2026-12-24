@@ -156,6 +156,7 @@ nonisolated private struct FailingMoveAPI: CreatorAPI {
     func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem {
         throw CreatorAPIError.offline
     }
+    func deleteContentItem(id: ContentItem.ID) async throws { try await base.deleteContentItem(id: id) }
     func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
         try await base.linkContentItem(id: id, ideaID: ideaID, scriptID: scriptID)
     }

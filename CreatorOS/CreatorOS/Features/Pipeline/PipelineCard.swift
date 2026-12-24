@@ -3,9 +3,11 @@
 //  CreatorOS
 //
 //  One video on the Pipeline board: its title, due date (danger when
-//  overdue; tap it to change it), and links to its room, idea and script.
-//  Drag it to another stage, or use "Move to…" (also offered to VoiceOver
-//  as actions). "Set Due Date" is in the context menu too.
+//  overdue) and what it's missing ("Needs an intro"). Tapping it opens its
+//  room. Drag it to another stage; everything else is in the context menu
+//  (Open Room, Open Script, Edit Idea, Move to the next stage, Move
+//  Elsewhere…, Set Due Date, Remove from Pipeline), which VoiceOver gets as
+//  actions too.
 //
 
 import SwiftUI
@@ -13,128 +15,142 @@ import SwiftUI
 struct PipelineCard: View {
     let item: ContentItem
     let model: PipelineModel
+    let missing: String?
     let onEditIdea: (Idea) -> Void
     let onEditDate: (ContentItem) -> Void
 
-    private var dateActionTitle: String { item.dueDate == nil ? "Set Due Date" : "Change Due Date" }
-
     var body: some View {
+        opener
+            .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Theme.Radius.lg))
+            .onDrag {
+                // Pick-up: a light tap, then the card's id travels as text.
+                Haptics.impact(.light)
+                return NSItemProvider(object: item.id as NSString)
+            }
+            .pipelineActions(item: item, model: model, onEditIdea: onEditIdea, onEditDate: onEditDate)
+    }
+
+    /// The card opens its room (or, without one, its script).
+    @ViewBuilder
+    private var opener: some View {
+        if let route = model.route(for: item) {
+            NavigationLink(value: route) { face }
+                .buttonStyle(.plain)
+                .zoomSource(id: route)
+                .accessibilityHint(route.hint)
+        } else {
+            face
+        }
+    }
+
+    private var face: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             Text(item.title)
                 .font(Theme.Font.h3)
                 .foregroundStyle(Theme.Palette.text)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             if let due = item.dueDate {
-                Button {
-                    onEditDate(item)
-                } label: {
-                    DueLine(due: due, isPublished: item.status == .published)
-                        .frame(minHeight: Theme.Size.minTapTarget, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Changes the due date")
+                DueLine(due: due, isPublished: item.status == .published)
+            }
+            if let missing {
+                Text(missing)
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.textMuted)
             }
             PendingSyncBadge(kind: .contentItem, id: item.id)
-            links
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardSurface(padding: Theme.Space.md)
-        // The card is what the room or script zooms out of.
-        .modifier(CardZoomSources(routes: zoomRoutes))
-        .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Theme.Radius.lg))
-        .onDrag {
-            // Pick-up: a light tap, then the card's id travels as text.
-            Haptics.impact(.light)
-            return NSItemProvider(object: item.id as NSString)
-        }
-        .contextMenu { moveMenu }
-        .accessibilityElement(children: .contain)
-        .accessibilityActions {
-            Button(dateActionTitle) { onEditDate(item) }
-            ForEach(otherStages) { status in
-                Button("Move to \(status.label)") { move(to: status) }
-            }
-        }
+        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.lg))
+        .accessibilityElement(children: .combine)
     }
+}
 
-    // MARK: Links
+// MARK: - Actions
 
-    @ViewBuilder
-    private var links: some View {
-        let idea = model.idea(for: item)
-        let script = model.script(for: item)
-        if idea != nil || script != nil || roomDestination != nil {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Space.sm) { linkButtons(idea: idea, script: script) }
-                VStack(alignment: .leading, spacing: Theme.Space.xs) { linkButtons(idea: idea, script: script) }
-            }
-        }
+extension View {
+    /// The Pipeline's actions on one video, shared by the Board's cards
+    /// and the Schedule's rows: the context menu, the same actions for
+    /// VoiceOver, and Remove's confirmation, attached here.
+    func pipelineActions(
+        item: ContentItem, model: PipelineModel,
+        onEditIdea: @escaping (Idea) -> Void,
+        onEditDate: @escaping (ContentItem) -> Void
+    ) -> some View {
+        modifier(PipelineActions(item: item, model: model, onEditIdea: onEditIdea, onEditDate: onEditDate))
     }
+}
 
-    /// The card's room, or (for an idea without one) the offer to open one.
-    private var roomDestination: StandupDestination? {
-        if let room = model.room(for: item) {
-            return .room(id: room.id, title: room.title)
-        }
-        return model.idea(for: item).map { .idea($0) }
-    }
+private struct PipelineActions: ViewModifier {
+    let item: ContentItem
+    let model: PipelineModel
+    let onEditIdea: (Idea) -> Void
+    let onEditDate: (ContentItem) -> Void
 
-    @ViewBuilder
-    private func linkButtons(idea: Idea?, script: Script?) -> some View {
-        if let roomDestination {
-            NavigationLink(value: PipelineRoute.room(roomDestination)) {
-                LinkChip(title: "Room", systemImage: "door.left.hand.open")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open the video's room")
-        }
-        if let idea {
-            Button {
-                onEditIdea(idea)
-            } label: {
-                LinkChip(title: "Idea", systemImage: "lightbulb")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Edit the idea: \(idea.title)")
-        }
-        if let script {
-            NavigationLink(value: PipelineRoute.script(script.id)) {
-                LinkChip(title: "Script", systemImage: "doc.text")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open the script: \(script.title)")
-        }
-    }
+    @State private var confirmingRemove = false
 
-    private var zoomRoutes: [PipelineRoute] {
-        var routes: [PipelineRoute] = []
-        if let roomDestination { routes.append(.room(roomDestination)) }
-        if let script = model.script(for: item) { routes.append(.script(script.id)) }
-        return routes
-    }
-
-    // MARK: Moving
+    private var dateTitle: String { item.dueDate == nil ? "Set Due Date" : "Change Due Date" }
 
     private var otherStages: [PipelineStatus] {
         PipelineStatus.allCases.filter { $0 != item.status }
     }
 
+    func body(content: Content) -> some View {
+        content
+            .contextMenu { menu }
+            .accessibilityActions {
+                ForEach(otherStages) { status in
+                    Button("Move to \(status.label)") { move(to: status) }
+                }
+                Button(dateTitle) { onEditDate(item) }
+                if let idea = model.idea(for: item) {
+                    Button("Edit Idea") { onEditIdea(idea) }
+                }
+                Button("Remove from Pipeline") { confirmingRemove = true }
+            }
+            .confirmationDialog(
+                "Remove “\(item.title)” from the Pipeline?",
+                isPresented: $confirmingRemove,
+                titleVisibility: .visible
+            ) {
+                Button("Remove from Pipeline", role: .destructive) {
+                    Task { await model.remove(item.id) }
+                }
+            } message: {
+                Text("Its idea, script and room stay.")
+            }
+    }
+
     @ViewBuilder
-    private var moveMenu: some View {
-        Menu("Move to…", systemImage: "arrow.left.arrow.right") {
-            ForEach(otherStages) { status in
-                Button(status.label) { move(to: status) }
+    private var menu: some View {
+        if let room = model.roomDestination(for: item) {
+            NavigationLink(value: PipelineRoute.room(room)) {
+                Label("Open Room", systemImage: "door.left.hand.open")
             }
         }
-        Button(dateActionTitle, systemImage: "calendar") { onEditDate(item) }
-        if let roomDestination {
-            NavigationLink(value: PipelineRoute.room(roomDestination)) {
-                Label("Open Room", systemImage: "door.left.hand.open")
+        if let script = model.script(for: item) {
+            NavigationLink(value: PipelineRoute.script(script.id)) {
+                Label("Open Script", systemImage: "doc.text")
             }
         }
         if let idea = model.idea(for: item) {
             Button("Edit Idea", systemImage: "lightbulb") { onEditIdea(idea) }
+        }
+        // The usual move, one tap away; every other stage in the submenu.
+        let next = PipelineSchedule.neighbour(of: item.status, by: 1)
+        if let next {
+            Button("Move to \(next.label)", systemImage: "arrow.right") { move(to: next) }
+        }
+        Menu(next == nil ? "Move to…" : "Move Elsewhere…", systemImage: "arrow.left.arrow.right") {
+            ForEach(otherStages.filter { $0 != next }) { status in
+                Button(status.label) { move(to: status) }
+            }
+        }
+        Button(dateTitle, systemImage: "calendar") { onEditDate(item) }
+        Divider()
+        Button("Remove from Pipeline", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+            confirmingRemove = true
         }
     }
 
@@ -143,19 +159,10 @@ struct PipelineCard: View {
     }
 }
 
+// MARK: - Due line
+
 /// "Due in 3 days · Thu, Dec 14"; overdue in danger, as everywhere.
-/// One zoom source per place the card opens (its room, its script).
-private struct CardZoomSources: ViewModifier {
-    let routes: [PipelineRoute]
-
-    func body(content: Content) -> some View {
-        routes.reduce(AnyView(content)) { view, route in
-            AnyView(view.zoomSource(id: route))
-        }
-    }
-}
-
-private struct DueLine: View {
+struct DueLine: View {
     let due: Date
     let isPublished: Bool
 
@@ -175,29 +182,10 @@ private struct DueLine: View {
     }
 }
 
-/// A small, quiet link inside a card, at least 44 pt tall to tap.
-struct LinkChip: View {
-    let title: String
-    let systemImage: String
-
-    var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(Theme.Font.caption.weight(.semibold))
-            .foregroundStyle(Theme.Palette.text)
-            .padding(.horizontal, Theme.Space.md)
-            .padding(.vertical, Theme.Space.sm)
-            .background(Capsule().fill(Theme.Palette.surfaceRaised))
-            .overlay(Capsule().strokeBorder(Theme.Palette.border))
-            .frame(minHeight: Theme.Size.minTapTarget)
-            .contentShape(Rectangle())
-    }
-}
-
 #Preview("Pipeline") {
     NavigationStack {
         PipelineView()
             .navigationTitle("Pipeline")
-            .navigationBarTitleDisplayMode(.inline)
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
     .preferredColorScheme(.dark)

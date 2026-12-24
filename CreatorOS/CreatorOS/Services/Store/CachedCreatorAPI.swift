@@ -197,6 +197,21 @@ final class CachedCreatorAPI: CreatorAPI {
         return item
     }
 
+    /// Deletes here and queues the delete. The idea, script and room stay;
+    /// a room linked to the card loses the link, and that change is queued
+    /// too.
+    func deleteContentItem(id: ContentItem.ID) async throws {
+        let id = store.resolve(id)
+        guard store.value(.contentItem, id: id, as: ContentItem.self) != nil else { throw CreatorAPIError.notFound }
+        for var room in store.values(.room, as: VideoRoom.self) where room.contentItemID == id {
+            room.contentItemID = nil
+            room.updatedAt = .now
+            store.saveLocal(room, kind: .room, id: room.id, isNew: false)
+        }
+        store.deleteLocal(.contentItem, id: id)
+        schedulePush()
+    }
+
     func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
         guard var item = store.value(.contentItem, id: id, as: ContentItem.self) else { throw CreatorAPIError.notFound }
         item.ideaId = ideaID.map(store.resolve)
@@ -617,7 +632,7 @@ final class CachedCreatorAPI: CreatorAPI {
 
         default:
             // Nothing the app can change locally maps here (series are
-            // read-only; cards aren't deleted on the phone).
+            // read-only).
             store.clearPending(record)
         }
     }
@@ -630,7 +645,8 @@ final class CachedCreatorAPI: CreatorAPI {
             case .room: try await remote.deleteRoom(id: record.recordID)
             case .contribution: try await remote.deleteContribution(id: record.recordID)
             case .memory: try await remote.deleteMemoryEntry(id: record.recordID)
-            case .series, .contentItem, .handoff: break
+            case .contentItem: try await remote.deleteContentItem(id: record.recordID)
+            case .series, .handoff: break
             }
         } catch CreatorAPIError.notFound {
             // Already gone: that's what a delete wanted.

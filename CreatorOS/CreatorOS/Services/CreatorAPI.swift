@@ -50,6 +50,9 @@ protocol CreatorAPI: Sendable {
     /// Status and due date in one request (the offline queue's update for
     /// a card). A nil date clears it.
     func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem
+    /// Takes a card off the Pipeline (DELETE /pipeline/{id}, 204). Its
+    /// idea, script and room stay; the room just loses the link to it.
+    func deleteContentItem(id: ContentItem.ID) async throws
 
     // Home and Coach
     func dashboardSnapshot() async throws -> DashboardSnapshot
@@ -316,6 +319,18 @@ actor MockCreatorAPI: CreatorAPI {
         pipeline[index].dueDate = dueDate
         pipeline[index].updatedAt = .now
         return pipeline[index]
+    }
+
+    func deleteContentItem(id: ContentItem.ID) async throws {
+        try await simulateNetwork()
+        guard let index = pipeline.firstIndex(where: { $0.id == id }) else {
+            throw CreatorAPIError.notFound
+        }
+        pipeline.remove(at: index)
+        // The idea, script and room stay; the room loses the link.
+        for room in rooms.indices where rooms[room].contentItemID == id {
+            rooms[room].contentItemID = nil
+        }
     }
 
     func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {

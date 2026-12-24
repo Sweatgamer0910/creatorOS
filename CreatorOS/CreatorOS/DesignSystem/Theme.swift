@@ -99,6 +99,9 @@ enum Theme {
         static let readableText: CGFloat = 320
         /// Smallest tappable area for any control (Apple HIG).
         static let minTapTarget: CGFloat = 44
+        /// How close to a Pipeline column's side a dragged card has to be
+        /// to page the board that way.
+        static let dragEdge: CGFloat = 56
         /// Height of a sparkline chart in a card.
         static let sparklineHeight: CGFloat = 44
         static let sparklineStroke: CGFloat = 2
@@ -363,6 +366,11 @@ enum Theme {
         /// How long a dismissed or accepted proposal can be taken back
         /// before the decision is final.
         static let undoWindow: Duration = .seconds(5)
+
+        /// How long a dragged card rests near the board's edge before the
+        /// board pages to the next stage. Long enough that passing through
+        /// doesn't page.
+        static let dragEdgeDwell: Duration = .milliseconds(450)
 
         /// Respect Reduce Motion: pass the environment value in.
         static func standard(reduceMotion: Bool) -> Animation {

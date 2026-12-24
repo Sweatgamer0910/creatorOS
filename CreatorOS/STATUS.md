@@ -46,6 +46,13 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 55 is built: the Pipeline shows the whole picture. A stage bar
+  on top has all five stages with their counts, follows the board as it
+  pages, and jumps to a stage on tap. A Schedule layout lists every video
+  still to come by date (Overdue, This Week, Next Week, Later, No Date).
+  Cards open their room and say what's missing ("Needs an intro"). Moves
+  can be undone for 5 seconds, and Remove from Pipeline keeps the idea,
+  script and room.
 - Prompt 54 is built: Ideas is the fastest way to save a video idea.
   The capture bar sits at the bottom and Return saves and keeps the
   cursor. A pasted link becomes a research note on the video's room, not
@@ -919,6 +926,102 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### The Pipeline, all at once (prompt 55)
+
+- **Stage bar** (`PipelineStageBar.swift`): five segments drawn like the
+  Stage Track, each with its stage name and count. The stage on screen is
+  amber, and the bar follows as the board pages. Tapping a segment pages
+  the board there, or switches back from the Schedule to that stage. At
+  accessibility sizes the counts stay and only the stage on screen is
+  named, so all five counts are always visible. Each segment is a 44 pt
+  button that VoiceOver reads as "Editing, 3 videos".
+- **Schedule** (`PipelineScheduleView.swift`, rules in
+  `Services/Pipeline/PipelineSchedule.swift`) lists every video still to
+  come in date order. The groups are:
+  - Overdue: a day before today. Today is never overdue, at any hour.
+  - This Week: to the end of the calendar week, which starts on the
+    creator's own first weekday.
+  - Next Week and Later.
+  - No Date, sorted by title.
+
+  Published videos stay on the Board. Each row shows the due date (danger
+  when overdue), what's missing and a compact Stage Track. The toolbar's
+  layout menu switches between Board and Schedule and remembers the choice
+  (`pipeline.layout`).
+
+- **Cards** (`PipelineCard.swift`) show the title, the due date and what's
+  missing in a few words from `NextStep`: "Needs a script", "Needs an
+  intro", "Needs a shot list", "Ready to film", "Filmed, ready to edit"
+  or "Ready to publish". Tapping a card opens its room, or its script if
+  it has no room. The Room, Idea and Script chips are gone (`LinkChip`
+  was removed).
+- **Context menu**, shared by cards and Schedule rows: Open Room, Open
+  Script, Edit Idea, Move to the next stage (one tap), Move Elsewhere…,
+  Set/Change Due Date, then Remove from Pipeline. VoiceOver gets the same
+  actions, with every stage under Move.
+- **Moving:**
+  - Drag a card to a column. Holding it near a column's side, or over the
+    peeking next column, for 450 ms (`Theme.Motion.dragEdgeDwell`, within
+    `Theme.Size.dragEdge`) pages the board that way.
+  - iOS also scrolls the board itself during a drag, which could leave it
+    stuck between two pages. The board now settles onto the column the
+    card landed in, or back onto the current page if the drag was
+    cancelled.
+  - After any move, "“Title” moved to Editing. Undo" stays for 5 seconds
+    (`Theme.Motion.undoWindow`). Undoing moves the card back and isn't
+    itself offered for undo. The Move menu and the VoiceOver actions are
+    kept.
+- **Remove from Pipeline** asks first, in a dialog attached to the card:
+  "Its idea, script and room stay." The new `deleteContentItem` (`DELETE
+/pipeline/{id}`, 204) is in the protocol, the mock, the live API and
+  the offline store. Offline, the delete is queued and a room linked to
+  the card loses the link (also queued). If the delete fails, the card
+  comes back and the error shows.
+- **Pull to refresh** inside each Board column and on the Schedule.
+- **Found and fixed:** `PipelineStatus.id` is its raw `String`, so a
+  scroll position bound to the stage never matched the columns. The bar
+  couldn't page the board, and paging couldn't move the bar. The columns
+  are now identified by the stage itself.
+- **Tests:** `PipelineScheduleTests.swift`, 22 tests. They cover:
+  - midnight: a minute after it, a second before it, and today at a late
+    hour;
+  - week boundaries for Monday-first and Sunday-first weeks, a next week
+    that crosses New Year, late on a week's last day, and the March clock
+    change;
+  - section order and sorting, and published videos left out;
+  - counts, the missing words and the edge-paging rule;
+  - move and Undo, counts following a move, removing (the idea, script
+    and room stay), and a failed remove bringing the card back;
+  - an offline remove queued then sent, and the live DELETE accepting
+    a 204.
+
+  All 475 tests pass.
+
+- **Checked in the Simulator (iPhone 17e, iOS 27.3, PERF_SEED data):**
+  - all five counts visible at once;
+  - tapping Editing in the bar paged there, and swiping back moved the
+    bar to Filming;
+  - long-press, then Move to Editing (one tap) moved the card, updated
+    the counts and showed Undo, and Undo brought it back;
+  - Remove asked first, and removing dropped the count;
+  - the layout menu switched to Schedule, and the choice survived a
+    relaunch;
+  - pull to refresh on the Schedule, and tapping a stage in the bar went
+    back to the Board;
+  - dragging a card to the right edge paged to Scripted, dropped it there
+    and settled on that page, in one gesture;
+  - previews: Pipeline, Schedule, and the stage bar at default size and
+    AX5.
+- **Not checked:** VoiceOver by ear, Reduce Motion and Reduce Transparency
+  with the settings actually on, and iOS 17 and 18 (not installed). On
+  iOS 17 the board uses the same `scrollPosition(id:)` and
+  `ScrollViewReader`, which exist there, but that wasn't run.
+- **Open question:** opening a room from Ideas for an idea whose card was
+  removed makes a new card (`TeamDesk.openRoom`). That puts the video back
+  on the Pipeline, which seems right, but it hasn't been decided.
+
+---
 
 ### Ideas, capture first (prompt 54)
 

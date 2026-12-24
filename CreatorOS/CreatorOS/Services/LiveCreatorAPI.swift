@@ -161,6 +161,10 @@ nonisolated struct LiveCreatorAPI: CreatorAPI {
         try await send("PATCH", "pipeline", id, body: DueDateChange(status: status, dueDate: dueDate))
     }
 
+    func deleteContentItem(id: ContentItem.ID) async throws {
+        _ = try await data("DELETE", ["pipeline", id], body: nil)
+    }
+
     // MARK: Home and Coach
 
     func dashboardSnapshot() async throws -> DashboardSnapshot {

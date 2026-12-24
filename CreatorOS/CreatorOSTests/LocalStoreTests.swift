@@ -317,6 +317,9 @@ nonisolated struct SwitchableRemote: CreatorAPI {
     func updateContentItem(id: ContentItem.ID, status: PipelineStatus, dueDate: Date?) async throws -> ContentItem {
         try check(); log.add("updateContentItem"); return try await base.updateContentItem(id: id, status: status, dueDate: dueDate)
     }
+    func deleteContentItem(id: ContentItem.ID) async throws {
+        try check(); log.add("deleteContentItem"); try await base.deleteContentItem(id: id)
+    }
     func linkContentItem(id: ContentItem.ID, ideaID: Idea.ID?, scriptID: Script.ID?) async throws -> ContentItem {
         try check(); log.add("linkContentItem")
         return try await base.linkContentItem(id: id, ideaID: ideaID, scriptID: scriptID)
