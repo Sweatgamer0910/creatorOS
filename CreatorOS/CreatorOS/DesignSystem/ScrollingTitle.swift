@@ -54,12 +54,17 @@ private struct ScrollingNavigationTitle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // The top of the visible content: the scroll view's top plus
-            // the bar sitting over it (content scrolls under the bars).
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.frame(in: .global).minY + proxy.safeAreaInsets.top
-            } action: { bottom in
-                barBottom = bottom
+            // Where the bar ends: the top of the safe area, which is where
+            // a layer that stays inside it begins. (Adding the reported top
+            // inset counted the bar twice: a scroll view starts below the
+            // bar and still reports it as an inset.)
+            .background {
+                Color.clear
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .global).minY
+                    } action: { bottom in
+                        barBottom = bottom
+                    }
             }
             .environment(\.scrollingTitleLink, ScrollingTitleLink(barBottom: barBottom, isHeaderAway: $isHeaderAway))
             .navigationTitle(shown)
@@ -68,16 +73,30 @@ private struct ScrollingNavigationTitle: ViewModifier {
 
 private struct ScrollingTitleHeader: ViewModifier {
     @Environment(\.scrollingTitleLink) private var link
+    @State private var headerBottom: CGFloat?
 
     func body(content: Content) -> some View {
         if let link {
-            content.onGeometryChange(for: Bool.self) { proxy in
-                proxy.frame(in: .global).maxY < link.barBottom
-            } action: { isAway in
-                link.isHeaderAway.wrappedValue = isAway
-            }
+            // Compared whenever either edge moves: the header scrolling, or
+            // the bar's edge being measured again (a push, the keyboard).
+            content
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .global).maxY
+                } action: { bottom in
+                    headerBottom = bottom
+                    update(link)
+                }
+                .onChange(of: link.barBottom) { update(link) }
         } else {
             content
+        }
+    }
+
+    private func update(_ link: ScrollingTitleLink) {
+        guard let headerBottom else { return }
+        let isAway = headerBottom < link.barBottom
+        if link.isHeaderAway.wrappedValue != isAway {
+            link.isHeaderAway.wrappedValue = isAway
         }
     }
 }

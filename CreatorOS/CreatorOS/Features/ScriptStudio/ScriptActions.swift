@@ -89,7 +89,7 @@ private struct ScriptActionsModifier: ViewModifier {
 // MARK: - Share
 
 /// The context menu's Share: plain text, Markdown, or copy.
-private struct ScriptShareMenu: View {
+struct ScriptShareMenu: View {
     let script: Script
 
     var body: some View {

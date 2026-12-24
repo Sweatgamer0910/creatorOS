@@ -8,8 +8,9 @@
 //    xcodebuild ... -configuration Release \
 //      SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) PERF_SEED'
 //
-//  Adds 400 ideas, 150 scripts and 200 pipeline cards to the device store
-//  (marked as samples, so they're never uploaded), once.
+//  Adds 400 ideas, 150 scripts, one 3,000-word script and 200 pipeline
+//  cards to the device store (marked as samples, so they're never
+//  uploaded), once.
 //
 
 #if PERF_SEED
@@ -25,6 +26,7 @@ enum PerfSeed {
     private static let seededKey = "perfSeed.seeded"
 
     static func seedIfNeeded(_ store: LocalStore) {
+        seedLongScriptIfNeeded(store)
         guard !UserDefaults.standard.bool(forKey: seededKey) else { return }
         let now = Date.now
         let ideas = (0..<ideaCount).map { index in
@@ -59,6 +61,26 @@ enum PerfSeed {
         store.seedIfNeeded(cards, kind: .contentItem, id: \.id)
         store.commit()
         UserDefaults.standard.set(true, forKey: seededKey)
+    }
+
+    /// One 3,000-word script, for typing lag in the editor: 150 paragraphs
+    /// of 20 words, most of them in the body. Newest, so it's first.
+    private static func seedLongScriptIfNeeded(_ store: LocalStore) {
+        let key = "perfSeed.longScript"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        let paragraph = "Week one felt easy. Week two the ideas ran dry, so I started filming whatever was in front of me."
+        func paragraphs(_ count: Int) -> String {
+            Array(repeating: paragraph, count: count).joined(separator: "\n\n")
+        }
+        let script = Script(
+            id: "perf-script-long", title: "A 3,000-word script",
+            hook: paragraphs(2), intro: paragraphs(4), body: paragraphs(140), outro: paragraphs(4),
+            hookComplete: false, introComplete: false, bodyComplete: false, outroComplete: false,
+            ideaId: nil, updatedAt: .now.addingTimeInterval(60)
+        )
+        store.seedIfNeeded([script], kind: .script, id: \.id)
+        store.commit()
+        UserDefaults.standard.set(true, forKey: key)
     }
 
     /// `-perfScroll ideas` (or scripts, pipeline, coach): opens that tab,

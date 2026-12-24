@@ -2,10 +2,18 @@
 //  ScriptEditorView.swift
 //  CreatorOS
 //
-//  Edit one script: title, the four sections with word counts and "mark
-//  complete", focus mode, autosave, and the way into the teleprompter.
-//  The Tools menu holds the beat outline, generic-line flags, Match My
-//  Style and version history; selecting text offers "Tighten this".
+//  One script as one continuous page: the title, then each section as a
+//  small heading and the creator's text, with wide margins and room
+//  between lines. While they type, everything but the text steps back and
+//  the keyboard bar carries what's needed: previous and next section,
+//  Undo, Redo, Tools and Done. The count (with length and read time),
+//  Teleprompter, Share and Tools sit in the navigation bar. Saving is
+//  quiet unless something needs attention. A finished script ends with
+//  its video's next step.
+//
+//  Kept from the card editor: autosave, version history, focus mode, the
+//  Tools menu (beat outline, generic-line flags, Match My Style), "Tighten
+//  this" on a selection, and the Writer's margin.
 //
 
 import SwiftUI
@@ -24,11 +32,15 @@ struct ScriptEditorView: View {
     @State private var model: ScriptEditorModel?
     @State private var writer: WriterModel?
     @State private var tools: ScriptToolsModel?
+    @State private var nextStep: ScriptNextStepModel?
 
     var body: some View {
         Group {
-            if let model, let writer, let tools {
-                ScriptEditor(model: model, writer: writer, tools: tools, startsWriting: startsWriting, startSection: startSection)
+            if let model, let writer, let tools, let nextStep {
+                ScriptEditor(
+                    model: model, writer: writer, tools: tools, nextStep: nextStep,
+                    startsWriting: startsWriting, startSection: startSection
+                )
             } else {
                 Theme.Palette.background.ignoresSafeArea()
             }
@@ -38,52 +50,59 @@ struct ScriptEditorView: View {
                 let editor = ScriptEditorModel(script: script, api: api, onSaved: onSaved)
                 writer = WriterModel(editor: editor, api: api, engine: engine)
                 tools = ScriptToolsModel(editor: editor)
+                nextStep = ScriptNextStepModel(api: api)
                 model = editor
             }
         }
     }
 }
 
+/// The camera, opened from the end of the page.
+private struct FilmingTarget: Identifiable, Hashable {
+    let roomID: VideoRoom.ID
+    var id: VideoRoom.ID { roomID }
+}
+
+/// A room, opened at a part of it.
+private struct RoomTarget: Hashable {
+    let destination: StandupDestination
+    let focus: RoomFocus?
+}
+
 private struct ScriptEditor: View {
     @Bindable var model: ScriptEditorModel
     @Bindable var writer: WriterModel
     @Bindable var tools: ScriptToolsModel
+    let nextStep: ScriptNextStepModel
     let startsWriting: Bool
     let startSection: ScriptSection
 
     @State private var isShowingTeleprompter = false
     @State private var openTool: ScriptTool?
+    @State private var quiet = ScriptPage.Quiet()
+    @State private var notice: ScriptPage.SaveNotice?
+    @State private var filming: FilmingTarget?
+    @State private var room: RoomTarget?
+    @FocusState private var field: PageField?
+    @AppStorage(ScriptPage.TextStyle.storageKey) private var textStyle: ScriptPage.TextStyle = .serif
+    @Environment(\.localStore) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var isQuiet: Bool { quiet.isQuiet }
+    private var quietOpacity: Double {
+        isQuiet ? Theme.Page.quietOpacity(reduceTransparency: reduceTransparency) : 1
+    }
+    private var takeLibrary: TakeLibrary { .library(for: store?.owner ?? .device) }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.base) {
-                    ScriptEditorHeader(model: model)
-                        .scrollingTitleHeader()
-
-                    if !writer.availability.isReady {
-                        // In place of the Writer's controls; the editor itself
-                        // works exactly the same.
-                        TeamUnavailableView(availability: writer.availability, onRetry: writer.refreshAvailability)
-                    }
-
-                    ForEach(ScriptSection.allCases) { section in
-                        sectionWithMargin(section)
-                            .id(section)
-                    }
-
-                    Button {
-                        isShowingTeleprompter = true
-                    } label: {
-                        Label("Start Teleprompter", systemImage: "play.rectangle")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.creatorPrimary)
-                    .disabled(model.draft.readableSections.isEmpty)
-                    .padding(.top, Theme.Space.sm)
-                }
-                .padding(Theme.Space.base)
+                page
+                    .frame(maxWidth: Theme.Page.readableWidth, alignment: .leading)
+                    .padding(.horizontal, Theme.Page.margin)
+                    .padding(.vertical, Theme.Space.lg)
+                    .frame(maxWidth: .infinity)
             }
             .onAppear {
                 // Opened to finish a later section (Home's next step): start
@@ -95,84 +114,208 @@ private struct ScriptEditor: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.Palette.background)
-        .scrollingNavigationTitle("Script", title: model.draft.title)
+        .overlay(alignment: .top) { saveNotice }
+        // While typing, the bar steps back too: no title.
+        .scrollingNavigationTitle(isQuiet ? "" : "Script", title: isQuiet ? "" : model.draft.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if model.focusedSection != nil {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Show All") { toggleFocus(on: nil) }
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                ScriptToolsMenu(showsFlags: $tools.showsFlags, open: { openTool = $0 })
-            }
-        }
-        .sheet(item: $openTool) { tool in
-            switch tool {
-            case .outline: BeatOutlineSheet(editor: model)
-            case .style: MatchStyleSheet(tools: tools, writer: writer)
-            case .versions: VersionHistorySheet(editor: model)
-            }
-        }
-        .alert("Script tools", isPresented: isShowingToolsMessage, presenting: tools.message) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { message in
-            Text(message)
-        }
-        .onChange(of: model.draft) {
-            model.draftChanged()
-        }
-        .onDisappear {
-            // Leaving mid-countdown still saves.
-            Task { await model.saveNow() }
-        }
+        // A page to write on: no tab bar under the keyboard bar (it would
+        // show through with a hardware keyboard).
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar { toolbar }
+        .modifier(EditorSheets(model: model, writer: writer, tools: tools, openTool: $openTool))
         .fullScreenCover(isPresented: $isShowingTeleprompter) {
             TeleprompterView(script: model.draft)
         }
-        .alert("The Writer couldn't do that", isPresented: isShowingWriterError, presenting: writer.errorMessage) { _ in
+        .fullScreenCover(item: $filming, onDismiss: { Task { await nextStep.load() } }) { target in
+            FilmingView(roomID: target.roomID, script: model.draft, library: takeLibrary)
+        }
+        .tabDestination(item: $room) { RoomScreen(destination: $0.destination, focus: $0.focus) }
+        .alert("Something went wrong", isPresented: isShowingStepError, presenting: nextStep.errorMessage) { _ in
             Button("OK", role: .cancel) {}
-        } message: { message in
-            Text(message)
+        } message: { Text($0) }
+        .task {
+            if startsWriting { field = .section(startSection) }
+            await nextStep.load()
+        }
+        .onChange(of: model.draft) { model.draftChanged() }
+        .onChange(of: model.saveState) { _, state in
+            updateNotice(for: state)
+        }
+        .onChange(of: field) { _, now in
+            if now == nil { setQuiet(.keyboardDismissed) }
+        }
+        .onChange(of: openTool) { if openTool != nil { setQuiet(.toolOpened) } }
+        .onChange(of: tools.showsFlags) { setQuiet(.toolOpened) }
+        .onChange(of: writer.isBusy) { if writer.isBusy { setQuiet(.toolOpened) } }
+        .onDisappear {
+            // Leaving mid-countdown still saves.
+            Task { await model.saveNow() }
         }
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.proposals.count)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: writer.isBusy)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.showsFlags)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.ruleProposals)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: tools.selection)
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: notice)
     }
 
-    private var isShowingToolsMessage: Binding<Bool> {
-        Binding(get: { tools.message != nil }, set: { if !$0 { tools.message = nil } })
+    // MARK: The page
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                TextField("Title", text: typed(\.title), axis: .vertical)
+                    .font(textStyle.titleFont)
+                    .foregroundStyle(Theme.Palette.text)
+                    .focused($field, equals: .title)
+                    .accessibilityLabel("Script title")
+            }
+            .scrollingTitleHeader()
+            .padding(.bottom, Theme.Space.xl)
+
+            if !writer.availability.isReady {
+                // In place of the Writer's controls; the page itself works
+                // exactly the same.
+                TeamUnavailableView(availability: writer.availability, onRetry: writer.refreshAvailability)
+                    .opacity(quietOpacity)
+                    .padding(.bottom, Theme.Space.xl)
+            }
+
+            ForEach(ScriptSection.allCases) { section in
+                sectionWithMargin(section)
+                    .id(section)
+                    .padding(.bottom, Theme.Page.sectionGap)
+            }
+
+            PageEnd(script: model.draft, nextStep: nextStep, takeLibrary: takeLibrary, onTake: take)
+                .opacity(quietOpacity)
+        }
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: isQuiet)
     }
 
-    /// One section, with the Writer's margin under it unless it's collapsed.
+    /// One section, with its tools and the Writer's margin under it unless
+    /// it's collapsed.
     private func sectionWithMargin(_ section: ScriptSection) -> some View {
         let isCollapsed = model.focusedSection.map { $0 != section } ?? false
         return VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            ScriptSectionCard(
+            ScriptPageSection(
                 section: section,
                 text: $model.draft[dynamicMember: section.text],
                 isComplete: $model.draft[dynamicMember: section.isComplete],
                 wordCount: model.draft.wordCount(of: section),
                 isFocused: model.focusedSection == section,
                 isCollapsed: isCollapsed,
+                isQuiet: isQuiet,
+                textStyle: textStyle,
+                field: $field,
                 onToggleFocus: { toggleFocus(on: section) },
                 onSelectionChange: { text in
                     // A tap elsewhere clears the selection; the bar stays
                     // until it's used or closed, so its buttons can be tapped.
-                    if let text { tools.selection = .init(section: section, text: text) }
+                    if let text {
+                        tools.selection = .init(section: section, text: text)
+                        setQuiet(.selected)
+                    }
                 },
-                startsEditing: startsWriting && section == startSection
+                onTyped: { if !quiet.isQuiet { setQuiet(.typed) } }
             )
             if !isCollapsed {
-                SectionToolsInline(section: section, tools: tools, writer: writer)
-                WriterMargin(section: section, script: model.draft, writer: writer)
+                Group {
+                    SectionToolsInline(section: section, tools: tools, writer: writer)
+                    WriterMargin(section: section, script: model.draft, writer: writer)
+                }
+                .opacity(quietOpacity)
             }
         }
     }
 
-    private var isShowingWriterError: Binding<Bool> {
-        Binding(get: { writer.errorMessage != nil }, set: { if !$0 { writer.errorMessage = nil } })
+    /// A binding to the creator's text that also notes they're typing.
+    private func typed(_ keyPath: WritableKeyPath<Script, String>) -> Binding<String> {
+        Binding(
+            get: { model.draft[keyPath: keyPath] },
+            set: { newValue in
+                guard newValue != model.draft[keyPath: keyPath] else { return }
+                model.draft[keyPath: keyPath] = newValue
+                if !quiet.isQuiet { setQuiet(.typed) }
+            }
+        )
+    }
+
+    // MARK: Toolbars
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if model.focusedSection != nil, !isQuiet {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Show All") { toggleFocus(on: nil) }
+            }
+        }
+        if !isQuiet {
+            ToolbarItem(placement: .topBarTrailing) {
+                WordCountMenu(script: model.draft)
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Teleprompter", systemImage: "play.rectangle") { isShowingTeleprompter = true }
+                    .disabled(model.draft.readableSections.isEmpty)
+                ScriptShareMenu(script: model.draft)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                ScriptToolsMenu(showsFlags: $tools.showsFlags, textStyle: $textStyle, open: { openTool = $0 })
+            }
+        }
+        ToolbarItemGroup(placement: .keyboard) {
+            KeyboardBar(
+                field: $field,
+                showsFlags: $tools.showsFlags,
+                textStyle: $textStyle,
+                onMove: move(to:),
+                onOpen: { openTool = $0 }
+            )
+        }
+    }
+
+    // MARK: Save status
+
+    @ViewBuilder
+    private var saveNotice: some View {
+        if let notice {
+            SaveNoticeView(notice: notice) { Task { await model.saveNow() } }
+                .padding(.top, Theme.Space.sm)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                .task(id: notice) {
+                    // "Saved" is a moment, not a state.
+                    guard notice == .saved else { return }
+                    try? await Task.sleep(for: Theme.Motion.doneHold)
+                    if self.notice == .saved { self.notice = nil }
+                }
+        }
+    }
+
+    private func updateNotice(for state: ScriptEditorModel.SaveState) {
+        let next = ScriptPage.notice(after: state, showing: notice, isTyping: isQuiet)
+        guard next != notice else { return }
+        notice = next
+        if let next, next.isProblem {
+            AccessibilityNotification.Announcement(SaveNoticeView.text(for: next)).post()
+        }
+    }
+
+    // MARK: Actions
+
+    private func setQuiet(_ event: ScriptPage.Quiet.Event) {
+        var next = quiet
+        next.handle(event)
+        guard next != quiet else { return }
+        quiet = next
+    }
+
+    /// Previous or next section from the keyboard bar. In focus mode the
+    /// focus moves with the cursor.
+    private func move(to target: PageField) {
+        if case .section(let section) = target, model.focusedSection != nil {
+            withAnimation(Theme.Motion.standard(reduceMotion: reduceMotion)) { model.focus(on: section) }
+        }
+        field = target
     }
 
     private func toggleFocus(on section: ScriptSection?) {
@@ -184,99 +327,88 @@ private struct ScriptEditor: View {
             }
         }
     }
-}
 
-/// The sheets in the Tools menu.
-private enum ScriptTool: String, Identifiable {
-    case outline, style, versions
-    var id: Self { self }
-}
-
-/// Every script tool. Each works without AI; Match My Style and the
-/// Writer's rewrites add to that when Apple Intelligence is ready.
-private struct ScriptToolsMenu: View {
-    @Binding var showsFlags: Bool
-    let open: (ScriptTool) -> Void
-
-    var body: some View {
-        Menu {
-            Button("Beat Outline", systemImage: "list.bullet.indent") { open(.outline) }
-            Toggle(isOn: $showsFlags) {
-                Label("Flag Generic Lines", systemImage: "flag")
+    private func take(_ step: NextStep, on video: NextStep.Video) {
+        Task {
+            switch await nextStep.take(step, on: video) {
+            case .room(let destination, let focus): room = RoomTarget(destination: destination, focus: focus)
+            case .filming(let roomID, _): filming = FilmingTarget(roomID: roomID)
+            case .moved, nil: break
             }
-            Button("Match My Style", systemImage: "person.text.rectangle") { open(.style) }
-            Divider()
-            Button("Version History", systemImage: "clock.arrow.circlepath") { open(.versions) }
-        } label: {
-            Image(systemName: "wand.and.stars")
-                .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
         }
-        .accessibilityLabel("Script tools")
+    }
+
+    private var isShowingStepError: Binding<Bool> {
+        Binding(get: { nextStep.errorMessage != nil }, set: { if !$0 { nextStep.errorMessage = nil } })
     }
 }
 
-/// Title field, the read-time estimate, progress and save status.
-private struct ScriptEditorHeader: View {
-    @Bindable var model: ScriptEditorModel
+// MARK: - Sheets and alerts
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            TextField("Script title", text: $model.draft.title, axis: .vertical)
-                .font(Theme.Font.h1)
-                .foregroundStyle(Theme.Palette.text)
+/// The Tools menu's sheets, and the tools' and the Writer's alerts.
+private struct EditorSheets: ViewModifier {
+    let model: ScriptEditorModel
+    @Bindable var writer: WriterModel
+    @Bindable var tools: ScriptToolsModel
+    @Binding var openTool: ScriptTool?
 
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text("\(model.draft.readTimeLabel) · \(model.draft.totalWordCount) words")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.text)
-                    .numericChange(Double(model.draft.totalWordCount))
-                    .accessibilityLabel("\(model.draft.readTimeAccessibilityLabel), \(model.draft.totalWordCount) words")
-                Text("Estimate based on about 150 words per minute.")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-            }
-
-            AdaptiveHStack(spacing: Theme.Space.sm) {
-                SectionProgress(script: model.draft)
-                Text("\(model.draft.completedSectionCount) of \(ScriptSection.allCases.count) complete")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .numericChange(Double(model.draft.completedSectionCount))
-                Spacer(minLength: 0)
-                SaveStatusView(state: model.saveState) {
-                    Task { await model.saveNow() }
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $openTool) { tool in
+                switch tool {
+                case .outline: BeatOutlineSheet(editor: model)
+                case .style: MatchStyleSheet(tools: tools, writer: writer)
+                case .versions: VersionHistorySheet(editor: model)
                 }
             }
-        }
-        .padding(.bottom, Theme.Space.sm)
+            .alert("Script tools", isPresented: isShowingToolsMessage, presenting: tools.message) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { Text($0) }
+            .alert("The Writer couldn't do that", isPresented: isShowingWriterError, presenting: writer.errorMessage) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { Text($0) }
+    }
+
+    private var isShowingToolsMessage: Binding<Bool> {
+        Binding(get: { tools.message != nil }, set: { if !$0 { tools.message = nil } })
+    }
+
+    private var isShowingWriterError: Binding<Bool> {
+        Binding(get: { writer.errorMessage != nil }, set: { if !$0 { writer.errorMessage = nil } })
     }
 }
 
-/// "Saved", "Saving…", or a retry when it failed.
-private struct SaveStatusView: View {
-    let state: ScriptEditorModel.SaveState
-    let onRetry: () -> Void
+// MARK: - The end of the page
+
+/// When every written section is complete: one amber button, the video's
+/// next step. Otherwise the page just ends.
+private struct PageEnd: View {
+    let script: Script
+    let nextStep: ScriptNextStepModel
+    let takeLibrary: TakeLibrary
+    let onTake: (NextStep, NextStep.Video) -> Void
 
     var body: some View {
-        switch state {
-        case .saved:
-            Label("Saved", systemImage: "checkmark")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
-        case .pending, .saving:
-            Text("Saving…")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
-        case .needsTitle:
-            Text("Add a title to save")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.danger)
-        case .failed:
-            Button("Retry Save", action: onRetry)
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.danger)
-                .frame(minHeight: Theme.Size.minTapTarget)
-                .accessibilityHint("The last change couldn't be saved")
+        if ScriptLibrary.isReady(script), let video = nextStep.video(for: script),
+           let step = ScriptPage.nextStep(
+               for: script, video: video,
+               takeCount: video.room.map { takeLibrary.takes(for: $0.id).count } ?? 0
+           ) {
+            VStack(alignment: .leading, spacing: Theme.Space.md) {
+                Text("Every written section is complete.")
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.textMuted)
+                Button {
+                    onTake(step, video)
+                } label: {
+                    Label(step.title, systemImage: step.systemImage)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.creatorPrimary)
+                .disabled(nextStep.isTakingStep)
+                .accessibilityHint(step.hint)
+            }
+            .transition(.opacity)
         }
     }
 }
@@ -298,5 +430,25 @@ private struct SaveStatusView: View {
         )
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Finished: next step") {
+    // Every written section complete: the page ends with the video's step.
+    var finished = SampleData.scripts[0]
+    for section in ScriptSection.allCases { finished[keyPath: section.isComplete] = true }
+    return NavigationStack {
+        ScriptEditorView(script: finished, onSaved: { _ in })
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("AX5") {
+    NavigationStack {
+        ScriptEditorView(script: SampleData.scripts[0], onSaved: { _ in })
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .dynamicTypeSize(.accessibility5)
     .preferredColorScheme(.dark)
 }

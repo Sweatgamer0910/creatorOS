@@ -10,8 +10,21 @@
 import Foundation
 
 nonisolated extension Script {
+    /// Runs of non-whitespace. Counted over Unicode scalars without making
+    /// substrings, because the editor counts every section on every
+    /// keystroke and a long script has thousands of words.
     static func wordCount(of text: String) -> Int {
-        text.split(whereSeparator: \.isWhitespace).count
+        var count = 0
+        var inWord = false
+        for scalar in text.unicodeScalars {
+            if scalar.properties.isWhitespace {
+                inWord = false
+            } else if !inWord {
+                inWord = true
+                count += 1
+            }
+        }
+        return count
     }
 
     func wordCount(of section: ScriptSection) -> Int {

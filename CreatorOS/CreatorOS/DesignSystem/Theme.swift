@@ -252,6 +252,36 @@ enum Theme {
         static let writing = SwiftUI.Font.system(.body, design: .serif)
         /// The creator's words where they're the hero (focus mode, a title).
         static let writingLarge = SwiftUI.Font.system(.title3, design: .serif)
+        /// The creator's words when they pick Sans for the script page.
+        static let writingSans = SwiftUI.Font.system(.body, design: .default)
+        /// A script's title on the page, in the chosen style.
+        static let writingTitle = SwiftUI.Font.system(.title, design: .serif).weight(.bold)
+        static let writingTitleSans = SwiftUI.Font.system(.title, design: .default).weight(.bold)
+    }
+
+    // MARK: Page (the script editor: one continuous page)
+
+    enum Page {
+        /// Left and right margins around the writing.
+        static let margin: CGFloat = 24
+        /// Extra space between lines of the creator's text. Scaled with
+        /// Dynamic Type where it's used.
+        static let lineSpacing: CGFloat = 6
+        /// The widest a line of writing gets, so it stays readable.
+        static let readableWidth: CGFloat = 640
+        /// Space between one section's text and the next heading.
+        static let sectionGap: CGFloat = 40
+        /// How far everything but the text steps back while typing.
+        static let quietOpacity: Double = 0.2
+        /// Under Reduce Transparency it steps back less, so nothing gets
+        /// hard to read.
+        static func quietOpacity(reduceTransparency: Bool) -> Double {
+            reduceTransparency ? Emphasis.disabled : quietOpacity
+        }
+        /// The text editor's built-in inset around its text (UIKit's text
+        /// container inset and line padding), given back so the creator's
+        /// text lines up with the heading.
+        static let editorInset = EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
     }
 
     // MARK: Lines and states
@@ -318,6 +348,10 @@ enum Theme {
         /// How long a saved item shows its done state before the next one
         /// takes its place (the lesson pager).
         static let doneHold: Duration = .milliseconds(1200)
+
+        /// How long typing pauses before the script page takes in the new
+        /// text (word counts, the Writer, autosave's countdown).
+        static let typingSettle: Duration = .milliseconds(250)
 
         /// Respect Reduce Motion: pass the environment value in.
         static func standard(reduceMotion: Bool) -> Animation {

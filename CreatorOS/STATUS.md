@@ -46,6 +46,11 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 52 is built: the script editor is one continuous page to write
+  on (no cards). While typing, everything but the words steps back and
+  the keyboard bar carries previous/next section, Undo, Redo, Tools and
+  Done. Saving is silent unless something needs attention, and a
+  finished script ends with its video's next step.
 - The native screens (Home, Ideas, Scripts, Pipeline, Growth and the Video
   Room) are the default for everyone. Settings → Labs only holds
   experimental features.
@@ -792,6 +797,115 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   - Duplicate in the Simulator (it's tested in code).
   - Reduce Motion, Reduce Transparency and VoiceOver by ear, and iOS
     17/18.
+
+---
+
+### The script page (prompt 52)
+
+- **The page** (`ScriptEditorView`, `ScriptPageSection`,
+  `ScriptEditorChrome`):
+  - No cards. The title, then each section as a small heading (name, word
+    count, focus toggle, completion circle) and its text, with
+    `Theme.Page` margins, a readable width and extra line spacing.
+  - The creator's text and title are in New York by default. Tools → Text
+    Style switches to Sans, remembered in
+    `@AppStorage("scriptEditor.textStyle")`.
+  - The completion circle is the old "Mark complete". It's a labeled
+    toggle for VoiceOver, with a success haptic.
+  - The tab bar is hidden in the editor, so the keyboard bar never sits
+    on it (it did with a hardware keyboard).
+- **While typing** (`ScriptPage.Quiet`, tested):
+  - From the first keystroke, headings, the Writer's margin, the tool
+    panels, the end of the page and the toolbar step back. Only the text
+    and the keyboard bar stay.
+  - Everything comes back when the keyboard goes away, text is selected,
+    or a tool or the Writer starts.
+  - Under Reduce Transparency it steps back less (`Emphasis.disabled`).
+- **Keyboard bar:**
+  - Previous and next section (title, hook, intro, body, outro). In focus
+    mode, the focus moves with the cursor.
+  - Undo and Redo go through the text view's own undo manager
+    (`TextUndo`), the one ⌘Z uses. SwiftUI's environment undo manager
+    didn't undo typing.
+  - The Tools menu, and Done.
+- **No jumps:**
+  - Sections are `TextEditor`s with scrolling off, so they grow instead
+    of scrolling inside. A vertical `TextField` showed the old jump:
+    Return on an empty last line scrolled its text up a line for a moment.
+  - Each section keeps its own text while typing and hands it to the
+    script a quarter second after typing pauses (`Motion.typingSettle`).
+    It also hands it over at once when the cursor leaves, text is
+    selected, or the page closes. Autosave still waits its 1 s after
+    that.
+  - Before this, a fast burst into the 3,000-word body sent the cursor to
+    the end of the section mid-word, and the rest of the burst landed
+    there.
+- **Save status** (`ScriptPage.notice`, tested): nothing while autosave
+  works.
+  - "Add a title to save" and "Couldn't save · Retry" show at once and
+    stay through retries without flickering. Failures are announced to
+    VoiceOver.
+  - "Saved" shows for a moment only after a problem is fixed, or after a
+    save that wasn't mid-typing (an accepted proposal, a restored version,
+    a section marked complete).
+  - It shows as a small glass capsule over the page, so nothing moves.
+- **Toolbar:**
+  - The word count. Behind it: the length, the read time, "Estimate at
+    150 words per minute", and the sections complete.
+  - Teleprompter and Share (Plain Text, Markdown, Copy; `ScriptShareMenu`
+    is now shared with the library).
+  - Tools: Beat Outline, Flag Generic Lines, Match My Style, Text Style
+    and Version History.
+  - "Show All" in focus mode.
+- **The end of the page** (`ScriptPage.nextStep`, `ScriptNextStepModel`,
+  tested):
+  - When every written section is complete, one amber button: the
+    video's `NextStep` (Plan the Shots, Start Filming, Move to Editing or
+    Mark as Published). It uses the same rule as Home's hero, applied to
+    the page as it is now.
+  - It's taken the same way as on Home: the room at its shot list, the
+    camera, or a stage move with reminders rescheduled.
+  - A script with no card, room or idea simply ends.
+  - The old amber "Start Teleprompter" at the bottom moved to the
+    toolbar.
+- **Also fixed:** the shared scrolling title (`ScrollingTitle.swift`)
+  counted the nav bar twice, so the Video Room and the editor could show
+  the title in the bar while the header was still on screen. It now
+  measures the top of the safe area, and checks again whenever either
+  edge moves.
+- **Faster word count:** `Script.wordCount` counts Unicode scalars
+  without making substrings. The test counts a 3,000-word script 20 times
+  in well under 200 ms.
+- **PERF_SEED** also adds "A 3,000-word script" for typing checks.
+- **Checked:**
+  - Build: no warnings. Tests: all 401 pass, and 24 of them are new (save
+    status, stepping back, text style, the next step, word count).
+  - Previews: the editor, just started, finished with its next step, AX5,
+    the section states and the save notices.
+  - Release PERF_SEED build in the iOS 27.3 Simulator on iPhone 17e, typed
+    through the hardware keyboard path (no software keyboard on screen):
+    - A 100-character burst in the middle of the 3,000-word body landed
+      intact at the cursor.
+    - Return twice on an empty last line: no jump.
+    - Next Section moved the cursor to the intro, kept above the keyboard
+      bar.
+    - Undo, Redo and Done work, and stepping back and coming back look
+      right.
+    - The word count menu, Text Style (Sans applies to the title and
+      text), the completion circles, "Saved" after marking a section
+      complete, and Start Filming at the end all work.
+  - VoiceOver order, from the accessibility tree: the toolbar, the title,
+    then each section's heading, count, focus button, completion toggle,
+    text and Writer margin, then the next step.
+- **Not checked here:**
+  - Dictation (the Simulator can't dictate). It goes through the same
+    text input path as typing.
+  - VoiceOver by ear, and Reduce Motion with the setting actually on.
+  - A physical keyboard on a device.
+  - iOS 17 and 18 (not installed). On iOS 17 the sections use a plain
+    `TextEditor` without "Tighten this".
+  - Undo granularity follows iOS: one tap undoes the last typing group,
+    not the whole burst.
 
 ---
 
