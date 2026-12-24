@@ -30,8 +30,11 @@ final class IdeaLabModel {
     var openedScript: OpenedScript?
     private(set) var phase: Phase = .loading
     private(set) var isCapturing = false
-    /// The quick-capture field's text.
+    /// The quick-capture field's text. A link pasted into it moves to
+    /// `draftLink` (see `takeLink()`), so it never becomes the title.
     var draftTitle = ""
+    /// A link to save as the new video's research note.
+    var draftLink: URL?
     /// A failed capture or delete, shown as an alert. Set back to nil to dismiss.
     var errorMessage: String?
     /// A refresh that failed while ideas were already showing. Shown inline
@@ -89,28 +92,81 @@ final class IdeaLabModel {
     /// so the view can keep the field focused for the next one.
     @discardableResult
     func capture() async -> Bool {
+        takeLink()
         let title = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, !isCapturing else { return false }
         isCapturing = true
         defer { isCapturing = false }
+        let link = draftLink
 
         do {
             let idea = try await api.createIdea(NewIdea(title: title))
             ideas.insert(idea, at: 0)
             // Every saved idea gets its video room, and the Researcher
-            // starts on a brief in the background.
+            // starts on a brief in the background. A pasted link is the
+            // room's first research note.
+            let notes = link.map { [ResearchNote(text: "", link: $0)] } ?? []
             Task { [api, engine] in
-                await TeamDesk.shared.openRoom(for: idea, api: api, engine: engine)
+                await TeamDesk.shared.openRoom(for: idea, notes: notes, api: api, engine: engine)
             }
             // Only clear what was saved, not anything typed while it saved.
             if draftTitle.trimmingCharacters(in: .whitespacesAndNewlines) == title {
                 draftTitle = ""
             }
+            if draftLink == link { draftLink = nil }
             Haptics.success()
             return true
         } catch {
             report(error)
             return false
+        }
+    }
+
+    /// Moves a link typed or pasted into the field out of the title.
+    /// A second link replaces the first.
+    /// The field changed: take a finished link out at once, or a pasted
+    /// one once the field holds still (see `CaptureText.settle`).
+    func draftChanged() {
+        linkTask?.cancel()
+        if CaptureText.isLinkFinished(draftTitle) {
+            takeLink()
+            return
+        }
+        guard CaptureText.split(draftTitle).link != nil else { return }
+        let typed = draftTitle
+        linkTask = Task { [weak self] in
+            try? await Task.sleep(for: CaptureText.settle)
+            guard !Task.isCancelled, let self, self.draftTitle == typed else { return }
+            self.takeLink()
+        }
+    }
+
+    @ObservationIgnored private var linkTask: Task<Void, Never>?
+
+    func takeLink() {
+        let parts = CaptureText.split(draftTitle)
+        guard let link = parts.link else { return }
+        draftLink = link
+        draftTitle = parts.title
+    }
+
+    // MARK: The board
+
+    /// Everything the list shows, worked out from what's loaded.
+    var board: IdeaBoard {
+        IdeaBoard(ideas: ideas, series: series, cards: cards, rooms: rooms)
+    }
+
+    /// Puts the idea in a series as its next episode, or takes it out.
+    func move(_ idea: Idea, toSeries seriesID: Series.ID?) async {
+        guard idea.seriesId != seriesID else { return }
+        var moved = idea
+        moved.seriesId = seriesID
+        moved.episodeNumber = seriesID.map { nextEpisode(in: $0, excluding: idea.id) }
+        do {
+            try await save(moved)
+        } catch {
+            report(error)
         }
     }
 
@@ -129,12 +185,6 @@ final class IdeaLabModel {
         scripts.first { $0.ideaId == idea.id }
     }
 
-    /// Only once links have loaded, so a failed load never offers a
-    /// second card.
-    func needsCard(_ idea: Idea) -> Bool {
-        hasLoadedLinks && TeamDesk.existingCard(forIdea: idea.id, in: cards, rooms: rooms) == nil
-    }
-
     /// Starts the idea's script (linked to its card and room) and opens it.
     func startScript(for idea: Idea) async {
         do {
@@ -150,17 +200,6 @@ final class IdeaLabModel {
     func openScript(for idea: Idea) {
         guard let script = script(for: idea) else { return }
         openedScript = OpenedScript(script: script, isNew: false)
-    }
-
-    /// For ideas saved before every idea got a card.
-    func addToPipeline(_ idea: Idea) async {
-        do {
-            try await TeamDesk.shared.addToPipeline(idea, api: api)
-            await loadLinks()
-            Haptics.success()
-        } catch {
-            report(error)
-        }
     }
 
     /// Saves an edited idea. Throws so the editor sheet can show the error
@@ -191,15 +230,6 @@ final class IdeaLabModel {
     }
 
     // MARK: Series
-
-    /// "30-Day Challenges · Ep 3", or nil when the idea isn't in a series.
-    func seriesLabel(for idea: Idea) -> String? {
-        guard let seriesId = idea.seriesId,
-              let title = series.first(where: { $0.id == seriesId })?.title
-        else { return nil }
-        guard let episode = idea.episodeNumber else { return title }
-        return "\(title) · Ep \(episode)"
-    }
 
     /// The episode number after the highest one already used in a series,
     /// ignoring the idea being edited.

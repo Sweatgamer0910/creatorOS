@@ -51,7 +51,7 @@ extension TeamDesk {
     }
 
     /// The card already linked to this idea, directly or through its room.
-    static func existingCard(forIdea ideaID: Idea.ID, in pipeline: [ContentItem], rooms: [VideoRoom]) -> ContentItem? {
+    nonisolated static func existingCard(forIdea ideaID: Idea.ID, in pipeline: [ContentItem], rooms: [VideoRoom]) -> ContentItem? {
         if let direct = pipeline.first(where: { $0.ideaId == ideaID }) { return direct }
         let roomCardIDs = Set(rooms.filter { $0.ideaID == ideaID }.compactMap(\.contentItemID))
         return pipeline.first { roomCardIDs.contains($0.id) }
@@ -132,6 +132,25 @@ extension TeamDesk {
         await link(card, ideaID: nil, script: script, api: api)
         changeCount += 1
         return script
+    }
+
+    /// Renames the video: its room and the idea it came from, so Ideas and
+    /// the room always agree. The card keeps its own title (the pipeline
+    /// API doesn't rename cards).
+    func rename(_ room: VideoRoom, to title: String, api: any CreatorAPI) async throws -> VideoRoom {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != room.title else { return room }
+        var renamed = room
+        renamed.title = trimmed
+        let saved = try await api.updateRoom(renamed)
+        if let ideaID = room.ideaID,
+           var idea = try? await api.listIdeas().first(where: { $0.id == resolvedID(ideaID, in: api) }),
+           idea.title != trimmed {
+            idea.title = trimmed
+            _ = try? await api.updateIdea(idea)
+        }
+        changeCount += 1
+        return saved
     }
 
     /// "Blank script" in the Scripts tab: no idea, card or room.

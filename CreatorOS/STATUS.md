@@ -46,6 +46,13 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 54 is built: Ideas is the fastest way to save a video idea.
+  The capture bar sits at the bottom and Return saves and keeps the
+  cursor. A pasted link becomes a research note on the video's room, not
+  the title. Rows show one line of notes, the series and episode, and a
+  Stage Track once the video has started. Search, filters, sorts and
+  series screens with progress are in, and tapping an idea opens its
+  Video Room.
 - Prompt 53 is built: reviewing proposals. One Writer bar in glass at
   the bottom of the script page replaces the per-section menus. Drafts sit
   in place under their section, and only the first one waiting is amber.
@@ -912,6 +919,82 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### Ideas, capture first (prompt 54)
+
+- **Capture bar** (`CaptureBar` in `IdeaRows.swift`) sits at the bottom of
+  Ideas, above the keyboard, through `studioBottomBar`. It's a surface,
+  not glass. Return saves, clears the field and keeps the cursor for the
+  next idea. Saving takes two taps from the tab: the tab, then the field.
+- **Pasted links** (`CaptureText` in `Services/Ideas/IdeaBoard.swift`):
+  the first web link comes out of the text and shows as a chip
+  ("youtube.com ✕"). The words left over are the title, with any stray
+  dash or colon removed. On save, the link becomes the first research
+  note of the room that's made for the idea (`TeamDesk.openRoom(notes:)`).
+  A link alone isn't saved until it has a name.
+  - A link is taken when the field has held still for 450 ms
+    (`CaptureText.settle`), when a space follows it, or on Return. In the
+    Simulator, taking it on every keystroke saved "https://yout" and
+    dropped the rest, so it now waits.
+- **Rows** (`IdeaRow`): the title, the first line of notes, the series and
+  episode ("30-Day Challenges · Ep 3"), and a compact Stage Track once the
+  video is past Idea. The stage comes from the idea's card, then its room,
+  then Idea. VoiceOver reads "Not started" or "Stage: Filming".
+- **Search, filters and sort** (`IdeaBoard`): `.searchable` over titles,
+  notes and series names, ignoring case and accents. The toolbar menu has
+  Sort By (Newest or Title, remembered), Show (All Ideas, Not Started or
+  In Progress) and Series (Any, each series, or Not in a Series), plus
+  Clear Filters. The icon fills while a filter is on. "No ideas match" has
+  Clear Filters.
+- **Tap opens the Video Room.** Editing moved to the context menu and to
+  the room's title. Tapping the title opens "Rename Video", which renames
+  the room and the linked idea (`TeamDesk.rename`).
+- **Series:** ideas outside any series come first. Then each series gets a
+  section headed by its name and progress ("4 of 10 published", counted
+  over the whole series even while filtered). The header opens
+  `SeriesView`: progress in words with a teal bar, the description and
+  cadence, then every episode in order (by number, then unnumbered ones
+  oldest first), each with its Stage Track.
+- **Context menu:** Open Room, Start Script (or Open Script), Edit, Move to
+  Series (each series with a checkmark, plus Take Out of Series), then
+  Delete, which asks first. Moving makes the idea the series' next
+  episode. The leading swipe actions are Open Room and Script, matching
+  the menu's first items. The trailing swipe is Delete.
+- **Removed:** the "Add to Pipeline" item. Opening the room makes the
+  card for older ideas that don't have one.
+- **Tests:** `IdeaBoardTests.swift`, 31 tests. They cover:
+  - stage from the card, else the room;
+  - search over titles, notes, series names, case and accents;
+  - Not Started, In Progress, one series, no series, filters combined with
+    search, and both sorts;
+  - section order, series progress (also while filtered, and for an
+    empty series) and episode order;
+  - link splitting and the chip label;
+  - a link being typed waits, then is taken whole;
+  - Return saves and clears, a pasted link becomes the room's research
+    note, and Move to Series gives the next episode.
+
+  All 453 tests pass.
+
+- **Checked in the Simulator (iPhone 17e, iOS 27.3, PERF_SEED data):**
+  - Ideas tab → field → type → Return saved the idea, and the cursor
+    stayed.
+  - A link became the "youtube.com" chip, and the next Return saved the
+    idea with the link as research.
+  - Tapping a row opened its room. Renaming the room's title renamed the
+    idea in the list.
+  - The context menu and its Move to Series submenu worked.
+  - Searching "challenges" showed the series section, "0 of 82
+    published". Its header opened the series screen with Stage Tracks.
+  - The In Progress filter worked and the filter icon filled.
+  - Previews: Ideas, Empty (after loading), Rows at default size and AX5,
+    and Series.
+- **Not checked:** swipe actions by hand (they're built like Scripts'),
+  VoiceOver by ear, Reduce Motion and Reduce Transparency with the
+  settings actually on, a real paste from the system menu (simulated
+  with typing), and iOS 17 and 18 (not installed).
+
+---
 
 ### Reviewing proposals (prompt 53)
 

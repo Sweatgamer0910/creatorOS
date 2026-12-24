@@ -182,12 +182,35 @@ private struct RoomHeader: View {
     let model: RoomResearchModel
     let onEditDate: (ContentItem) -> Void
 
+    @State private var isRenaming = false
+    @State private var newTitle = ""
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text(model.title)
-                .font(Theme.Font.h1)
-                .foregroundStyle(Theme.Palette.text)
-                .accessibilityAddTraits(.isHeader)
+            // The video's name, edited here: the room is its one home.
+            Button {
+                newTitle = model.title
+                isRenaming = true
+            } label: {
+                Text(model.title)
+                    .font(Theme.Font.h1)
+                    .foregroundStyle(Theme.Palette.text)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.room == nil)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint("Renames the video")
+            .alert("Rename Video", isPresented: $isRenaming) {
+                TextField("Title", text: $newTitle)
+                Button("Cancel", role: .cancel) {}
+                Button("Rename") { rename() }
+                    .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } message: {
+                Text("The idea gets the new name too.")
+            }
             if let card = model.card {
                 RoomDueDate(card: card) { onEditDate(card) }
             }
@@ -198,6 +221,19 @@ private struct RoomHeader: View {
                 StageTrack(stage: stage) { next in
                     Task { await model.moveStage(to: next) }
                 }
+            }
+        }
+    }
+}
+
+extension RoomHeader {
+    fileprivate func rename() {
+        let title = newTitle
+        Task {
+            do {
+                try await model.rename(to: title)
+            } catch {
+                model.errorMessage = ChannelMemoryModel.message(for: error)
             }
         }
     }

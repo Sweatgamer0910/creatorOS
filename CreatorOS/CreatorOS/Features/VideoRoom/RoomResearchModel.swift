@@ -274,6 +274,19 @@ final class RoomResearchModel {
     /// Shows the change right away and puts it back if the save fails.
     /// Moves the video to another stage (its Pipeline card moves too).
     /// Shows the new stage at once; goes back if the save fails.
+    /// Renames the video (room and idea). Throws so the rename prompt can
+    /// say what went wrong.
+    func rename(to title: String) async throws {
+        guard let current = room else { return }
+        do {
+            room = try await desk.rename(current, to: title, api: api)
+            Haptics.success()
+        } catch {
+            Haptics.error()
+            throw error
+        }
+    }
+
     func moveStage(to stage: PipelineStatus) async {
         guard let current = room, current.stage != stage else { return }
         var optimistic = current
