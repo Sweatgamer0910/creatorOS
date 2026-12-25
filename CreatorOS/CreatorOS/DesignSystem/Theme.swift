@@ -138,9 +138,6 @@ enum Theme {
         static let captureChartHeight: CGFloat = 120
         /// Dots marking each real capture on that chart.
         static let captureDot: CGFloat = 18
-        /// The Health Score ring: diameter and stroke width.
-        static let scoreRing: CGFloat = 96
-        static let scoreRingStroke: CGFloat = 10
         /// The ring in Home's health row.
         static let scoreRingRow: CGFloat = 44
         static let scoreRingRowStroke: CGFloat = 4
