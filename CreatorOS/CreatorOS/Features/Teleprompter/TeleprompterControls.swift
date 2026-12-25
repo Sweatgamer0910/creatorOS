@@ -133,7 +133,7 @@ struct TeleprompterControls: View {
                 .foregroundStyle(Theme.Palette.textMuted)
                 .accessibilityHidden(true)
             Text(speedMultiplier)
-                .font(Theme.Font.mono)
+                .font(Theme.Font.caption)
                 .foregroundStyle(Theme.Palette.textMuted)
                 .monospacedDigit()
                 .accessibilityHidden(true)

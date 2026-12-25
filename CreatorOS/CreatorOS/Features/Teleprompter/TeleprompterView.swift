@@ -204,9 +204,8 @@ struct TeleprompterText: View {
         VStack(alignment: .leading, spacing: Theme.Space.xxl) {
             ForEach(sections, id: \.section) { item in
                 VStack(alignment: .leading, spacing: Theme.Space.sm) {
-                    Text(item.section.title.uppercased())
-                        .font(Theme.Font.eyebrow)
-                        .tracking(1.5)
+                    Text(item.section.title)
+                        .font(Theme.Font.section)
                         .foregroundStyle(Theme.Palette.textMuted)
                     Text(item.text)
                         .font(.system(size: fontSize, weight: .semibold))
@@ -223,12 +222,12 @@ struct TeleprompterText: View {
     }
 }
 
-/// A faint amber line marking where to read.
+/// A faint line marking where to read.
 private struct ReadingLine: View {
     var body: some View {
         Rectangle()
-            .fill(Theme.Palette.accent.opacity(0.5))
-            .frame(height: 1)
+            .fill(Theme.Palette.text.opacity(Theme.Teleprompter.readingLineOpacity))
+            .frame(height: Theme.Stroke.hairline)
             .padding(.horizontal, Theme.Space.sm)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
