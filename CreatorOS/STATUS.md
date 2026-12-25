@@ -966,6 +966,34 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
 
+### Premium review (prompt 61)
+
+- **The list:** `docs/PREMIUM_REVIEW.md` has 27 rows, each now marked
+  fixed (with its commit) or open (with the reason). 21 are fixed. Open:
+  - 6: Settings and Sign In on the system glass sheet. That was prompt
+    45's choice.
+  - 13 and 15: need your call.
+  - 14: needs the Producer's count to change.
+  - 24: the NavigationRequestObserver fault. It's narrowed to Home's
+    two value destinations, but the fix changes zoom behavior.
+- **Dead code:** `ScoreRing`, `StageChip`'s chip, `Tint.columnFill` and
+  two size tokens are deleted.
+- **Profiling** (Release with `PERF_SEED`, iPhone 17e, iOS 27.3, xctrace):
+  - Launch, app init to first content: 2.25 to 2.9 s across seven runs.
+    That's above the 0.26 to 2.2 s recorded before. But in that window the
+    app used only about 0.5 s of CPU across all threads, and its own code
+    about 95 ms of it (68 ms is opening the SwiftData store). The rest is
+    waiting, not working. The Mac's load average was 6.4 with two
+    simulators booted, and one run took 14.6 s. These numbers can't show
+    whether anything regressed. Measure launch on a real iPhone.
+  - Growth auto-scroll: 33 frames, 2 long, worst 43 ms. The page is short.
+  - Home and Ideas auto-scroll: no result. The driver starts 3 s after
+    init and found no list yet, because first content came at 7 to 15 s on
+    the loaded Mac. Home may also be too short for the driver, which needs
+    content more than twice the screen.
+  - The 3,000-word script and the 30-point chart weren't profiled again
+    this time. The word-count timing test still passes.
+
 ### Ask About This (Labs, December 2026)
 
 - **Where:** Settings → Labs → Ask About This (`FeatureFlags.askAboutThisKey`,
