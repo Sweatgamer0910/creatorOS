@@ -110,36 +110,15 @@ private struct ChannelMemoryContent: View {
     }
 }
 
-/// The promise at the top of the screen: who reads this, and that it's all here.
+/// The promise at the top of the screen, in one plain line: who reads
+/// this, and that the creator is in charge of it.
 private struct MemoryExplainer: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            // Six glyphs grow with text size; two rows of three when one
-            // row won't fit.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Space.xs) {
-                    ForEach(Teammate.allCases) { TeammateGlyph(teammate: $0) }
-                }
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    HStack(spacing: Theme.Space.xs) {
-                        ForEach(Teammate.allCases.prefix(3)) { TeammateGlyph(teammate: $0) }
-                    }
-                    HStack(spacing: Theme.Space.xs) {
-                        ForEach(Teammate.allCases.dropFirst(3)) { TeammateGlyph(teammate: $0) }
-                    }
-                }
-            }
-            .accessibilityHidden(true)
-            Text("Every teammate reads all of this before they write.")
-                .font(Theme.Font.h3)
-                .foregroundStyle(Theme.Palette.text)
-            Text("This is everything the team knows about your channel. Nothing is hidden: change or delete anything, and the team stops using it right away.")
-                .font(Theme.Font.body)
-                .foregroundStyle(Theme.Palette.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .cardSurface()
-        .accessibilityElement(children: .combine)
+        Text("Every teammate reads this before they write. Change or delete anything and they stop using it.")
+            .font(Theme.Font.body)
+            .foregroundStyle(Theme.Palette.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -152,8 +131,8 @@ private struct MemoryList: View {
     var body: some View {
         List {
             Section {
+                // Plain text on the background, lined up with the rows' text.
                 MemoryExplainer()
-                    .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
             ForEach(model.sections, id: \.category) { section in
@@ -188,9 +167,11 @@ private struct MemoryList: View {
                         } message: {
                             Text("The team stops using it right away.")
                         }
+                        .studioListRow()
                     }
                 } header: {
                     Label(section.category.label, systemImage: section.category.systemImage)
+                        .labelStyle(.quietIcon)
                 } footer: {
                     Text(section.category.explanation)
                 }
