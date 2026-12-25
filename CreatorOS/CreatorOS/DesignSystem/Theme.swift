@@ -106,6 +106,9 @@ enum Theme {
         static let readableText: CGFloat = 320
         /// Smallest tappable area for any control (Apple HIG).
         static let minTapTarget: CGFloat = 44
+        /// How far a single long word (an insight's kind) may shrink at
+        /// accessibility sizes instead of breaking mid-word.
+        static let singleWordMinimumScale: CGFloat = 0.75
         /// How close to a Pipeline column's side a dragged card has to be
         /// to page the board that way.
         static let dragEdge: CGFloat = 56

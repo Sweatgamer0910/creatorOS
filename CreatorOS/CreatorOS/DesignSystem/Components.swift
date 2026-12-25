@@ -207,7 +207,15 @@ struct InsightBadge: View {
             if dynamicTypeSize.isAccessibilitySize {
                 // Two short lines rather than words split across lines.
                 VStack(alignment: .leading, spacing: 0) {
-                    Label(kind.label, systemImage: kind.systemImage)
+                    // One word ("Recommendation"): it shrinks a little
+                    // before it would break mid-word.
+                    Label {
+                        Text(kind.label)
+                            .lineLimit(1)
+                            .minimumScaleFactor(Theme.Size.singleWordMinimumScale)
+                    } icon: {
+                        Image(systemName: kind.systemImage)
+                    }
                     Text("\(confidence.label) confidence")
                 }
             } else {

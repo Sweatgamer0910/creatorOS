@@ -326,16 +326,29 @@ private struct SeriesHeader: View {
     let series: Series
     let progress: IdeaBoard.SeriesProgress
     let onOpen: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: onOpen) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
-                Text(series.title)
-                    .foregroundStyle(Theme.Palette.text)
-                Spacer(minLength: Theme.Space.sm)
-                Text(progress.label)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .monospacedDigit()
+                // At accessibility sizes the name and the count stack, so
+                // neither breaks mid-word.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.sm))
+                layout {
+                    Text(series.title)
+                        .foregroundStyle(Theme.Palette.text)
+                    if !typeSize.isAccessibilitySize {
+                        Spacer(minLength: Theme.Space.sm)
+                    }
+                    Text(progress.label)
+                        .foregroundStyle(Theme.Palette.textMuted)
+                        .monospacedDigit()
+                }
+                if typeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                }
                 Image(systemName: "chevron.right")
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
