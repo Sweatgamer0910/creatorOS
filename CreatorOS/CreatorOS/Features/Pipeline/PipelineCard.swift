@@ -182,11 +182,19 @@ struct DueLine: View {
     }
 }
 
-#Preview("Pipeline") {
-    NavigationStack {
-        PipelineView()
-            .navigationTitle("Pipeline")
+#Preview("Cards") {
+    let model = PipelineModel(api: MockCreatorAPI(latency: .zero))
+    VStack(spacing: Theme.Space.md) {
+        ForEach(SampleData.pipeline.prefix(3)) { item in
+            PipelineCard(
+                item: item, model: model,
+                missing: item.status == .idea ? "Needs a script" : nil,
+                onEditIdea: { _ in }, onEditDate: { _ in }
+            )
+        }
     }
-    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .padding(Theme.Space.base)
+    .frame(maxHeight: .infinity, alignment: .top)
+    .background(Theme.Palette.background)
     .preferredColorScheme(.dark)
 }

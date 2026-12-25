@@ -324,3 +324,20 @@ struct VideoMethodSheet: View {
         }
     }
 }
+
+#Preview("Sections") {
+    ScrollView {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            VideoHero(video: SampleData.publishedVideos[1])
+            VideoCapturesSection(video: SampleData.publishedVideos[1])
+        }
+        .padding(Theme.Space.base)
+    }
+    .background(Theme.Palette.background)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Method") {
+    VideoMethodSheet(video: SampleData.publishedVideos[1])
+        .preferredColorScheme(.dark)
+}

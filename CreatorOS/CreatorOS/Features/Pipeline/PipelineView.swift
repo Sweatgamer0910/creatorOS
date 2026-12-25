@@ -466,3 +466,12 @@ private struct ColumnDrop: DropDelegate {
         return true
     }
 }
+
+#Preview("Pipeline") {
+    NavigationStack {
+        PipelineView()
+            .navigationTitle("Pipeline")
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
