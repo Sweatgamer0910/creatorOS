@@ -18,6 +18,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage(AppLock.enabledKey) private var isAppLockEnabled = false
     @AppStorage(FeatureFlags.privateCloudComputeKey) private var usesPrivateCloud = false
+    @AppStorage(FeatureFlags.askAboutThisKey) private var asksAboutThis = false
     @AppStorage(Reminders.enabledKey) private var usesReminders = false
     @State private var method = AppLock.currentMethod()
     @State private var isConfirmingChange = false
@@ -53,11 +54,8 @@ struct SettingsView: View {
                     }
                 }
                 appLockSection
-                // Only experimental features live in Labs; hidden when
-                // there are none in this build.
-                if FeatureFlags.privateCloudComputeBuildEnabled {
-                    labsSection
-                }
+                // Only experimental features live in Labs.
+                labsSection
                 Section {
                     NavigationLink(value: SettingsRoute.about) {
                         Label("About", systemImage: "info.circle")
@@ -139,15 +137,24 @@ struct SettingsView: View {
 
     private var labsSection: some View {
         Section {
+            Toggle(isOn: $asksAboutThis) {
+                Label("Ask About This", systemImage: "questionmark.bubble")
+                    .labelStyle(.quietIcon)
+            }
             // The build switch needs the paid developer program and the
             // Private Cloud Compute entitlement; see FeatureFlags.
-            Toggle(isOn: $usesPrivateCloud) {
-                Label("Longer drafts with Private Cloud Compute", systemImage: "cloud")
+            if FeatureFlags.privateCloudComputeBuildEnabled {
+                Toggle(isOn: $usesPrivateCloud) {
+                    Label("Longer drafts with Private Cloud Compute", systemImage: "cloud")
+                        .labelStyle(.quietIcon)
+                }
             }
         } header: {
-            Text("Labs")
+            SectionHeader("Labs").textCase(nil)
         } footer: {
-            Text("Experimental. Falls back to this iPhone when unavailable.")
+            Text(FeatureFlags.privateCloudComputeBuildEnabled
+                 ? "Experimental, and off until you turn them on. Ask About This answers questions on a video or your channel from YouTube's counts. Longer drafts fall back to this iPhone when unavailable."
+                 : "Experimental, and off until you turn it on. Ask About This answers questions on a video or your channel from YouTube's counts, on this iPhone.")
         }
     }
 

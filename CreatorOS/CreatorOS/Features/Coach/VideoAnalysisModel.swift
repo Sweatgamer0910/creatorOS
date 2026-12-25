@@ -48,6 +48,8 @@ final class VideoAnalysisModel {
     }
 
     var availability: TeamAvailability { engine.availability }
+    /// Every published video, for "Ask about this".
+    var allVideos: [PublishedVideo] { all }
     var usesSampleAnswers: Bool { engine.usesSampleAnswers }
     var isWriting: Bool { streaming != nil }
 

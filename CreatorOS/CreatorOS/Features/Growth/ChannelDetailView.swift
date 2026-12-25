@@ -45,6 +45,7 @@ private struct ChannelDetailContent: View {
     /// The capture being scrubbed; nil shows the latest.
     @State private var scrubbed: ChannelSeries.Point?
     @State private var openedVideo: PublishedVideo?
+    @AppStorage(FeatureFlags.askAboutThisKey) private var asksAboutThis = false
 
     var body: some View {
         ScrollView {
@@ -91,6 +92,15 @@ private struct ChannelDetailContent: View {
                     CaptureTable(points: model.points, metric: model.metric)
                 } else {
                     chartSection
+                }
+                // Labs, off by default.
+                if asksAboutThis {
+                    AskSection(
+                        subject: .channel(history: model.history, videos: model.videos),
+                        isSampleData: isDeviceOnly(api),
+                        onOpenVideo: { id in openedVideo = model.videos.first { $0.id == id } }
+                    )
+                    .padding(.top, Theme.Space.lg)
                 }
             } else {
                 EmptyStateView(

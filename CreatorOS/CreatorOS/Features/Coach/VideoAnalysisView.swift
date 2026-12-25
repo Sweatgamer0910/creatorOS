@@ -44,6 +44,8 @@ private struct VideoAnalysisContent: View {
     @State private var openRoom: VideoRoom?
     @State private var isStartingIdea = false
     @State private var isShowingMethod = false
+    @AppStorage(FeatureFlags.askAboutThisKey) private var asksAboutThis = false
+    @Environment(\.creatorAPI) private var api
 
     var body: some View {
         ScrollView {
@@ -52,6 +54,13 @@ private struct VideoAnalysisContent: View {
                 ComparisonSection(model: model)
                 VideoCapturesSection(video: model.video)
                 LessonPager(model: model, onEdit: { editing = $0 })
+                // Labs, off by default.
+                if asksAboutThis {
+                    AskSection(
+                        subject: .video(model.video, all: model.allVideos),
+                        isSampleData: isDeviceOnly(api)
+                    )
+                }
                 VideoLinksSection(
                     room: model.room,
                     onOpenRoom: { openRoom = $0 },
