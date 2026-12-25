@@ -2,10 +2,15 @@
 //  SettingsView.swift
 //  CreatorOS
 //
-//  Native settings, opened from the profile button on every tab. App Lock
-//  and native sign-in, sign-out and account deletion live here (see
-//  AccountSection.swift); profile and YouTube connection
-//  are still the website's /settings page, one tap in.
+//  Native settings, opened from the profile button on every tab, laid out
+//  like Apple's own Settings:
+//  - the account first: photo, name and email from GET /me, opening the
+//    Account screen (YouTube, Sign Out, Delete Account); signed out, Sign In;
+//  - then Channel Memory, Notifications, Break and App Lock;
+//  - then About (version, privacy policy, support, Diagnostics);
+//  - signed out, deleting this iPhone's data, and a link to delete an
+//    account on the web.
+//  Footers are one line; longer explanations live on each row's screen.
 //
 
 import SwiftUI
@@ -14,55 +19,68 @@ struct SettingsView: View {
     @AppStorage(AppLock.enabledKey) private var isAppLockEnabled = false
     @AppStorage(FeatureFlags.privateCloudComputeKey) private var usesPrivateCloud = false
     @AppStorage(Reminders.enabledKey) private var usesReminders = false
-    @State private var breakDays = BreakMode.defaultDays
     @State private var method = AppLock.currentMethod()
     @State private var isConfirmingChange = false
-    @State private var isChangingReminders = false
-    @State private var isShowingRemindersDenied = false
+    @State private var isShowingSignIn = false
+    @State private var path: [SettingsRoute] = []
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-    @Environment(\.creatorAPI) private var api
-    private let reminders = Reminders.shared
     private let session = AuthSession.shared
     private let breakMode = BreakMode.shared
-
-    @State private var path: [Route] = []
-
-    private enum Route: Hashable {
-        case account
-        case channelMemory
-        case diagnostics
-    }
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                securitySection
-                notificationsSection
-                breakSection
-                teamSection
+                accountSection
+                Section {
+                    NavigationLink(value: SettingsRoute.channelMemory) {
+                        Label("Channel Memory", systemImage: "brain")
+                    }
+                    NavigationLink(value: SettingsRoute.notifications) {
+                        LabeledContent {
+                            Text(usesReminders ? "On" : "Off")
+                        } label: {
+                            Label("Notifications", systemImage: "bell.badge")
+                        }
+                    }
+                    NavigationLink(value: SettingsRoute.takeABreak) {
+                        LabeledContent {
+                            Text(breakMode.until.map { "Until \(BreakMode.label(for: BreakMode.lastDay(before: $0)))" } ?? "Off")
+                        } label: {
+                            Label("Break", systemImage: "moon.zzz")
+                        }
+                    }
+                }
+                appLockSection
                 // Only experimental features live in Labs; hidden when
                 // there are none in this build.
                 if FeatureFlags.privateCloudComputeBuildEnabled {
                     labsSection
                 }
-                AccountSection(showWebAccount: { path.append(Route.account) })
-                diagnosticsSection
+                Section {
+                    NavigationLink(value: SettingsRoute.about) {
+                        Label("About", systemImage: "info.circle")
+                    }
+                }
+                if !session.isSignedIn {
+                    DeviceDataSection()
+                }
             }
             .scrollContentBackground(.hidden)
             .studioSheet(.full)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: Route.self) { route in
+            .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
-                case .account:
+                case .account: AccountView()
+                case .profileOnWeb:
                     OwnedWebPageView(url: AppConfig.settingsURL)
-                        .navigationTitle("Account")
+                        .navigationTitle("Profile")
                         .navigationBarTitleDisplayMode(.inline)
-                case .channelMemory:
-                    ChannelMemoryView()
-                case .diagnostics:
-                    DiagnosticsView()
+                case .channelMemory: ChannelMemoryView()
+                case .notifications: NotificationsSettingsView()
+                case .takeABreak: BreakSettingsView()
+                case .about: AboutView()
+                case .diagnostics: DiagnosticsView()
                 }
             }
             .toolbar {
@@ -70,80 +88,48 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task { await reminders.refreshAuthorization() }
-            .alert("Notifications are off", isPresented: $isShowingRemindersDenied) {
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-                Button("Not Now", role: .cancel) {}
-            } message: {
-                Text("To get due-date reminders, allow notifications for CreatorOS in the iPhone Settings app.")
+            .signInSheet(isPresented: $isShowingSignIn)
+            .onChange(of: session.isSignedIn) { _, isSignedIn in
+                // Signed out or deleted from the Account screen: back to
+                // the top, where Sign In now is.
+                if !isSignedIn { path.removeAll() }
             }
+            .task { await session.refreshProfile() }
         }
     }
 
-    /// Break mode: pause reminders and the Producer's nudges for a while.
-    private var breakSection: some View {
+    // MARK: Account
+
+    @ViewBuilder
+    private var accountSection: some View {
         Section {
-            if let returnDay = breakMode.until {
-                LabeledContent {
-                    Text(BreakMode.label(for: BreakMode.lastDay(before: returnDay)))
-                } label: {
-                    Label("On a break until", systemImage: "moon.zzz")
-                }
-                Button("End Break") {
-                    breakMode.end()
-                    Task { await reminders.reschedule(using: api) }
+            if session.isSignedIn {
+                NavigationLink(value: SettingsRoute.account) {
+                    AccountRow(profile: session.profile)
                 }
             } else {
-                Picker(selection: $breakDays) {
-                    ForEach(BreakMode.dayOptions, id: \.self) { days in
-                        Text(days == 1 ? "Today only" : "\(days) days").tag(days)
-                    }
+                Button {
+                    isShowingSignIn = true
                 } label: {
-                    Label("Length", systemImage: "moon.zzz")
+                    SignedOutRow()
                 }
-                Button("Start Break") {
-                    breakMode.start(days: breakDays)
-                    Task { await reminders.reschedule(using: api) }
-                }
+                .foregroundStyle(Theme.Palette.text)
             }
-        } header: {
-            Text("Break")
-        } footer: {
-            Text(breakFooter)
         }
     }
 
-    private var breakFooter: String {
-        if let returnDay = breakMode.until {
-            return "Due-date reminders and the Producer's nudges are paused. They pick up on \(BreakMode.label(for: returnDay)). Your work is all still here."
-        }
-        let returnDay = BreakMode.returnDay(afterDays: breakDays, from: .now)
-        return "Pauses due-date reminders and the Producer's nudges on Home until \(BreakMode.label(for: returnDay)). Nothing is deleted or moved."
-    }
+    // MARK: App Lock
 
-    private var teamSection: some View {
+    private var appLockSection: some View {
         Section {
-            NavigationLink(value: Route.channelMemory) {
-                Label("Channel Memory", systemImage: "brain")
+            Toggle(isOn: appLockBinding) {
+                Label("App Lock", systemImage: method.systemImage)
             }
-        } header: {
-            Text("Your team")
+            .disabled(isConfirmingChange || (!method.isAvailable && !isAppLockEnabled))
         } footer: {
-            Text("What every teammate knows about your channel. You can see, change or delete all of it.")
-        }
-    }
-
-    private var diagnosticsSection: some View {
-        Section {
-            NavigationLink(value: Route.diagnostics) {
-                Label("Diagnostics", systemImage: "stethoscope")
-            }
-        } footer: {
-            Text("Hang and crash reports from iOS, kept on this iPhone. Nothing is sent anywhere unless you share a report.")
+            Text(method.isAvailable
+                 ? "Asks for \(method.name) when you open CreatorOS."
+                 : "Set a passcode in the Settings app to use App Lock.")
         }
     }
 
@@ -157,81 +143,14 @@ struct SettingsView: View {
         } header: {
             Text("Labs")
         } footer: {
-            Text("Experimental. The Writer and Researcher draft on Apple's Private Cloud Compute for longer drafts, and fall back to this iPhone when it isn't available.")
+            Text("Experimental. Falls back to this iPhone when unavailable.")
         }
     }
-
-    private var securitySection: some View {
-        Section {
-            Toggle(isOn: appLockBinding) {
-                Label("App Lock", systemImage: method.systemImage)
-            }
-            .disabled(isConfirmingChange || (!method.isAvailable && !isAppLockEnabled))
-        } header: {
-            Text("Security")
-        } footer: {
-            Text(
-                method.isAvailable
-                    ? "Require \(method.name) to open CreatorOS, and again after it's been in the background for a minute or more. Your device passcode works as a backup."
-                    : "Set a passcode in the iPhone Settings app to use App Lock."
-            )
-        }
-    }
-
-    private var notificationsSection: some View {
-        Section {
-            Toggle(isOn: remindersBinding) {
-                Label("Due-date reminders", systemImage: "bell.badge")
-            }
-            .disabled(isChangingReminders)
-        } header: {
-            Text("Notifications")
-        } footer: {
-            Text(remindersFooter)
-        }
-    }
-
-    private var remindersFooter: String {
-        if usesReminders && reminders.authorization == .denied {
-            return "Notifications are turned off for CreatorOS in the iPhone Settings app, so reminders can't appear."
-        }
-        if session.isSignedIn {
-            return "A reminder at 9 AM on the day a Pipeline video is due, sent from this iPhone."
-        }
-        return "A reminder at 9 AM on the day a Pipeline video is due, sent from this iPhone. Until you sign in natively, reminders come from the sample pipeline, not your account."
-    }
-
-    /// Turning reminders on asks for permission the first time only (the
-    /// app never asks at launch). If it was refused before, explain where
-    /// to change it instead.
-    private var remindersBinding: Binding<Bool> {
-        Binding(
-            get: { usesReminders },
-            set: { newValue in
-                isChangingReminders = true
-                Task {
-                    if newValue {
-                        switch await reminders.requestPermission() {
-                        case .enabled:
-                            usesReminders = true
-                            await reminders.reschedule(using: api)
-                        case .denied:
-                            isShowingRemindersDenied = true
-                        }
-                    } else {
-                        usesReminders = false
-                        await reminders.removeAll()
-                    }
-                    isChangingReminders = false
-                }
-            }
-        )
-    }
-
 
     /// Turning the lock on or off asks for Face ID or the passcode first, so
     /// someone holding an unlocked phone can't quietly switch it off, and
-    /// so the user knows it works before relying on it.
+    /// so the user knows it works before relying on it. It also asks again
+    /// after a minute or more in the background; the passcode is a backup.
     private var appLockBinding: Binding<Bool> {
         Binding(
             get: { isAppLockEnabled },
@@ -253,7 +172,18 @@ struct SettingsView: View {
     }
 }
 
-#Preview {
+/// Where a Settings row leads.
+enum SettingsRoute: Hashable {
+    case account
+    case profileOnWeb
+    case channelMemory
+    case notifications
+    case takeABreak
+    case about
+    case diagnostics
+}
+
+#Preview("Signed out") {
     SettingsView()
         .preferredColorScheme(.dark)
 }

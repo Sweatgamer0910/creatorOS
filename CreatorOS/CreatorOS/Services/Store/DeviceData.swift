@@ -34,6 +34,14 @@ enum DeviceData {
         store.commit()
     }
 
+    /// "Delete Data on This iPhone": empties the device store, then puts
+    /// the samples back so the app reads as on first launch. Nothing the
+    /// creator made is left to offer for upload.
+    static func reset(_ store: LocalStore) {
+        store.wipe()
+        seed(store)
+    }
+
     // MARK: Upload on sign-in
 
     /// What the creator made on this iPhone, as the sign-in offer says it.

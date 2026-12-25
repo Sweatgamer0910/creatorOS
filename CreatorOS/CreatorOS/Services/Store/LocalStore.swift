@@ -69,6 +69,7 @@ final class LocalStore {
         }
         loadPulledDates()
         displayName = defaults?.string(forKey: displayNameKey)
+        profile = (defaults?.data(forKey: profileKey)).flatMap { try? JSONDecoder().decode(AccountProfile.self, from: $0) }
         refreshPendingKeys()
     }
 
@@ -446,6 +447,22 @@ final class LocalStore {
 
     private var displayNameKey: String { "localStore.\(owner.rawValue).displayName" }
 
+    /// The account's profile from GET /me (Settings). Kept and wiped
+    /// with the store, like the name.
+    private(set) var profile: AccountProfile?
+
+    private var profileKey: String { "localStore.\(owner.rawValue).profile" }
+
+    func setProfile(_ profile: AccountProfile?) {
+        self.profile = profile
+        if let profile, let data = try? JSONEncoder().encode(profile) {
+            defaults?.set(data, forKey: profileKey)
+        } else {
+            defaults?.removeObject(forKey: profileKey)
+        }
+        setDisplayName(profile?.name)
+    }
+
     func setDisplayName(_ name: String?) {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         displayName = trimmed?.isEmpty == false ? trimmed : nil
@@ -476,7 +493,7 @@ final class LocalStore {
         for kind in RecordKind.allCases {
             defaults?.removeObject(forKey: pulledKey(kind))
         }
-        setDisplayName(nil)
+        setProfile(nil)
         didChange()
     }
 

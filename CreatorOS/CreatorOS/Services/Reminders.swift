@@ -2,8 +2,8 @@
 //  Reminders.swift
 //  CreatorOS
 //
-//  Local notifications for pipeline due dates, at 9 AM on the day a video
-//  is due. The Producer decides which videos and how each reads
+//  Local notifications for pipeline due dates, on the day a video is due at
+//  the creator's chosen time (9 AM unless they change it in Settings). The Producer decides which videos and how each reads
 //  (ProducerSchedule): "Filming day: <title>", "Edit due today: <title>".
 //  Local only: no push, no APNs, nothing that needs the paid developer
 //  program.
@@ -27,8 +27,41 @@ final class Reminders: NSObject {
 
     /// On/off, bound with @AppStorage in Settings. Off by default.
     static let enabledKey = "pipelineRemindersEnabled"
-    /// Hour of the due date the reminder fires at, in the user's time zone.
-    static let reminderHour = 9
+    /// Hour of the due date the reminder fires at by default, in the
+    /// user's time zone.
+    static let reminderHour = Time.standard.hour
+    /// The chosen time, in minutes after midnight (Settings ›
+    /// Notifications). 9 AM until changed.
+    static let timeKey = "pipelineReminderMinutes"
+
+    /// When on the due day reminders fire.
+    nonisolated struct Time: Hashable, Sendable {
+        var hour: Int
+        var minute: Int
+
+        /// 9 AM.
+        static let standard = Time(hour: 9, minute: 0)
+
+        init(hour: Int, minute: Int) {
+            self.hour = hour
+            self.minute = minute
+        }
+
+        /// From minutes after midnight; anything out of range is 9 AM.
+        init(minutes: Int) {
+            guard (0..<(24 * 60)).contains(minutes) else { self = .standard; return }
+            self.init(hour: minutes / 60, minute: minutes % 60)
+        }
+
+        var minutes: Int { hour * 60 + minute }
+    }
+
+    /// The time the creator chose, or 9 AM.
+    static var time: Time {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: timeKey) != nil else { return .standard }
+        return Time(minutes: defaults.integer(forKey: timeKey))
+    }
     /// iOS keeps at most 64 pending local notifications per app; leave
     /// headroom for anything else the app schedules later.
     static let maxScheduled = 60
@@ -102,9 +135,17 @@ final class Reminders: NSObject {
         // Rooms are optional: without them, reminders open the Pipeline.
         let rooms = (try? await api.listRooms()) ?? []
         await removeAll()
-        for plan in Self.plans(for: items, rooms: rooms, pausedUntil: BreakMode.shared.until) {
+        for plan in Self.plans(for: items, rooms: rooms, pausedUntil: BreakMode.shared.until, at: Self.time) {
             try? await center.add(plan.request)
         }
+    }
+
+    /// The next few reminders as they'd be scheduled now, for Settings'
+    /// preview. Shown whether or not reminders are on.
+    static func upcoming(using api: any CreatorAPI, limit: Int = 3) async -> [Plan] {
+        guard let items = try? await api.listPipeline() else { return [] }
+        let rooms = (try? await api.listRooms()) ?? []
+        return Array(plans(for: items, rooms: rooms, pausedUntil: BreakMode.shared.until, at: time).prefix(limit))
     }
 
     func removeAll() async {
@@ -124,6 +165,11 @@ final class Reminders: NSObject {
         /// The video's room, when it has one.
         var roomID: VideoRoom.ID?
         var roomTitle: String?
+
+        /// When it fires, as a date (for the preview).
+        func fireAt(calendar: Calendar = .current) -> Date? {
+            calendar.date(from: fireDate)
+        }
 
         var request: UNNotificationRequest {
             let content = UNMutableNotificationContent()
@@ -147,22 +193,23 @@ final class Reminders: NSObject {
         }
     }
 
-    /// The Producer's due videos (unpublished, with a due date) whose 9 AM
-    /// hasn't passed, soonest first. The due date is read as a calendar day
+    /// The Producer's due videos (unpublished, with a due date) whose
+    /// reminder time hasn't passed, soonest first. The due date is read as a calendar day
     /// in the user's time zone. Nothing fires before `pausedUntil` (the end
     /// of a break).
     static func plans(
         for items: [ContentItem],
         rooms: [VideoRoom] = [],
         pausedUntil: Date? = nil,
+        at time: Time = .standard,
         now: Date = .now,
         calendar: Calendar = .current
     ) -> [Plan] {
         ProducerSchedule.dated(items)
             .compactMap { item, due -> Plan? in
                 var components = calendar.dateComponents([.year, .month, .day], from: due)
-                components.hour = reminderHour
-                components.minute = 0
+                components.hour = time.hour
+                components.minute = time.minute
                 guard let fireAt = calendar.date(from: components), fireAt > now else { return nil }
                 if let pausedUntil, fireAt < pausedUntil { return nil }
                 let room = ProducerStandup.room(for: item, in: rooms)

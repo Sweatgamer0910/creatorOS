@@ -56,7 +56,7 @@ struct ConnectChannelCard: View {
             .buttonStyle(.creatorSecondary)
             .accessibilityHint("Opens your CreatorOS settings in Safari")
 
-            Text("YouTube's sign-in only works in Safari. Once your channel is connected, pull to refresh here.")
+            Text("YouTube's sign-in only works in Safari. Come back when it's connected and this updates.")
                 .font(Theme.Font.caption)
                 .foregroundStyle(Theme.Palette.textMuted)
                 .fixedSize(horizontal: false, vertical: true)

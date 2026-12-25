@@ -136,6 +136,9 @@ struct ContentView: View {
         let api = session.api
         // Send edits saved offline and refresh the local copy.
         Task { await session.syncNow() }
+        // The name, photo and YouTube connection may have changed on the
+        // web (connecting YouTube happens in Safari).
+        Task { await session.refreshProfile() }
         Task { await reminders.reschedule(using: api) }
         Task { await IdeaImporter.shared.importPending(using: api) }
         Task { await WidgetSync.refresh(using: api) }

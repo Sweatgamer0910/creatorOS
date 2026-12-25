@@ -58,9 +58,9 @@ final class AuthSession {
         api = Self.deviceAPI
         if hasToken {
             api = makeAccountAPI()
-            // Signed in from an earlier launch: keep the greeting's name
-            // current (it can change on the web).
-            Task { await refreshName() }
+            // Signed in from an earlier launch: keep the name, photo and
+            // YouTube connection current (they change on the web).
+            Task { await refreshProfile() }
         }
     }
 
@@ -143,7 +143,8 @@ final class AuthSession {
     private func claimAccountStore(token: String) async {
         let defaults = UserDefaults.standard
         let previousOwner = defaults.string(forKey: Self.ownerKey)
-        let user = try? await authClient.currentUser(token: token)
+        let me = try? await authClient.me(token: token)
+        let user = me?.user
         let owner = user?.id
         if let previousOwner, previousOwner != owner {
             LocalStore.account.wipe()
@@ -151,8 +152,8 @@ final class AuthSession {
             InsightProgressLog.log(for: .account).wipe()
             await ScriptVersionStore.account.deleteAll()
         }
-        if let user {
-            LocalStore.account.setDisplayName(user.name)
+        if let me {
+            LocalStore.account.setProfile(me.profile)
         }
         if let owner {
             defaults.set(owner, forKey: Self.ownerKey)
@@ -161,14 +162,40 @@ final class AuthSession {
         }
     }
 
-    /// Re-reads the name for Home's greeting. Left as it is when offline;
-    /// a rejected token is handled by the data requests (LiveCreatorAPI).
-    private func refreshName() async {
-        guard let token = TokenStore.read(),
-              let user = try? await authClient.currentUser(token: token),
-              isSignedIn, TokenStore.read() == token,
-              UserDefaults.standard.string(forKey: Self.ownerKey) == user.id else { return }
-        LocalStore.account.setDisplayName(user.name)
+    /// The signed-in account's name, email, photo and YouTube connection,
+    /// as last read from GET /me. Nil when signed out.
+    var profile: AccountProfile? {
+        isSignedIn ? LocalStore.account.profile : nil
+    }
+
+    /// Re-reads GET /me: at launch and whenever the app comes back to the
+    /// front (say, from connecting YouTube in Safari), so Settings and Home
+    /// update without a restart. Left as it is when offline; a 401 signs
+    /// out, like any other request.
+    func refreshProfile() async {
+        guard isSignedIn, let token = TokenStore.read() else { return }
+        do {
+            let me = try await authClient.me(token: token)
+            guard isSignedIn, TokenStore.read() == token,
+                  UserDefaults.standard.string(forKey: Self.ownerKey) == me.user.id else { return }
+            LocalStore.account.setProfile(me.profile)
+        } catch AuthError.sessionExpired {
+            handleUnauthorized(rejectedToken: token)
+        } catch {
+            // Offline or a server hiccup: keep what's shown.
+        }
+    }
+
+    /// Signed out only: deletes everything on this iPhone's own store (what
+    /// the creator made, takes, script versions, insight progress) and puts
+    /// the sample data back, as on first launch. The account isn't touched.
+    func deleteDeviceData() async {
+        guard !isSignedIn else { return }
+        DeviceData.reset(.device)
+        TakeLibrary.device.wipe()
+        InsightProgressLog.log(for: .device).wipe()
+        await ScriptVersionStore.device.deleteAll()
+        await Reminders.shared.reschedule(using: api)
     }
 
     private func endSession(wipingAccountData: Bool) {

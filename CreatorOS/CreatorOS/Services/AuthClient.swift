@@ -122,7 +122,7 @@ nonisolated struct AuthClient: Sendable {
 
     /// Permanently deletes the account and everything in it.
     func deleteAccount(token: String) async throws {
-        let url = AppConfig.apiBaseURL.appending(path: "account")
+        let url = siteURL.appending(path: "api/v1/account")
         let (_, http) = try await send(url: url, method: "DELETE", body: nil, token: token)
         switch http.statusCode {
         case 200..<300: return
@@ -132,21 +132,25 @@ nonisolated struct AuthClient: Sendable {
     }
 
     /// Who the token belongs to (GET /api/v1/me): the id, so the app can
-    /// tell whether the cached account data on this iPhone is theirs, and
-    /// the name for Home's greeting (nil when the account has none).
-    func currentUser(token: String) async throws -> CurrentUser {
-        struct Me: Decodable {
-            let user: CurrentUser
-        }
-        let url = AppConfig.apiBaseURL.appending(path: "me")
+    /// tell whether the cached account data on this iPhone is theirs, the
+    /// name, email and photo for Settings and Home's greeting, and whether
+    /// a YouTube channel is connected.
+    func me(token: String) async throws -> MeResponse {
+        let url = siteURL.appending(path: "api/v1/me")
         let (data, http) = try await send(url: url, method: "GET", body: nil, token: token)
         switch http.statusCode {
         case 200..<300:
-            guard let me = try? JSONDecoder().decode(Me.self, from: data) else { throw AuthError.unexpectedResponse }
-            return me.user
+            guard let me = try? JSONDecoder().decode(MeResponse.self, from: data) else {
+                throw AuthError.unexpectedResponse
+            }
+            return me
         case 401: throw AuthError.sessionExpired
         default: throw AuthError.server
         }
+    }
+
+    func currentUser(token: String) async throws -> CurrentUser {
+        try await me(token: token).user
     }
 
     // MARK: Transport
@@ -239,4 +243,43 @@ nonisolated enum AuthError: LocalizedError, Equatable {
 nonisolated struct CurrentUser: Decodable, Hashable, Sendable {
     let id: String
     let name: String?
+    var email: String?
+    /// The profile photo's URL, when the account has one.
+    var image: String?
+}
+
+/// GET /api/v1/me: `{user: {id, name, email, image}, workspace,
+/// youtubeConnected}`. Extra keys are ignored.
+nonisolated struct MeResponse: Decodable, Hashable, Sendable {
+    let user: CurrentUser
+    /// Nil if the server didn't say (an older deploy).
+    var youtubeConnected: Bool?
+
+    var profile: AccountProfile {
+        AccountProfile(
+            name: user.name, email: user.email,
+            imageURL: user.image.flatMap { URL(string: $0) }.flatMap { $0.scheme == "https" ? $0 : nil },
+            youtubeConnected: youtubeConnected
+        )
+    }
+}
+
+/// What Settings shows for the signed-in account. Cached with the
+/// account's store, so it's there offline and gone after signing out.
+nonisolated struct AccountProfile: Codable, Hashable, Sendable {
+    var name: String?
+    var email: String?
+    var imageURL: URL?
+    var youtubeConnected: Bool?
+
+    /// "SR" for "Sam Rivera", "S" for "sam@…", for when there's no photo.
+    var initials: String {
+        let source = name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? email ?? ""
+        let words = source.split(separator: " ").prefix(2)
+        return words.compactMap { $0.first.map { String($0).uppercased() } }.joined()
+    }
+}
+
+private extension String {
+    nonisolated var nilIfEmpty: String? { isEmpty ? nil : self }
 }

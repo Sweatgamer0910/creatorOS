@@ -102,6 +102,10 @@ enum Theme {
         /// How close to a Pipeline column's side a dragged card has to be
         /// to page the board that way.
         static let dragEdge: CGFloat = 56
+        /// The account's photo: in Settings' first row, and on the Account
+        /// screen. Scaled with Dynamic Type where used.
+        static let avatar: CGFloat = 56
+        static let avatarLarge: CGFloat = 88
         /// The "something new" dot on a toolbar button (the room's Activity).
         static let newDot: CGFloat = 8
         /// The column a row's leading symbol sits in, so titles line up

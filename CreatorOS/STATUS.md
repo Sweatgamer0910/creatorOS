@@ -46,6 +46,12 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 57 is built: Settings reads like Apple's. The account comes
+  first (photo, name and email from `GET /me`, or Sign In), opening an
+  Account screen with YouTube's status, Sign Out and Delete Account.
+  Then Channel Memory, Notifications (with a reminder time and the next
+  three reminders), Break, App Lock and About. Signed out, "Delete Data on
+  This iPhone" replaces the old Delete Account web button.
 - Prompt 56 is built: the Video Room answers "what does this video need
   now?". A header with the title, Stage Track and due date; one line when
   a teammate is waiting on you; six section rows with real statuses, the
@@ -931,6 +937,33 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### Settings, like Apple's (prompt 57)
+
+- **Account first:** the photo, name and email from `GET /me` (only an
+  https photo is loaded; initials otherwise). Signed out, the row is Sign
+  In. The profile is kept with the account's store and wiped on sign-out.
+- **Account screen:** YouTube Connected, Not Connected or Unknown (when
+  `/me` leaves `youtubeConnected` out). "Connect on creatoros.onl" says
+  first that it opens Safari. `/me` is read again every time the app
+  becomes active, so this screen, Home and Coach update without a
+  restart. Then Name and Photo (the web profile page), Sign Out and
+  Delete Account, each confirmed. A 401 from `/me` signs out as usual.
+- **Deleting an account in three taps:** profile button › account row ›
+  Delete Account, then the confirmation.
+- **Signed out:** "Delete Data on This iPhone" (confirmed; deletes the
+  device store, takes, insight progress and script versions, then brings
+  the samples back, so signing in offers no upload), and a link to delete
+  an account on the web.
+- **Notifications:** due-date reminders, a time picker (9 AM by default),
+  and the next three reminders as they'd be scheduled now. The
+  explanation moved from the footer to its own section.
+- **Break** and **About** (version, privacy policy, support email,
+  Diagnostics) are their own screens. Every footer is one line.
+- **Not checked here:** VoiceOver by ear; Reduce Motion, Reduce
+  Transparency and Increase Contrast with the settings on; AX5 renders;
+  iOS 17 and 18 (not installed); a real `/me` and YouTube connect against
+  the live server.
 
 ### The Video Room, one next step (prompt 56)
 

@@ -61,6 +61,10 @@ private struct CoachFeed: View {
         .background(Theme.Palette.background)
         .syncRefreshable { await model.load() }
         .task { await model.loadIfNeeded() }
+        .onChange(of: AuthSession.shared.profile?.youtubeConnected) {
+            // Connected on the web: the Analyst's section follows.
+            Task { await model.load() }
+        }
         .navigationDestination(for: PublishedVideo.self) { video in
             VideoAnalysisView(video: video, all: model.videos)
                 .zoomDestination(id: video, in: zoom)

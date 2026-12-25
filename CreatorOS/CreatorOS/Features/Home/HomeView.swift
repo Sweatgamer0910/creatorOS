@@ -90,6 +90,11 @@ private struct HomeContent: View {
             // A break started or ended: the standup holds or shows nudges.
             Task { await standup.load() }
         }
+        .onChange(of: AuthSession.shared.profile?.youtubeConnected) {
+            // YouTube was connected (or disconnected) on the web: GET /me
+            // said so on the way back, so the channel section follows.
+            Task { await model.load() }
+        }
         .onChange(of: TeamDesk.shared.changeCount) {
             // A teammate finished or the creator decided: recount.
             Task {
