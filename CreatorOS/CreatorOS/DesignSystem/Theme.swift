@@ -11,6 +11,9 @@
 //
 
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 enum Theme {
 
@@ -22,17 +25,19 @@ enum Theme {
         /// --color-surface #171b22
         static let surface = Color(hex: 0x171B22)
         /// --color-surface-hover #1f242d (pressed / selected rows)
-        static let surfaceRaised = Color(hex: 0x1F242D)
-        /// --color-border #262b34
-        static let border = Color(hex: 0x262B34)
+        static let surfaceRaised = Color(hex: 0x1F242D, increasedContrast: 0x2A303B)
+        /// --color-border #262b34. Under Increase Contrast, a line you can
+        /// see: card edges, separators and the stages still to come.
+        static let border = Color(hex: 0x262B34, increasedContrast: 0x5A6372)
         /// --color-accent #f5a623 (primary actions, the brand amber)
         static let accent = Color(hex: 0xF5A623)
         /// --color-accent-teal #2dd4bf (secondary accent, positive trends)
         static let teal = Color(hex: 0x2DD4BF)
-        /// --color-text #e8eaed
-        static let text = Color(hex: 0xE8EAED)
-        /// --color-text-muted #8b93a1
-        static let textMuted = Color(hex: 0x8B93A1)
+        /// --color-text #e8eaed (white under Increase Contrast)
+        static let text = Color(hex: 0xE8EAED, increasedContrast: 0xFFFFFF)
+        /// --color-text-muted #8b93a1 (#b8bfca under Increase Contrast,
+        /// over 8:1 on `surface`)
+        static let textMuted = Color(hex: 0x8B93A1, increasedContrast: 0xB8BFCA)
         /// Text placed on the amber accent (buttons).
         static let onAccent = Color.black
         static let danger = Color(hex: 0xF87171)
@@ -65,6 +70,8 @@ enum Theme {
         static let columnFill: Double = 0.4
         /// The top of a trend chart's area fill (it fades to nothing).
         static let chartArea: Double = 0.25
+        /// The inset highlight along a card's top edge.
+        static let cardHighlight: Double = 0.06
     }
 
     // MARK: Spacing (design-tokens.ts `spacing`)
@@ -435,6 +442,21 @@ enum Theme {
 }
 
 extension Color {
+    /// A color that turns to `increasedContrast` when Increase Contrast is
+    /// on. Resolved by the system, so every view using the token follows
+    /// the setting without reading it itself.
+    init(hex: UInt32, increasedContrast: UInt32) {
+        #if canImport(UIKit)
+        let normal = UIColor(Color(hex: hex))
+        let strong = UIColor(Color(hex: increasedContrast))
+        self.init(uiColor: UIColor { traits in
+            traits.accessibilityContrast == .high ? strong : normal
+        })
+        #else
+        self.init(hex: hex)
+        #endif
+    }
+
     /// 0xRRGGBB literal, sRGB.
     init(hex: UInt32, opacity: Double = 1) {
         self.init(

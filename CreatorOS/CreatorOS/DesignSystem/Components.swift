@@ -35,18 +35,18 @@ struct CardSurface: ViewModifier {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Theme.Palette.border, lineWidth: 1)
+                    .strokeBorder(Theme.Palette.border, lineWidth: Theme.Stroke.hairline)
             )
             .overlay(alignment: .top) {
                 // Inset top highlight.
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(
                         LinearGradient(
-                            colors: [Color.white.opacity(0.06), .clear],
+                            colors: [Color.white.opacity(Theme.Tint.cardHighlight), .clear],
                             startPoint: .top,
                             endPoint: .center
                         ),
-                        lineWidth: 1
+                        lineWidth: Theme.Stroke.hairline
                     )
             }
     }
