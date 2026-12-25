@@ -40,6 +40,7 @@ struct SettingsView: View {
                             Text(usesReminders ? "On" : "Off")
                         } label: {
                             Label("Notifications", systemImage: "bell.badge")
+                                .labelStyle(.quietIcon)
                         }
                     }
                     NavigationLink(value: SettingsRoute.takeABreak) {
@@ -47,6 +48,7 @@ struct SettingsView: View {
                             Text(breakMode.until.map { "Until \(BreakMode.label(for: BreakMode.lastDay(before: $0)))" } ?? "Off")
                         } label: {
                             Label("Break", systemImage: "moon.zzz")
+                                .labelStyle(.quietIcon)
                         }
                     }
                 }
@@ -66,6 +68,7 @@ struct SettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .labelStyle(.quietIcon)
             .studioSheet(.full)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -124,6 +127,7 @@ struct SettingsView: View {
         Section {
             Toggle(isOn: appLockBinding) {
                 Label("App Lock", systemImage: method.systemImage)
+                    .labelStyle(.quietIcon)
             }
             .disabled(isConfirmingChange || (!method.isAvailable && !isAppLockEnabled))
         } footer: {

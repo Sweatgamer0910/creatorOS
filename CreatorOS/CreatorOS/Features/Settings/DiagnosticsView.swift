@@ -66,7 +66,7 @@ private struct DiagnosticsRow: View {
         ShareLink(item: report.url) {
             HStack(spacing: Theme.Space.md) {
                 Image(systemName: report.kind == .diagnostic ? "exclamationmark.triangle" : "chart.bar")
-                    .foregroundStyle(report.kind == .diagnostic ? Theme.Palette.accent : Theme.Palette.textMuted)
+                    .foregroundStyle(Theme.Palette.textMuted)
                     .frame(width: symbolColumn)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {

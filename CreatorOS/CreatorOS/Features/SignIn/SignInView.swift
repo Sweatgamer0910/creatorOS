@@ -234,6 +234,8 @@ private struct SignInLinks: View {
         }
         .font(Theme.Font.body)
         .buttonStyle(.borderless)
+        // Quiet: Sign In is the one amber action here.
+        .foregroundStyle(Theme.Palette.textMuted)
         .frame(minHeight: Theme.Size.minTapTarget)
     }
 }

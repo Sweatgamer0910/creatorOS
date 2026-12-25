@@ -185,6 +185,7 @@ struct AccountView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .labelStyle(.quietIcon)
         .disabled(isWorking)
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
@@ -315,6 +316,7 @@ struct DeviceDataSection: View {
         DeviceDataSection()
     }
     .scrollContentBackground(.hidden)
+    .labelStyle(.quietIcon)
     .background(Theme.Palette.background)
     .preferredColorScheme(.dark)
 }

@@ -64,6 +64,7 @@ struct NotificationsSettingsView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .labelStyle(.quietIcon)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -197,6 +198,7 @@ struct BreakSettingsView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .labelStyle(.quietIcon)
         .navigationTitle("Break")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -246,6 +248,7 @@ struct AboutView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .labelStyle(.quietIcon)
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
     }
