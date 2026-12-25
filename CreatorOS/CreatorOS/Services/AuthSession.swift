@@ -160,6 +160,7 @@ final class AuthSession {
             LocalStore.account.wipe()
             TakeLibrary.account.wipe()
             InsightProgressLog.log(for: .account).wipe()
+            AskHistory.history(for: .account).wipe()
             await ScriptVersionStore.account.deleteAll()
         }
         if let me {
@@ -197,13 +198,15 @@ final class AuthSession {
     }
 
     /// Signed out only: deletes everything on this iPhone's own store (what
-    /// the creator made, takes, script versions, insight progress) and puts
-    /// the sample data back, as on first launch. The account isn't touched.
+    /// the creator made, takes, script versions, insight progress, questions
+    /// asked) and puts the sample data back, as on first launch. The account
+    /// isn't touched.
     func deleteDeviceData() async {
         guard !isSignedIn else { return }
         DeviceData.reset(.device)
         TakeLibrary.device.wipe()
         InsightProgressLog.log(for: .device).wipe()
+        AskHistory.history(for: .device).wipe()
         await ScriptVersionStore.device.deleteAll()
         await Reminders.shared.reschedule(using: api)
     }
@@ -217,6 +220,7 @@ final class AuthSession {
             LocalStore.account.wipe()
             TakeLibrary.account.wipe()
             InsightProgressLog.log(for: .account).wipe()
+            AskHistory.history(for: .account).wipe()
             Task { await ScriptVersionStore.account.deleteAll() }
             UserDefaults.standard.removeObject(forKey: Self.ownerKey)
         }

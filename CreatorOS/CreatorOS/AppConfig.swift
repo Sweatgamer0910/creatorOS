@@ -87,4 +87,13 @@ nonisolated enum FeatureFlags {
     static let privateCloudComputeBuildEnabled = false
     /// The user's Labs toggle, read only when the build switch is on.
     static let privateCloudComputeKey = "privateCloudComputeEnabled"
+
+    /// The user's Labs toggle for "Ask about this" on a video's analysis and
+    /// on channel detail. Off until turned on. Free: on-device only, no
+    /// paid program needed.
+    static let askAboutThisKey = "labs.askAboutThis"
+
+    static func isAskAboutThisOn(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: askAboutThisKey)
+    }
 }

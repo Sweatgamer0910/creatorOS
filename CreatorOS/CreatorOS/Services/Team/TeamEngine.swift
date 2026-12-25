@@ -61,6 +61,12 @@ nonisolated protocol TeamEngine: Sendable {
     /// already checked by AnalystHonesty; nothing is saved until the
     /// creator keeps it.
     func analyze(_ request: AnalystRequest) -> AsyncThrowingStream<LessonEvent, Error>
+
+    /// The Analyst rewords code's answer to one "Ask about this" question
+    /// (AskFacts). Yields `.partial` as it's written, then one `.completed`
+    /// already checked by AskHonesty; throws `TeamError.noAnswer` when the
+    /// wording can't be shown, and the caller shows code's sentence.
+    func phraseAnswer(_ request: AskRequest) -> AsyncThrowingStream<AskEvent, Error>
 }
 
 /// What the team can do on this device right now.
@@ -281,6 +287,10 @@ nonisolated struct UnavailableTeamEngine: TeamEngine {
     }
 
     func analyze(_ request: AnalystRequest) -> AsyncThrowingStream<LessonEvent, Error> {
+        AsyncThrowingStream { $0.finish(throwing: TeamError.unavailable(availability)) }
+    }
+
+    func phraseAnswer(_ request: AskRequest) -> AsyncThrowingStream<AskEvent, Error> {
         AsyncThrowingStream { $0.finish(throwing: TeamError.unavailable(availability)) }
     }
 }
