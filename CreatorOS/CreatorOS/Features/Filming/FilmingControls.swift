@@ -233,7 +233,7 @@ struct LevelMeter: View {
             .frame(width: Theme.Filming.meterWidth, height: Theme.Filming.meterHeight)
             .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(level > 0.85 ? Theme.Palette.accent : Theme.Palette.teal)
+                    .fill(level > Theme.Filming.loudLevel ? Theme.Palette.danger : Theme.Palette.teal)
                     .frame(width: Theme.Filming.meterWidth * level, height: Theme.Filming.meterHeight)
             }
             .accessibilityHidden(true)
@@ -250,7 +250,7 @@ struct CountdownNumber: View {
 
     var body: some View {
         Text("\(remaining)")
-            .font(.system(size: Theme.Filming.countdownSize * 0.55, weight: .bold, design: .rounded))
+            .font(.system(size: Theme.Filming.countdownSize * Theme.Filming.countdownDigitRatio, weight: .bold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(Theme.Palette.text)
             .contentTransition(.numericText(countsDown: true))
@@ -334,7 +334,7 @@ struct SharpnessHintCard: View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             HStack(spacing: Theme.Space.sm) {
                 Image(systemName: hint == .smudged ? "drop.circle" : "camera.metering.unknown")
-                    .foregroundStyle(Theme.Palette.accent)
+                    .foregroundStyle(Theme.Palette.text)
                     .accessibilityHidden(true)
                 Text(hint.title)
                     .font(Theme.Font.h3)

@@ -475,7 +475,8 @@ private struct BriefSection: View {
                 Button("Ask the Researcher for a Brief", action: model.askForBrief)
                     .buttonStyle(.creatorSecondary)
             }
-            .cardSurface()
+            // Plain text and a button, not a card: nothing here is tappable
+            // except the button itself.
         } else {
             Text("No brief yet. The Researcher drafts one when the team is on; everything else in the room works without it.")
                 .font(Theme.Font.body)

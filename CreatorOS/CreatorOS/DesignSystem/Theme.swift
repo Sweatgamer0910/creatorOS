@@ -69,6 +69,8 @@ enum Theme {
         static let chartArea: Double = 0.25
         /// The inset highlight along a card's top edge.
         static let cardHighlight: Double = 0.06
+        /// The band of light that sweeps across a teammate's presence text.
+        static let shimmerHighlight: Double = 0.55
     }
 
     // MARK: Spacing (design-tokens.ts `spacing`)
@@ -97,6 +99,9 @@ enum Theme {
     // MARK: Size (fixed dimensions that aren't spacing or radius)
 
     enum Size {
+        /// Marks drawn inside a chart's plot stop growing here, so they
+        /// never cover the line; the Large Content Viewer takes over.
+        static let largestChartMark: DynamicTypeSize = .xxLarge
         /// Height of the load progress bar under the navigation bar.
         static let progressBar: CGFloat = 2.5
         /// Max width for centered explanatory text, so lines stay readable.
@@ -165,6 +170,8 @@ enum Theme {
         static let defaultSpeed: Double = 60
         /// Where the reading line sits, as a fraction of the screen height.
         static let readingLine: Double = 0.3
+        /// The reading line: a faint white hairline, a guide, not an action.
+        static let readingLineOpacity: Double = 0.35
         /// How long the text takes to ease to a stop after Pause.
         static let easeToStop: Double = 0.6
         /// Controls brought back by a tap while reading fold away again
@@ -213,6 +220,10 @@ enum Theme {
         static let clearGlassDim: Double = 0.5
         /// The countdown's number over the picture.
         static let countdownSize: CGFloat = 160
+        /// The countdown digit, as a fraction of its circle.
+        static let countdownDigitRatio: CGFloat = 0.55
+        /// The mic level above which sound is likely to clip.
+        static let loudLevel: Double = 0.85
         /// Camera and teleprompter controls are a fixed size, so their
         /// text stops growing here; the Large Content Viewer takes over.
         static let largestControlText: DynamicTypeSize = .xxxLarge

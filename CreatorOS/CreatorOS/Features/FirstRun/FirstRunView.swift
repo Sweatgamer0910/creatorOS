@@ -382,7 +382,7 @@ private struct StepDots: View {
         HStack(spacing: Theme.Space.sm) {
             ForEach(FirstRun.Step.steps(isSignedIn: isSignedIn)) { dot in
                 Capsule()
-                    .fill(dot == step ? Theme.Palette.accent : Theme.Palette.border)
+                    .fill(dot == step ? Theme.Palette.text : Theme.Palette.border)
                     .frame(
                         width: dot == step ? Theme.Onboarding.activeDotWidth : Theme.Onboarding.dot,
                         height: Theme.Onboarding.dot

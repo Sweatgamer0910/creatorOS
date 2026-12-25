@@ -181,11 +181,15 @@ struct ChannelChart: View {
                         } label: {
                             Image(systemName: "play.rectangle.fill")
                                 .font(Theme.Font.caption)
+                                .dynamicTypeSize(...Theme.Size.largestChartMark)
                                 .foregroundStyle(openDay == day ? Theme.Palette.text : Theme.Palette.textMuted)
                                 .frame(width: Theme.Size.minTapTarget, height: Theme.Size.minTapTarget)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityShowsLargeContentViewer {
+                            Label("Published", systemImage: "play.rectangle.fill")
+                        }
                         .position(x: frame.minX + x, y: frame.maxY - Theme.Size.minTapTarget / 2)
                         .accessibilityLabel("Published on \(day.day.formatted(.dateTime.month(.wide).day()))")
                         .accessibilityValue(day.videos.map(\.title).joined(separator: ", "))

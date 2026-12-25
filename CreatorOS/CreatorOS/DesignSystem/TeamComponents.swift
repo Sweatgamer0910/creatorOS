@@ -329,7 +329,7 @@ private struct PresenceMotion: ViewModifier {
                         // The band is one text-width wide and travels from
                         // fully off the leading edge to fully off the trailing.
                         LinearGradient(
-                            colors: [.clear, .white.opacity(0.55), .clear],
+                            colors: [.clear, Theme.Palette.text.opacity(Theme.Tint.shimmerHighlight), .clear],
                             startPoint: UnitPoint(x: phase ? 1 : -1, y: 0.5),
                             endPoint: UnitPoint(x: phase ? 2 : 0, y: 0.5)
                         )
