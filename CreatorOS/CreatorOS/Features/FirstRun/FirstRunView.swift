@@ -25,6 +25,7 @@ struct FirstRunView: View {
     @State private var isGoingForward = true
     @State private var isShowingSignIn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let session = AuthSession.shared
 
     /// `startingAt` and `model` are for previews; the app starts at the idea.
@@ -49,11 +50,21 @@ struct FirstRunView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
 
-                StepDots(step: step, isSignedIn: session.isSignedIn)
-                    .padding(.bottom, Theme.Space.base)
+                // At accessibility sizes the page scrolls to the bottom
+                // edge and the dots move up into the bar, so they never
+                // sit on top of the page's last line.
+                if !typeSize.isAccessibilitySize {
+                    StepDots(step: step, isSignedIn: session.isSignedIn)
+                        .padding(.bottom, Theme.Space.base)
+                }
             }
             .background(Theme.Palette.background)
             .toolbar {
+                if typeSize.isAccessibilitySize {
+                    ToolbarItem(placement: .principal) {
+                        StepDots(step: step, isSignedIn: session.isSignedIn)
+                    }
+                }
                 if let previous = step.previous {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Back") { go(to: previous) }
