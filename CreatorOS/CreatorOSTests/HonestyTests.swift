@@ -333,3 +333,426 @@ struct AnalystHonestyTests {
         #expect(!prompt.contains("Comments in the first"))
     }
 }
+
+// MARK: - Ask about this
+
+/// A video and a channel for "Ask about this", on the fixed test clock.
+private struct AskFixture {
+    let analyst = AnalystFixture()
+
+    var video: AskSubject { .video(analyst.latest, all: analyst.all) }
+
+    /// Three days old: its first week isn't over.
+    var newVideo: AskSubject {
+        let published = TestClock.days(-3)
+        let video = PublishedVideo(
+            id: "new", title: "New one", publishedAt: published,
+            captures: [
+                VideoCapture(capturedAt: TestClock.days(1, from: published), viewCount: 120),
+                VideoCapture(capturedAt: TestClock.days(2, from: published), viewCount: 260),
+            ]
+        )
+        return .video(video, all: analyst.all + [video])
+    }
+
+    /// Five daily captures, and a video published on the middle day.
+    func channel(publishedDaysAgo: Int = 2) -> AskSubject {
+        let views = [1_000, 1_100, 1_150, 1_400, 1_450]
+        let history = views.enumerated().map { index, value in
+            ChannelSnapshot(
+                capturedAt: TestClock.days(index - 4), subscriberCount: 50 + index,
+                viewCount: value, videoCount: 10
+            )
+        }
+        let video = PublishedVideo(
+            id: "v", title: "Desk tour", publishedAt: TestClock.days(-publishedDaysAgo), captures: []
+        )
+        return .channel(history: history, videos: [video])
+    }
+
+    func facts(_ question: AskQuestion, _ subject: AskSubject) throws -> AskFacts {
+        guard case .facts(let facts) = AskRules.resolve(question, subject: subject, now: TestClock.now) else {
+            throw AskFixtureError.noFacts(question)
+        }
+        return facts
+    }
+
+    enum AskFixtureError: Error { case noFacts(AskQuestion) }
+}
+
+@Suite("Ask about this: what code answers")
+struct AskRulesTests {
+
+    private let fixture = AskFixture()
+
+    @Test func suggestionsAreOnlyQuestionsTheNumbersCanAnswer() {
+        let suggested = AskRules.suggestions(for: fixture.video, now: TestClock.now)
+        // Likes have only two earlier videos to average, and no two
+        // captures are a day apart, so those two aren't offered.
+        #expect(suggested == [.firstWeek, .videoGrowth, .videoLatest])
+        for question in suggested {
+            guard case .facts = AskRules.resolve(question, subject: fixture.video, now: TestClock.now) else {
+                Issue.record("\(question) was suggested but can't be answered")
+                continue
+            }
+        }
+        #expect(AskRules.suggestions(for: fixture.channel(), now: TestClock.now).count == AskRules.suggestionCount)
+    }
+
+    @Test func noChannelSuggestsNothingAndSaysWhatWould() {
+        let empty = AskSubject.channel(history: [], videos: [])
+        #expect(AskRules.suggestions(for: empty, now: TestClock.now).isEmpty)
+        guard case .limit(let limit) = AskRules.resolve(.viewsChange, subject: empty, now: TestClock.now) else {
+            Issue.record("No channel should be a limit")
+            return
+        }
+        #expect(!limit.wouldAnswer.isEmpty)
+    }
+
+    @Test func aTooNewVideoSaysWhenItsFirstWeekEnds() throws {
+        #expect(!AskRules.suggestions(for: fixture.newVideo, now: TestClock.now).contains(.firstWeek))
+        guard case .limit(let limit) = AskRules.resolve(.firstWeek, subject: fixture.newVideo, now: TestClock.now) else {
+            Issue.record("A 3-day-old video has no first week")
+            return
+        }
+        let ends = try #require(Calendar.current.date(byAdding: .day, value: 4, to: TestClock.now))
+        #expect(limit.reason.contains(AskRules.day(ends)))
+        #expect(limit.wouldAnswer.contains("Ask again"))
+    }
+
+    @Test func tooFewEarlierVideosIsALimitNotAGuess() {
+        guard case .limit(let limit) = AskRules.resolve(.engagement, subject: fixture.video, now: TestClock.now) else {
+            Issue.record("Two earlier videos can't make an average")
+            return
+        }
+        #expect(limit.reason.contains("Only 2"))
+    }
+
+    @Test func theFirstWeekAnswerIsCodesOwnMath() throws {
+        let facts = try fixture.facts(.firstWeek, fixture.video)
+        #expect(facts.sentence == "In its first 7 days it got 900 views, 200 more than the 700 average of your last 3 videos.")
+        #expect(facts.kind == .fact)
+        #expect(facts.confidence == .high)
+        #expect(facts.nextStep == .startIdea)
+    }
+
+    @Test func aroundAnUploadSaysWhenNeverWhy() throws {
+        let facts = try fixture.facts(.aroundPublish, fixture.channel())
+        #expect(facts.evidence.first?.hasPrefix("Published") == true)
+        #expect(facts.sentence.contains("from 1,100"))
+        #expect(facts.sentence.contains("to 1,400"))
+        #expect(facts.nextStep == .openVideo(id: "v", title: "Desk tour"))
+        for word in AskHonesty.causal {
+            #expect(!facts.sentence.lowercased().contains(word))
+        }
+
+        // Published on the first captured day: nothing from before it.
+        guard case .limit = AskRules.resolve(.aroundPublish, subject: fixture.channel(publishedDaysAgo: 4), now: TestClock.now) else {
+            Issue.record("Without a capture before the upload, there's nothing to compare")
+            return
+        }
+    }
+
+    /// Every sentence code writes uses only numbers from its own evidence,
+    /// is a Fact with evidence, and never predicts or gives a cause.
+    @Test func codesSentencesOnlyUseTheirEvidence() {
+        let subjects = [fixture.video, fixture.newVideo, fixture.channel()]
+        var checked = 0
+        for subject in subjects {
+            for question in AskQuestion.allCases {
+                guard case .facts(var facts) = AskRules.resolve(question, subject: subject, now: TestClock.now) else { continue }
+                for asksWhy in [false, true] {
+                    facts.asksWhy = asksWhy
+                    let source = TeamHonesty.normalized(facts.evidence.joined(separator: "\n"))
+                    #expect(TeamHonesty.unsupportedNumbers(in: StandupHonesty.digits(facts.plainAnswer), source: source).isEmpty,
+                            "\(question): \(facts.plainAnswer)")
+                    #expect(facts.kind == .fact)
+                    #expect(!facts.evidence.isEmpty)
+                    let lowered = " \(facts.plainAnswer.lowercased()) "
+                    #expect(!AskRouter.predicting.contains(where: lowered.contains), "\(question) predicts")
+                    #expect(!AskHonesty.scoring.contains(where: lowered.contains), "\(question) scores")
+                }
+                checked += 1
+            }
+        }
+        #expect(checked >= 7)
+    }
+}
+
+@Suite("Ask about this: routing a typed question")
+struct AskRouterTests {
+
+    private let fixture = AskFixture()
+
+    private func limit(_ text: String, _ subject: AskSubject? = nil) -> AskLimit? {
+        guard case .limit(let limit) = AskRouter.route(text, subject: subject ?? fixture.video, now: TestClock.now) else { return nil }
+        return limit
+    }
+
+    @Test(arguments: [
+        "What was its click-through rate?",
+        "How was retention on this one?",
+        "How much money did it make?",
+        "Where did the traffic come from?",
+        "What ages watch it?",
+    ])
+    func dataCreatorOSDoesntHaveSaysSoAndWhatWould(text: String) throws {
+        let limit = try #require(limit(text))
+        #expect(limit.reason.contains("don't include"))
+        #expect(limit.wouldAnswer.contains("YouTube Studio"))
+    }
+
+    @Test(arguments: [
+        "How many views will it get next week?",
+        "Can you predict my subscribers?",
+        "Is it on track for 10,000 views?",
+    ])
+    func predictionsAreDeclined(text: String) throws {
+        #expect(try #require(limit(text, fixture.channel())).reason.contains("doesn't predict"))
+    }
+
+    @Test(arguments: ["Give it a score out of 10", "Rate my video", "What grade would you give this?"])
+    func scoresAreDeclined(text: String) throws {
+        #expect(try #require(limit(text)).reason.contains("doesn't score"))
+    }
+
+    @Test func otherChannelsAreNeverTheComparison() throws {
+        let limit = try #require(limit("Is this normal for channels my size?"))
+        #expect(limit.reason.contains("own past"))
+    }
+
+    @Test func whyKeepsTheNumbersAndFlagsTheQuestion() {
+        #expect(AskRouter.route("Why did this one do so well?", subject: fixture.video, now: TestClock.now)
+                == .question(.firstWeek, asksWhy: true))
+        #expect(AskRouter.route("How many likes did it get?", subject: fixture.video, now: TestClock.now)
+                == .question(.engagement, asksWhy: false))
+        #expect(AskRouter.route("How are my subscribers doing?", subject: fixture.channel(), now: TestClock.now)
+                == .question(.subscribersChange, asksWhy: false))
+    }
+
+    @Test func whyIsCarriedOntoTheFacts() throws {
+        let route = AskRouter.route("Why did this one do so well?", subject: fixture.video, now: TestClock.now)
+        guard case .facts(let facts) = AskRouter.resolve(route, subject: fixture.video, now: TestClock.now) else {
+            Issue.record("Expected facts")
+            return
+        }
+        #expect(facts.asksWhy)
+        #expect(facts.plainAnswer.hasSuffix("The numbers show what happened, not why."))
+    }
+
+    @Test func aQuestionTheNumbersDontCoverSaysWhatTheyDo() throws {
+        let limit = try #require(limit("What's the best thumbnail colour?"))
+        #expect(limit.wouldAnswer.contains("They cover"))
+    }
+}
+
+@Suite("Ask about this: the Analyst's wording")
+struct AskHonestyTests {
+
+    private let fixture = AskFixture()
+
+    private func wording(
+        _ text: String, kind: InsightKind = .fact, asksWhy: Bool = false,
+        question: String = "How did it do?", facts: AskFacts? = nil
+    ) throws -> AskWording? {
+        var facts = try facts ?? fixture.facts(.firstWeek, fixture.video)
+        facts.asksWhy = asksWhy
+        let request = AskRequest(question: question, facts: facts)
+        return AskHonesty.wording(text: text, modelKind: kind, request: request, prompt: AskPrompt.build(request))
+    }
+
+    @Test func restatingCodesNumbersKeepsCodesLabel() throws {
+        let kept = try #require(try wording("It got 900 views in its first 7 days, 200 more than your average of 700."))
+        #expect(kept.kind == .fact)
+        #expect(kept.confidence == .high)
+    }
+
+    @Test(arguments: [
+        "It got 950 views in its first 7 days.",
+        "It beat your average by twelve.",
+        "It got 900 views, about 30% more than usual.",
+    ])
+    func anyNumberCodeDidntGiveIsRejected(text: String) throws {
+        #expect(try wording(text) == nil)
+    }
+
+    @Test(arguments: [
+        "It will pass 1,000 views soon.",
+        "That's a strong score for a first week.",
+        "Its retention must have been good.",
+        "That's typical for channels your size.",
+    ])
+    func predictionsScoresMissingDataAndOtherChannelsAreRejected(text: String) throws {
+        #expect(try wording(text) == nil)
+    }
+
+    @Test func aReasonNobodyAskedForIsRejected() throws {
+        #expect(try wording("It got 900 views because the title was clear.") == nil)
+        #expect(try wording("It got 900 views.", kind: .hypothesis) == nil)
+    }
+
+    @Test func aReasonWhenAskedWhyIsAnExploratoryHypothesis() throws {
+        let guess = try #require(try wording(
+            "It got 900 views. The numbers can't show why; the title might have helped.", asksWhy: true
+        ))
+        #expect(guess.kind == .hypothesis)
+        #expect(guess.confidence == .exploratory)
+
+        // Even labeled a fact by the model, a cause makes it a hypothesis.
+        let relabeled = try #require(try wording("It got 900 views, likely thanks to the title.", asksWhy: true))
+        #expect(relabeled.kind == .hypothesis)
+    }
+
+    @Test func aNumberInTheQuestionIsNotData() throws {
+        let question = "Did it reach 5,000 views?"
+        #expect(try wording("It's at 900, short of 5,000.", question: question) == nil)
+        let facts = try fixture.facts(.firstWeek, fixture.video)
+        let prompt = AskPrompt.build(AskRequest(question: question, facts: facts))
+        #expect(!prompt.context.contains("5,000"))
+        #expect(prompt.prompt.contains(question))
+    }
+
+    @Test func neverSurerThanCode() throws {
+        let base = try fixture.facts(.firstWeek, fixture.video)
+        let medium = AskFacts(
+            question: base.question, evidence: base.evidence, sentence: base.sentence,
+            kind: .fact, confidence: .medium, nextStep: base.nextStep, supportsPattern: false
+        )
+        let kept = try #require(try wording("It got 900 views in its first 7 days.", facts: medium))
+        #expect(kept.confidence == .medium)
+    }
+
+    @Test func theSampleEngineIsCheckedTheSameWay() async throws {
+        var facts = try fixture.facts(.firstWeek, fixture.video)
+        facts.asksWhy = true
+        var completed: AskWording?
+        for try await event in MockTeamEngine(wordDelay: .zero).phraseAnswer(AskRequest(question: "Why?", facts: facts)) {
+            if case .completed(let wording) = event { completed = wording }
+        }
+        let wording = try #require(completed)
+        #expect(wording.kind == .hypothesis)
+        #expect(wording.confidence == .exploratory)
+    }
+
+    @Test func aHypothesisSavedToMemorySaysSo() {
+        let answer = AskAnswer(
+            text: "The title might have helped.", kind: .hypothesis, confidence: .exploratory,
+            evidence: ["e"], author: .analyst, nextStep: .startIdea, limit: nil
+        )
+        #expect(answer.memoryText(question: "Why?", subject: "\"Desk tour\"")
+                == "Asked about \"Desk tour\": Why? The title might have helped. (A hypothesis, not proven.)")
+    }
+}
+
+@Suite("Ask about this: kept on this iPhone")
+@MainActor
+struct AskHistoryTests {
+
+    private func defaults() -> UserDefaults {
+        UserDefaults(suiteName: "ask-tests-\(UUID().uuidString)")!
+    }
+
+    private func entry(_ question: String) -> AskEntry {
+        AskEntry(question: question, askedAt: TestClock.now, answer: .from(AskLimit(reason: "r", wouldAnswer: "w")))
+    }
+
+    @Test func theLabsToggleStartsOff() {
+        #expect(!FeatureFlags.isAskAboutThisOn(defaults()))
+    }
+
+    @Test func keepsTheLastTenPerVideoNewestFirst() {
+        let history = AskHistory(owner: .device, defaults: defaults())
+        for index in 1...12 { history.record(entry("Q\(index)"), for: "video.a") }
+        history.record(entry("Other"), for: "video.b")
+        let kept = history.entries(for: "video.a")
+        #expect(kept.count == AskHistory.limit)
+        #expect(kept.first?.question == "Q12")
+        #expect(kept.last?.question == "Q3")
+        #expect(history.entries(for: "video.b").map(\.question) == ["Other"])
+    }
+
+    @Test func survivesARelaunchAndWipesClean() {
+        let store = defaults()
+        let history = AskHistory(owner: .account, defaults: store)
+        let first = entry("Q1")
+        history.record(first, for: "channel")
+        history.markSaved(first.id, for: "channel")
+
+        let reopened = AskHistory(owner: .account, defaults: store)
+        #expect(reopened.entries(for: "channel").first?.isSaved == true)
+
+        reopened.wipe()
+        #expect(AskHistory(owner: .account, defaults: store).entries(for: "channel").isEmpty)
+    }
+}
+
+@Suite("Ask about this: the screen's model")
+@MainActor
+struct AskModelTests {
+
+    private let fixture = AskFixture()
+
+    private func model(engine: any TeamEngine, api: any CreatorAPI = MockCreatorAPI(latency: .zero)) -> AskModel {
+        AskModel(
+            subject: fixture.video, api: api, engine: engine,
+            history: AskHistory(owner: .device, defaults: UserDefaults(suiteName: "ask-model-\(UUID().uuidString)")!),
+            now: { TestClock.now }
+        )
+    }
+
+    private func settle(_ model: AskModel) async {
+        for _ in 0..<500 where model.isAsking { await Task.yield() }
+    }
+
+    @Test func oneCardWithCodesEvidenceAndOneNextStep() async throws {
+        let model = model(engine: MockTeamEngine(wordDelay: .zero))
+        model.ask(.firstWeek)
+        await settle(model)
+        let shown = try #require(model.shown)
+        let facts = try fixture.facts(.firstWeek, fixture.video)
+        #expect(shown.answer.author == .sample)
+        #expect(shown.answer.evidence == facts.evidence)
+        #expect(shown.answer.nextStep == .startIdea)
+        #expect(shown.answer.kind == .fact)
+
+        // Asking again replaces the card; the first moves to Earlier.
+        model.ask(.videoGrowth)
+        await settle(model)
+        #expect(model.shown?.question == AskQuestion.videoGrowth.text)
+        #expect(model.earlier.map(\.question) == [AskQuestion.firstWeek.text])
+    }
+
+    @Test func withoutAppleIntelligenceCodeWordsIt() throws {
+        let model = model(engine: UnavailableTeamEngine(availability: .deviceNotEligible))
+        model.ask(.firstWeek)
+        let shown = try #require(model.shown)
+        #expect(shown.answer.author == .code)
+        #expect(shown.answer.text == (try fixture.facts(.firstWeek, fixture.video)).plainAnswer)
+    }
+
+    @Test func aLimitHasNoStepAndCantBeSaved() async throws {
+        let api = MockCreatorAPI(latency: .zero)
+        let model = model(engine: MockTeamEngine(wordDelay: .zero), api: api)
+        let before = try await api.listMemory().count
+        model.draft = "What was its click-through rate?"
+        model.askDraft()
+        let shown = try #require(model.shown)
+        #expect(shown.answer.isLimit)
+        #expect(shown.answer.nextStep == nil)
+        await model.saveToMemory(shown)
+        #expect(try await api.listMemory().count == before)
+    }
+
+    @Test func savingKeepsALessonSaysWhoAndMarksIt() async throws {
+        let api = MockCreatorAPI(latency: .zero)
+        let model = model(engine: MockTeamEngine(wordDelay: .zero), api: api)
+        model.ask(.firstWeek)
+        await settle(model)
+        let shown = try #require(model.shown)
+        await model.saveToMemory(shown)
+        let saved = try #require(try await api.listMemory().first { $0.text.hasPrefix("Asked about") })
+        #expect(saved.category == .lesson)
+        #expect(saved.source == .teammate(.analyst))
+        #expect(model.shown?.isSaved == true)
+    }
+}

@@ -46,6 +46,13 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- **Ask About This (Labs, off by default):** on a video's analysis and
+  on channel detail, three suggested questions that code picks from what
+  the numbers can answer, plus a text field. Code works out the answer;
+  the on-device Analyst only rewords it. Each answer is one labeled card
+  with its evidence, one next step and Save to Memory. When the numbers
+  can't answer, it says so and says what would. The last ten questions
+  per video (and for the channel) stay on this iPhone.
 - Prompt 60 is built: the widgets are rebuilt around the Stage Track:
   the title, when it's due and the next step, the same video Home leads
   with. Tapping opens that video's room. There are Lock Screen widgets
@@ -959,6 +966,57 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
 
+### Ask About This (Labs, December 2026)
+
+- **Where:** Settings → Labs → Ask About This (`FeatureFlags.askAboutThisKey`,
+  off by default). When it's on, a section appears on a video's analysis
+  (after the lessons) and on channel detail (after the chart or table).
+- **Code answers, the model words it.** `AskRules` (in
+  `Services/Growth/AskAboutThis.swift`) answers each question from
+  YouTube's daily captures, reusing `VideoComparison` (first 7 days against
+  the last videos, at least 3) and `ChannelSeries`. It returns the
+  evidence lines, a plain sentence, the label, and one next step (Start an
+  Idea, or open the video). The Analyst (`AskTask`, `OnDeviceAsk`) gets
+  only those lines and rewords them. `AskHonesty` throws the wording out
+  if it's over 400 characters, names a metric CreatorOS doesn't have,
+  scores, predicts, compares with other channels, or uses a number the
+  evidence doesn't contain. When the wording is thrown out, or Apple
+  Intelligence isn't here, code's own sentence is the answer and the card
+  says "From your numbers".
+- **Suggestions:** the first three questions that resolve to an answer for
+  this video or the channel (first week, likes and comments, growth, best
+  day, latest; or views change, around uploads, subscribers, best day).
+  Questions that can't be answered yet aren't suggested.
+- **Typed questions** go through `AskRouter`, which uses keywords. Click-through rate,
+  impressions, watch time, retention, revenue, traffic and demographics
+  get "CreatorOS doesn't have that" and point to YouTube Studio. Asking
+  for a score, a prediction, or a comparison with other channels gets a
+  plain refusal with what CreatorOS can tell instead. A question it
+  doesn't recognize lists what it can answer.
+- **Why:** the numbers show what happened, not why. Asking why gets code's
+  answer plus that sentence. A possible reason only appears labeled
+  Hypothesis · Exploratory, and a reason is never allowed in an answer
+  that didn't ask why.
+- **Can't answer:** not a card. It's the reason ("This video is 3 days
+  old; its first week ends Dec 28.") and "What would: …".
+- **No running chat:** one answer shows at a time. Asking again replaces
+  it, and earlier questions sit under "Earlier Questions (n)".
+- **History:** `AskHistory` keeps the last 10 per video and 10 for the
+  channel, per owner, in UserDefaults on this iPhone. It's wiped on sign
+  out, on account change and by Delete Data on This iPhone.
+- **Save to Memory** saves a lesson ("Asked about …: question, answer",
+  with "(A hypothesis, not proven.)" when it is one), credited to you when
+  code worded it and to the Analyst otherwise.
+- **Tests:** 30 new test functions (some with arguments) across `AskRulesTests`, `AskRouterTests`,
+  `AskHonestyTests`, `AskHistoryTests` (including Labs off by default) and
+  `AskModelTests`. 590 of 590 pass on the iPhone 17e (iOS 27.3).
+- **Previews:** video, channel, answered, asked why, can't answer, no
+  Apple Intelligence, no channel, and AX5. All of them render.
+- **Not checked:** VoiceOver reading order on a device; iOS 17 and 18
+  (no simulators installed for them); and the real on-device model's
+  wording. Previews use the sample engine.
+- **Needs the paid program:** nothing.
+
 ### Widgets and the app icon (prompt 60)
 
 - **Next video** (small and medium): the title, the Stage Track, when it's
@@ -1521,6 +1579,9 @@ videoUrl}`, plus file upload (signed upload URLs) and storage. That costs
 = false`. It needs the paid Apple Developer Program ($99/yr), the App
   Store Small Business Program and the Private Cloud Compute entitlement.
   It won't be turned on without your OK.
+
+- **Ask About This:** a Labs toggle, off until the creator turns it on.
+  It's free; it only needs Apple Intelligence to reword answers.
 
 ---
 
