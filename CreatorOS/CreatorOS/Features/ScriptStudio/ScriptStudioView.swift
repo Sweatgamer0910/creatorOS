@@ -192,10 +192,11 @@ private struct ScriptLibraryContent: View {
                 Section {
                     ForEach(section.items) { item in
                         row(item)
+                            .studioListRow()
                     }
                 } header: {
-                    Text(section.group.title)
-                        .accessibilityAddTraits(.isHeader)
+                    SectionHeader(section.group.title)
+                        .textCase(nil)
                 } footer: {
                     if section.id == sections.last?.id, isDeviceOnly(api) {
                         Text("Saved on this iPhone. Sign in to edit your real scripts.")

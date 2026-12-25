@@ -35,14 +35,18 @@ struct SeriesView: View {
                 )
                 .listRowBackground(Color.clear)
             } else {
-                Section("Episodes") {
+                Section {
                     ForEach(episodes) { item in
                         Button { researching = item.idea } label: {
                             IdeaRow(item: item, showsSeries: false, alwaysShowsTrack: true)
                         }
                         .buttonStyle(.plain)
                         .zoomSource(id: item.id, in: zoom)
+                        .studioListRow()
                     }
+                } header: {
+                    SectionHeader("Episodes")
+                        .textCase(nil)
                 }
             }
         }

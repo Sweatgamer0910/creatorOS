@@ -170,12 +170,15 @@ private struct IdeaList: View {
                 Section {
                     ForEach(section.items) { item in
                         row(item)
+                            .studioListRow()
                     }
                 } header: {
                     if let series = section.series, let progress = section.progress {
                         SeriesHeader(series: series, progress: progress) { openedSeries = series }
                     } else if sections.count > 1 {
-                        Text("Ideas")
+                        // Only to set loose ideas apart from the series.
+                        SectionHeader("Not in a Series")
+                            .textCase(nil)
                     }
                 } footer: {
                     if index == sections.count - 1, isDeviceOnly(api) {

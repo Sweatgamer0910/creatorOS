@@ -151,6 +151,32 @@ extension ButtonStyle where Self == QuietButtonStyle {
 
 /// A section's title: headline weight, `text` color, title case. With an
 /// optional quiet action at the trailing edge ("See All", "Edit").
+/// A settings row's symbol in a quiet tone: amber marks the one thing to
+/// do next, so it never decorates a list of icons.
+struct QuietIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Label {
+            configuration.title
+        } icon: {
+            configuration.icon
+                .foregroundStyle(Theme.Palette.textMuted)
+        }
+    }
+}
+
+extension LabelStyle where Self == QuietIconLabelStyle {
+    static var quietIcon: QuietIconLabelStyle { QuietIconLabelStyle() }
+}
+
+extension View {
+    /// A row in a Studio list: the card surface with hairline separators,
+    /// so a List reads like the rest of the app, not the system's grey cells.
+    func studioListRow() -> some View {
+        listRowBackground(Theme.Palette.surface)
+            .listRowSeparatorTint(Theme.Palette.border)
+    }
+}
+
 struct SectionHeader: View {
     let title: String
     var actionTitle: String?
