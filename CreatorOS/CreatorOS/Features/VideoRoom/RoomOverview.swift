@@ -25,7 +25,6 @@ struct RoomScriptSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            RoomSectionTitle(title: "Script", systemImage: "doc.text")
             if let script {
                 NavigationLink(value: RoomRoute.script(script.id)) {
                     HStack(spacing: Theme.Space.sm) {

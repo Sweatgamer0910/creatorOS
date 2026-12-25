@@ -2,11 +2,19 @@
 //  RoomResearchView.swift
 //  CreatorOS
 //
-//  A video room: the title and stage strip, then Brief, research notes,
-//  Script, Packaging, Shot list and filming, and the room's activity.
+//  A video room, answering "what does this video need now?":
+//  - the header: the title (tap to rename), the interactive Stage Track
+//    and the due date;
+//  - one line when a teammate is waiting on the creator, opening a deck;
+//  - the sections as rows with a real status each (Brief, Script,
+//    Packaging, Shots, Takes, Notes). The one for the video's stage opens
+//    in place; the others open on tap;
+//  - a quiet row at the end when the team is off on this iPhone;
+//  - the next step (NextStep) in a glass bar at the bottom, the room's
+//    one amber button, on screen in every stage;
+//  - the activity behind a toolbar button, with a dot when it's new.
 //  Opened from ideas, scripts, pipeline cards and Home. Teammates propose;
-//  the creator accepts, edits or dismisses, and accepting the brief hands
-//  it to the Writer.
+//  the creator accepts, edits or dismisses.
 //
 
 import SwiftUI
@@ -58,10 +66,24 @@ private struct RoomResearchContent: View {
     @Bindable var model: RoomResearchModel
     let focus: RoomFocus?
     @State private var editing: Contribution?
-    /// A script just started here, opened with the cursor in the hook.
-    @State private var startedScript: Script?
+    /// The script opened from the room's next step, at a section.
+    @State private var writing: ScriptOpening?
     @State private var editingDate: DueDateTarget?
+    @State private var deciding: RoomDeciding?
+    @State private var isShowingActivity = false
+    @State private var isFilming = false
+    @State private var isReading = false
+    /// The open sections once the creator has opened or closed one; until
+    /// then the stage's own section (and the one the room was opened for).
+    @State private var opened: Set<RoomSection>?
+    @State private var scrollRequest: ScrollRequest?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.localStore) private var store
+
+    /// Takes belong to whoever is using the app: the account, or this
+    /// iPhone when signed out (and in previews).
+    private var takeLibrary: TakeLibrary { .library(for: store?.owner ?? .device) }
+    private var takeCount: Int { model.room.map { takeLibrary.takes(for: $0.id).count } ?? 0 }
 
     var body: some View {
         content
@@ -71,8 +93,31 @@ private struct RoomResearchContent: View {
             .onChange(of: TeamDesk.shared.changeCount) {
                 Task { await model.load() }
             }
+            .toolbar {
+                if model.phase == .loaded {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        RoomActivityButton(hasNew: model.hasNewActivity) { isShowingActivity = true }
+                    }
+                }
+            }
             .sheet(item: $editing) { contribution in
                 ProposalEditorSheet.editing(contribution, model: model)
+            }
+            .sheet(item: $deciding) { deciding in
+                RoomDecisionSheet(model: model, target: deciding.target)
+            }
+            .sheet(isPresented: $isShowingActivity) {
+                RoomActivitySheet(items: model.activity, onSeen: model.markActivitySeen)
+            }
+            .fullScreenCover(isPresented: $isFilming) {
+                if let room = model.room {
+                    FilmingView(roomID: room.id, script: model.script, library: takeLibrary)
+                }
+            }
+            .fullScreenCover(isPresented: $isReading) {
+                if let script = model.script {
+                    TeleprompterView(script: script)
+                }
             }
             .navigationDestination(for: RoomRoute.self) { route in
                 switch route {
@@ -83,8 +128,11 @@ private struct RoomResearchContent: View {
                 }
             }
             .dueDateSheet(item: $editingDate) { _ in Task { await model.load() } }
-            .tabDestination(item: $startedScript) { script in
-                ScriptEditorView(script: script, startsWriting: true, onSaved: { _ in Task { await model.load() } })
+            .tabDestination(item: $writing) { opening in
+                ScriptEditorView(
+                    script: opening.script, startsWriting: true, startSection: opening.section,
+                    onSaved: { _ in Task { await model.load() } }
+                )
             }
             .alert("Something went wrong", isPresented: isShowingError, presenting: model.errorMessage) { _ in
                 Button("OK", role: .cancel) {}
@@ -118,36 +166,130 @@ private struct RoomResearchContent: View {
             )
             .frame(maxHeight: .infinity)
         case .loaded:
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        RoomHeader(model: model, onEditDate: { editingDate = DueDateTarget($0) })
-                            .scrollingTitleHeader()
-                        if !model.availability.isReady {
-                            // Once for the whole room, in place of every
-                            // teammate's controls. Rules-based parts (the
-                            // filming checklist) keep working below.
-                            TeamUnavailableView(availability: model.availability)
-                        }
-                        BriefSection(model: model, onEdit: { editing = $0 })
-                        ResearchNotesSection(model: model)
-                        RoomScriptSection(script: model.script, isStarting: model.isStartingScript) {
-                            Task { startedScript = await model.startScript() }
-                        }
-                        PackagingSection(model: model, onEdit: { editing = $0 })
-                        FilmingSection(model: model, onEdit: { editing = $0 })
-                            .id(RoomFocus.shots)
-                        ActivitySection(items: model.activity)
+            loaded
+        }
+    }
+
+    private var loaded: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.lg) {
+                    RoomHeader(model: model, onEditDate: { editingDate = DueDateTarget($0) })
+                        .scrollingTitleHeader()
+                    if let waiting = model.waiting(takeCount: takeCount) {
+                        RoomWaitingLine(waiting: waiting) { deciding = RoomDeciding(target: waiting.target) }
+                            .transition(.opacity)
                     }
-                    .padding(Theme.Space.base)
-                    .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.contributions)
+                    if let failure = model.failure {
+                        Label(failure, systemImage: "exclamationmark.triangle")
+                            .font(Theme.Font.caption)
+                            .foregroundStyle(Theme.Palette.textMuted)
+                    }
+                    if let facts = model.facts(takeCount: takeCount) {
+                        RoomSectionList(facts: facts, isOpen: isOpen, onToggle: toggle) { section in
+                            sectionContent(section)
+                        }
+                    }
+                    if !model.availability.isReady {
+                        // Once, at the end: rules-based parts keep working.
+                        RoomTeamOffRow(availability: model.availability)
+                    }
                 }
-                .scrollingNavigationTitle("Video Room", title: model.title)
-                .onAppear {
-                    // Opened for one step: start at the part where it happens.
-                    if let focus { proxy.scrollTo(focus, anchor: .top) }
+                .padding(Theme.Space.base)
+                .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.contributions)
+                .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: opened)
+            }
+            .scrollingNavigationTitle("Video Room", title: model.title)
+            .studioBottomBar {
+                RoomNextStepBar(
+                    step: model.nextStep(takeCount: takeCount),
+                    isWorking: model.isStartingScript,
+                    onTake: take
+                )
+            }
+            .onAppear {
+                // Opened for one step: start at the part where it happens.
+                if focus == .shots { proxy.scrollTo(RoomSection.shots, anchor: .top) }
+            }
+            .onChange(of: scrollRequest) { _, request in
+                guard let request else { return }
+                withAnimation(Theme.Motion.standard(reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(request.section, anchor: .top)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func sectionContent(_ section: RoomSection) -> some View {
+        switch section {
+        case .brief:
+            BriefSection(model: model, onEdit: { editing = $0 })
+        case .script:
+            RoomScriptSection(script: model.script, isStarting: model.isStartingScript) {
+                take(.startScript)
+            }
+        case .packaging:
+            PackagingSection(model: model, onEdit: { editing = $0 })
+        case .shots:
+            ShotsSection(model: model, onEdit: { editing = $0 })
+        case .takes:
+            TakesSection(
+                model: model, library: takeLibrary,
+                onFilm: { isFilming = true }, onRead: { isReading = true }
+            )
+        case .notes:
+            ResearchNotesSection(model: model)
+        }
+    }
+
+    // MARK: Sections open and closed
+
+    private var defaultOpen: Set<RoomSection> {
+        var open: Set<RoomSection> = []
+        if let current = model.currentSection(takeCount: takeCount) { open.insert(current) }
+        if focus == .shots { open.insert(.shots) }
+        return open
+    }
+
+    private func isOpen(_ section: RoomSection) -> Bool {
+        (opened ?? defaultOpen).contains(section)
+    }
+
+    private func toggle(_ section: RoomSection) {
+        var open = opened ?? defaultOpen
+        if open.contains(section) { open.remove(section) } else { open.insert(section) }
+        opened = open
+    }
+
+    /// Opens a section and brings it to the top.
+    private func show(_ section: RoomSection) {
+        var open = opened ?? defaultOpen
+        open.insert(section)
+        opened = open
+        scrollRequest = ScrollRequest(section: section)
+    }
+
+    // MARK: The next step
+
+    private func take(_ step: NextStep) {
+        switch step {
+        case .startScript:
+            Task {
+                if let script = await model.startScript() {
+                    writing = ScriptOpening(script: script, section: ScriptSection.allCases[0])
+                }
+            }
+        case .finish(let section):
+            if let script = model.script { writing = ScriptOpening(script: script, section: section) }
+        case .planShots:
+            show(.shots)
+        case .startFilming:
+            isFilming = true
+        case .moveToEditing:
+            Task { await model.moveStage(to: .editing) }
+        case .markPublished:
+            Task { await model.moveStage(to: .published) }
         }
     }
 
@@ -156,21 +298,38 @@ private struct RoomResearchContent: View {
     }
 }
 
+/// A script opened from the room, with the cursor in one section.
+private struct ScriptOpening: Hashable {
+    let script: Script
+    let section: ScriptSection
+}
+
+/// "Scroll to this section", once per request (asking twice still scrolls).
+private struct ScrollRequest: Equatable {
+    let section: RoomSection
+    let id = UUID()
+}
+
 /// The room in outline: the header (title and Stage Track, all `border`
-/// while redacted) and the brief, notes and script sections.
+/// while redacted) and the section rows.
 private struct RoomSkeleton: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            VStack(alignment: .leading, spacing: Theme.Space.lg) {
                 VStack(alignment: .leading, spacing: Theme.Space.md) {
                     Text(SkeletonData.line)
                         .font(Theme.Font.h1)
                         .foregroundStyle(Theme.Palette.text)
                     StageTrack(stage: .idea)
                 }
-                SkeletonCard(lines: 4)
-                SkeletonCard(lines: 3)
-                SkeletonCard(lines: 2)
+                VStack(alignment: .leading, spacing: Theme.Space.lg) {
+                    ForEach(RoomSection.allCases) { section in
+                        Text(section.title)
+                            .font(Theme.Font.h3)
+                            .foregroundStyle(Theme.Palette.text)
+                            .frame(minHeight: Theme.Size.minTapTarget)
+                    }
+                }
             }
             .padding(Theme.Space.base)
         }
@@ -211,16 +370,16 @@ private struct RoomHeader: View {
             } message: {
                 Text("The idea gets the new name too.")
             }
+            if let stage = model.room?.stage {
+                StageTrack(stage: stage) { next in
+                    Task { await model.moveStage(to: next) }
+                }
+            }
             if let card = model.card {
                 RoomDueDate(card: card) { onEditDate(card) }
             }
             if let room = model.room {
                 PendingSyncBadge(kind: .room, id: room.id)
-            }
-            if let stage = model.room?.stage {
-                StageTrack(stage: stage) { next in
-                    Task { await model.moveStage(to: next) }
-                }
             }
         }
     }
@@ -280,7 +439,6 @@ private struct BriefSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            RoomSectionTitle(title: "Brief", systemImage: "doc.plaintext")
             if let work = model.work, work.job == .research(.brief) {
                 TeammateWorking(work: work)
             }
@@ -299,11 +457,6 @@ private struct BriefSection: View {
             } else if model.briefProposals.isEmpty && !isDraftingBrief {
                 askForBrief
             }
-            if let failure = model.failure {
-                Label(failure, systemImage: "exclamationmark.triangle")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-            }
         }
     }
 
@@ -315,10 +468,16 @@ private struct BriefSection: View {
                     .font(Theme.Font.body)
                     .foregroundStyle(Theme.Palette.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
+                // The room's next-step bar has the amber.
                 Button("Ask the Researcher for a Brief", action: model.askForBrief)
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(.creatorSecondary)
             }
             .cardSurface()
+        } else {
+            Text("No brief yet. The Researcher drafts one when the team is on; everything else in the room works without it.")
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -342,8 +501,9 @@ private struct CurrentBrief: View {
             Label("Your brief. The Writer works from this.", systemImage: "checkmark.circle")
                 .font(Theme.Font.caption)
                 .foregroundStyle(Theme.Palette.teal)
+            // The creator's own words now: New York.
             Text(text)
-                .font(Theme.Font.bodyLarge)
+                .font(Theme.Font.writing)
                 .foregroundStyle(Theme.Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -381,7 +541,6 @@ private struct ResearchNotesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            RoomSectionTitle(title: "Research notes", systemImage: "tray.full")
             if notes.isEmpty {
                 Text("Share a link or some text to CreatorOS from YouTube or Safari and it lands here. The Researcher reads the text you share. It never opens links or browses the web.")
                     .font(Theme.Font.body)
@@ -442,59 +601,6 @@ private struct ResearchNoteRow: View {
     }
 }
 
-// MARK: - Activity
-
-private struct ActivitySection: View {
-    let items: [RoomResearchModel.ActivityItem]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            RoomSectionTitle(title: "Activity", systemImage: "clock")
-            if items.isEmpty {
-                Text("Nothing yet. What the team does in this room shows up here.")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.textMuted)
-            } else {
-                ForEach(items) { ActivityRow(item: $0) }
-            }
-        }
-    }
-}
-
-private struct ActivityRow: View {
-    let item: RoomResearchModel.ActivityItem
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
-            Image(systemName: item.isHandoff ? "arrow.right.circle" : item.teammate.systemImage)
-                .foregroundStyle(item.teammate.tint)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(item.text)
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(item.date, format: .relative(presentation: .named))
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct RoomSectionTitle: View {
-    let title: String
-    let systemImage: String
-
-    var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(Theme.Font.h3)
-            .foregroundStyle(Theme.Palette.text)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
 #Preview("Room with notes") {
     NavigationStack {
         RoomResearchView(idea: SampleData.ideas[1])
@@ -507,6 +613,23 @@ struct RoomSectionTitle: View {
 #Preview("Brief accepted") {
     NavigationStack {
         RoomResearchView(idea: SampleData.ideas[0])
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Team off") {
+    NavigationStack {
+        RoomResearchView(idea: SampleData.ideas[1])
+    }
+    .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
+    .environment(\.teamEngine, UnavailableTeamEngine(availability: .appleIntelligenceOff))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Editing") {
+    NavigationStack {
+        RoomResearchView(roomID: "r2", title: "Thumbnail teardown")
     }
     .environment(\.creatorAPI, MockCreatorAPI(latency: .zero))
     .preferredColorScheme(.dark)

@@ -2,34 +2,27 @@
 //  FilmingSection.swift
 //  CreatorOS
 //
-//  The room's Shot list and filming: the Director's shot suggestions per
-//  beat (A-roll, B-roll, screen recordings), the shot list and a filming
-//  checklist (both editable), the room's takes with their Take Check
-//  summaries, and "Start Filming", which
-//  opens the camera with the script over it (Features/Filming). The
-//  checklist is rules-based and works on every device; only the shot
-//  suggestions need the team.
+//  Two of the room's sections:
+//  - Shots: the shot list (editable, with the Director's suggestions per
+//    beat: A-roll, B-roll, screen recordings) and the filming checklist,
+//    which is rules-based and works on every device.
+//  - Takes: the room's takes with their Take Check summaries, and filming
+//    another take or reading the script full screen. Filming is the
+//    room's amber step (the next-step bar) when it's next; here it's a
+//    quiet way back in at any stage.
 //
 
 import SwiftUI
 
-struct FilmingSection: View {
+struct ShotsSection: View {
     let model: RoomResearchModel
     let onEdit: (Contribution) -> Void
 
     @State private var isEditingShots = false
     @State private var isEditingChecklist = false
-    @State private var isFilming = false
-    @State private var isReading = false
-    @Environment(\.localStore) private var store
-
-    /// Takes belong to whoever is using the app: the account, or this
-    /// iPhone when signed out (and in previews).
-    private var takeLibrary: TakeLibrary { .library(for: store?.owner ?? .device) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            RoomSectionTitle(title: "Shot list and filming", systemImage: Teammate.director.systemImage)
             if model.script == nil {
                 Text("Write this video's script first. The Director plans shots from the final script, beat by beat.")
                     .font(Theme.Font.body)
@@ -38,22 +31,6 @@ struct FilmingSection: View {
             }
             ShotsBlock(model: model, onEdit: onEdit, onEditList: { isEditingShots = true })
             ChecklistBlock(model: model, onEdit: { isEditingChecklist = true })
-            if let room = model.room {
-                TakesBlock(
-                    roomID: room.id, library: takeLibrary, script: model.script,
-                    onSendCheck: { try await model.sendTakeCheck($0) }
-                )
-                ForEach(model.takeChecks) { check in
-                    ContributionCard(
-                        contribution: check,
-                        acceptTitle: "Got It",
-                        allowsEdit: false,
-                        onAccept: { Task { await model.decide(check, status: .accepted) } },
-                        onDismiss: { Task { await model.decide(check, status: .dismissed) } }
-                    )
-                }
-            }
-            startFilming
         }
         .sheet(isPresented: $isEditingShots) {
             LineListEditorSheet(
@@ -66,41 +43,55 @@ struct FilmingSection: View {
         .sheet(isPresented: $isEditingChecklist) {
             ChecklistEditorSheet(items: model.checklist) { await model.saveChecklist($0) }
         }
-        .fullScreenCover(isPresented: $isFilming) {
+    }
+}
+
+struct TakesSection: View {
+    let model: RoomResearchModel
+    let library: TakeLibrary
+    let onFilm: () -> Void
+    let onRead: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.lg) {
             if let room = model.room {
-                FilmingView(roomID: room.id, script: model.script, library: takeLibrary)
-            }
-        }
-        .fullScreenCover(isPresented: $isReading) {
-            if let script = model.script {
-                TeleprompterView(script: script)
+                TakesBlock(
+                    roomID: room.id, library: library, script: model.script,
+                    onSendCheck: { try await model.sendTakeCheck($0) }
+                )
+                ForEach(model.takeChecks) { check in
+                    ContributionCard(
+                        contribution: check,
+                        acceptTitle: "Got It",
+                        allowsEdit: false,
+                        onAccept: { Task { await model.decide(check, status: .accepted) } },
+                        onDismiss: { Task { await model.decide(check, status: .dismissed) } }
+                    )
+                }
+                filming
             }
         }
     }
 
-    /// The one amber action for this part of the room, plus the
-    /// full-screen Teleprompter for filming on another camera.
+    /// Quiet on purpose: when filming is next, the bar has the amber.
+    private var filming: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.sm) { buttons }
+            VStack(alignment: .leading, spacing: Theme.Space.sm) { buttons }
+        }
+    }
+
     @ViewBuilder
-    private var startFilming: some View {
-        if model.room != nil {
-            VStack(spacing: Theme.Space.sm) {
-                Button {
-                    isFilming = true
-                } label: {
-                    Label("Start Filming", systemImage: "video.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityHint(hasReadableScript
-                    ? "Opens the camera with this video's script over it"
-                    : "Opens the camera")
-                if hasReadableScript {
-                    Button("Teleprompter Only", systemImage: "text.alignleft") { isReading = true }
-                        .font(Theme.Font.caption.weight(.medium))
-                        .frame(minHeight: Theme.Size.minTapTarget)
-                        .accessibilityHint("Reads the script full screen, for filming on another camera")
-                }
-            }
+    private var buttons: some View {
+        Button("Film a Take", systemImage: "video", action: onFilm)
+            .buttonStyle(.creatorSecondary)
+            .accessibilityHint(hasReadableScript
+                ? "Opens the camera with this video's script over it"
+                : "Opens the camera")
+        if hasReadableScript {
+            Button("Teleprompter Only", systemImage: "text.alignleft", action: onRead)
+                .buttonStyle(.creatorQuiet)
+                .accessibilityHint("Reads the script full screen, for filming on another camera")
         }
     }
 
@@ -378,15 +369,18 @@ struct ChecklistEditorSheet: View {
     }
 }
 
-#Preview("Filming") {
+#Preview("Shots and takes") {
     @Previewable @State var model = RoomResearchModel(
         idea: SampleData.ideas[0],
         api: MockCreatorAPI(latency: .zero),
         engine: MockTeamEngine(wordDelay: .zero)
     )
     ScrollView {
-        FilmingSection(model: model, onEdit: { _ in })
-            .padding(Theme.Space.base)
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            ShotsSection(model: model, onEdit: { _ in })
+            TakesSection(model: model, library: .library(for: .device), onFilm: {}, onRead: {})
+        }
+        .padding(Theme.Space.base)
     }
     .background(Theme.Palette.background)
     .task { await model.load() }

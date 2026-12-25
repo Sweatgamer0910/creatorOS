@@ -102,6 +102,11 @@ enum Theme {
         /// How close to a Pipeline column's side a dragged card has to be
         /// to page the board that way.
         static let dragEdge: CGFloat = 56
+        /// The "something new" dot on a toolbar button (the room's Activity).
+        static let newDot: CGFloat = 8
+        /// The column a row's leading symbol sits in, so titles line up
+        /// (the Video Room's sections). Scaled with Dynamic Type where used.
+        static let rowSymbol: CGFloat = 24
         /// Height of a sparkline chart in a card.
         static let sparklineHeight: CGFloat = 44
         static let sparklineStroke: CGFloat = 2

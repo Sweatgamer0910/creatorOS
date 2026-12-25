@@ -46,6 +46,11 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 56 is built: the Video Room answers "what does this video need
+  now?". A header with the title, Stage Track and due date; one line when
+  a teammate is waiting on you; six section rows with real statuses, the
+  stage's own section open in place; and the next step in a glass bar at
+  the bottom, the room's one amber button, in every stage.
 - Prompt 55 is built: the Pipeline shows the whole picture. A stage bar
   on top has all five stages with their counts, follows the board as it
   pages, and jumps to a stage on tap. A Schedule layout lists every video
@@ -926,6 +931,87 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### The Video Room, one next step (prompt 56)
+
+- **Header:** the title (tap to rename), the interactive Stage Track, then
+  the due date (tap to set or change it).
+- **Waiting on you:** one line under the header when a teammate's
+  proposals need a decision ("The Packager has 5 titles for you"). The
+  current section's decision comes first, then brief, titles, thumbnail
+  brief and shots. Tapping it opens a `ProposalDeck` in a sheet: use or
+  keep, Edit, Skip with Undo, Compare. Take checks, note summaries and
+  the Writer's script drafts aren't decisions here; they stay in their
+  sections and in the script editor.
+- **Sections as rows** (`RoomOutlineViews.swift`, rules in
+  `Services/Team/RoomOutline.swift`). Each row has a status read from the
+  room's real data:
+  - Brief: "Accepted", "1 to review" or "Not yet".
+  - Script: "Not started", "Not written yet", "3 of 4 sections", or
+    "Final" when every written section is complete (FilmingBuffer's rule).
+  - Packaging: "2 titles kept", "· thumbnail brief", or "No titles yet".
+  - Shots: "8 shots". Takes: "3 takes" (on this iPhone). Notes: "2 notes".
+
+  The stage's own section opens in place: Idea → Brief, Scripted →
+  Script, Filming → Shots (Takes once there are takes), Editing →
+  Packaging, Published → none. The others open on tap; once you open or
+  close one, your choice stays while you're in the room.
+
+- **Next-step bar:** `NextStep` for the room's video (the same rule as
+  Home's hero), in `studioGlass` along the bottom, always on screen:
+  - Start Script creates the script and opens it.
+  - Finish the Intro opens the script at the intro.
+  - Plan the Shots opens Shots and scrolls to it.
+  - Start Filming opens the camera.
+  - Move to Editing and Mark as Published move the stage.
+
+  Published shows a quiet "Published. Nothing left to do here."
+
+- **Activity** is behind a toolbar button with a dot when something
+  happened since you last opened it. When you last looked is kept on this
+  iPhone (`RoomActivitySeen`), only for the dot.
+- **The accepted brief** is set in `Theme.Font.writing` (New York).
+- **Team off:** one quiet row at the end of the room ("The team is off on
+  this iPhone", why, and Open Settings when Apple Intelligence is off),
+  instead of the big card at the top. An empty brief says the Researcher
+  drafts one when the team is on.
+- **One amber:** the bar. "Ask the Researcher for a Brief" and the
+  Packaging decks inside the sections are now secondary. Start Filming
+  moved to the bar; Takes keeps "Film a Take" (secondary) and
+  "Teleprompter Only", so filming is reachable at any stage.
+- **Nothing removed:** rename, Stage Track moves, due date, brief
+  proposals (accept, edit, dismiss, undo), note summaries, script, titles,
+  thumbnail brief, thumbnail check, shot list and the Director, the
+  checklist and its editor, takes, Take Check, import from Photos, the
+  camera, the teleprompter, the activity, and Home's "Plan the Shots"
+  opening the room at Shots. The old `FilmingSection` became
+  `ShotsSection` and `TakesSection`; `RoomSectionTitle` and the
+  in-scroll Activity section are gone. No new API fields.
+- **Tests:** `RoomOutlineTests.swift`, 15 tests:
+  - every status, including whitespace-only text and a final script with
+    an empty outro;
+  - each stage's section;
+  - the waiting line's wording, order, and what never waits;
+  - the next step at every stage, and the room's video taking the card's
+    date;
+  - the activity dot, which stays cleared across reopening;
+  - a skipped proposal leaving the line at once, and Undo bringing it back.
+
+  All 490 tests pass.
+
+- **Checked:**
+  - Previews (iPhone 18 Pro, iOS 27.3): Filming room, Idea room, Editing
+    room, team off, and AX5. At AX5 the waiting line now stacks its glyph
+    above the words.
+  - Simulator (iPhone 17e, iOS 27.3), on an idea's room: the waiting line
+    opened the brief deck; the Activity dot cleared after opening the
+    activity; Brief collapsed on tap; the bar sat above the tab bar with
+    Start Script.
+- **Not checked:** VoiceOver by ear, Reduce Motion, Reduce Transparency
+  and Increase Contrast with the settings on, the room's loading and error
+  states after this change, and iOS 17 and 18 (not installed).
+
+---
 
 ### The Pipeline, all at once (prompt 55)
 

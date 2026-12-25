@@ -5,9 +5,8 @@
 //  The room's Packaging: title options and a thumbnail brief from the
 //  Packager (words only, never images), and a thumbnail check that measures
 //  a picked image on device. The Packager never claims anything about
-//  click-through. Proposals come one at a time in a ProposalDeck: the
-//  titles deck has the section's amber; the brief's deck takes it only
-//  when no titles are waiting.
+//  click-through. Proposals come one at a time in a ProposalDeck, never
+//  amber here: the room's next-step bar has the amber.
 //
 
 import PhotosUI
@@ -19,7 +18,6 @@ struct PackagingSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            RoomSectionTitle(title: "Packaging", systemImage: Teammate.packager.systemImage)
             TitlesBlock(model: model, onEdit: onEdit)
             ThumbnailBriefBlock(model: model, onEdit: onEdit)
             ThumbnailCheckView()
@@ -51,12 +49,14 @@ private struct TitlesBlock: View {
                     items: proposals,
                     noun: "title",
                     primaryTitle: "Keep",
+                    // The room's next-step bar has the amber.
+                    prominence: .secondary,
                     compareText: { PackagingText.title(from: $0.body) },
                     onPrimary: { accept($0, model: model) },
                     onEdit: onEdit,
                     onSkip: model.skip
                 ) { proposal in
-                    PackagerPage(contribution: proposal, isSample: model.usesSampleAnswers)
+                    ProposalPage(contribution: proposal, isSample: model.usesSampleAnswers)
                 }
                 .cardSurface()
             }
@@ -128,14 +128,14 @@ private struct ThumbnailBriefBlock: View {
                     items: proposals,
                     noun: "brief",
                     primaryTitle: "Use This Brief",
-                    // The titles deck has the amber while it's waiting.
-                    prominence: model.packagingProposals(for: .titleOptions).isEmpty ? .primary : .secondary,
+                    // The room's next-step bar has the amber.
+                    prominence: .secondary,
                     compareText: \.body,
                     onPrimary: { accept($0, model: model) },
                     onEdit: onEdit,
                     onSkip: model.skip
                 ) { proposal in
-                    PackagerPage(contribution: proposal, isSample: model.usesSampleAnswers)
+                    ProposalPage(contribution: proposal, isSample: model.usesSampleAnswers)
                 }
                 .cardSurface()
             }
@@ -157,8 +157,8 @@ private struct ThumbnailBriefBlock: View {
     }
 }
 
-/// One Packager proposal in a deck: who, its label, the text and why.
-private struct PackagerPage: View {
+/// One teammate's proposal in a deck: who, its label, the text and why.
+struct ProposalPage: View {
     let contribution: Contribution
     let isSample: Bool
 

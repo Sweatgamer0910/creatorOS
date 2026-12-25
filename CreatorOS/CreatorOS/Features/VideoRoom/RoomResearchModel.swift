@@ -57,18 +57,83 @@ final class RoomResearchModel {
     private let api: any CreatorAPI
     private let engine: any TeamEngine
     private let desk: TeamDesk
+    private let activitySeen: RoomActivitySeen
+    /// When the creator last opened this room's activity.
+    private(set) var activitySeenAt: Date?
 
     /// `desk` defaults to the shared one; a nil default (resolved here)
     /// keeps the main-actor singleton out of the default argument.
-    init(source: Source, api: any CreatorAPI, engine: any TeamEngine, desk: TeamDesk? = nil) {
+    init(
+        source: Source, api: any CreatorAPI, engine: any TeamEngine, desk: TeamDesk? = nil,
+        activitySeen: RoomActivitySeen = RoomActivitySeen()
+    ) {
         self.source = source
         self.api = api
         self.engine = engine
         self.desk = desk ?? .shared
+        self.activitySeen = activitySeen
     }
 
-    convenience init(idea: Idea, api: any CreatorAPI, engine: any TeamEngine, desk: TeamDesk? = nil) {
-        self.init(source: .idea(idea), api: api, engine: engine, desk: desk)
+    convenience init(
+        idea: Idea, api: any CreatorAPI, engine: any TeamEngine, desk: TeamDesk? = nil,
+        activitySeen: RoomActivitySeen = RoomActivitySeen()
+    ) {
+        self.init(source: .idea(idea), api: api, engine: engine, desk: desk, activitySeen: activitySeen)
+    }
+
+    // MARK: The room in outline (RoomOutline)
+
+    /// Proposals still waiting for a decision; a skip waiting out its Undo
+    /// has already left.
+    var openProposals: [Contribution] {
+        contributions.filter { $0.status == .proposed && $0.id != skipped?.id }
+    }
+
+    func facts(takeCount: Int) -> RoomOutline.Facts? {
+        room.map { RoomOutline.Facts(room: $0, script: script, takeCount: takeCount, proposals: openProposals) }
+    }
+
+    /// The section that belongs to the video's stage.
+    func currentSection(takeCount: Int) -> RoomSection? {
+        room.flatMap { RoomOutline.section(for: $0.stage, takeCount: takeCount) }
+    }
+
+    /// The teammate waiting on the creator, if any.
+    func waiting(takeCount: Int) -> RoomOutline.Waiting? {
+        RoomOutline.waiting(openProposals, current: currentSection(takeCount: takeCount))
+    }
+
+    /// The proposals behind the waiting line, in the order they were written.
+    func proposals(for target: ContributionTarget) -> [Contribution] {
+        openProposals.filter { $0.target == target }
+    }
+
+    /// The room's one next step (the same rule as Home's hero). Nil once
+    /// the video is published.
+    func nextStep(takeCount: Int) -> NextStep? {
+        guard let room else { return nil }
+        return NextStep.step(for: RoomOutline.video(room: room, card: card, script: script), takeCount: takeCount)
+    }
+
+    var hasNewActivity: Bool {
+        RoomOutline.hasNewActivity(latest: activity.first?.date, seen: activitySeenAt)
+    }
+
+    /// The creator opened the activity: everything in it is seen.
+    func markActivitySeen() {
+        guard let room, let latest = activity.first?.date else { return }
+        activitySeen.markSeen(room.id, at: latest)
+        activitySeenAt = latest
+    }
+
+    /// Accepts any decision the waiting line opens, the way its section
+    /// would. Throws so the deck can say what went wrong.
+    func acceptDecision(_ contribution: Contribution) async throws {
+        switch contribution.target {
+        case .brief: try await accept(contribution)
+        case .shotList: try await acceptShots(contribution)
+        default: try await acceptPackaging(contribution)
+        }
     }
 
     /// The room's title, or what it was opened with until it loads.
@@ -155,6 +220,7 @@ final class RoomResearchModel {
             // A missing script isn't an error: the room just hasn't got one yet.
             script = try? await TeamDesk.script(for: found, api: api)
             card = try? await api.listPipeline().first { ProducerStandup.room(for: $0, in: [found]) != nil }
+            activitySeenAt = activitySeen.seen(found.id)
             room = found
             phase = .loaded
         } catch is CancellationError {
