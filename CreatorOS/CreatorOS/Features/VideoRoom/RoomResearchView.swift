@@ -111,7 +111,10 @@ private struct RoomResearchContent: View {
             }
             .fullScreenCover(isPresented: $isFilming) {
                 if let room = model.room {
-                    FilmingView(roomID: room.id, script: model.script, library: takeLibrary)
+                    FilmingView(
+                        roomID: room.id, script: model.script, library: takeLibrary,
+                        onSendCheck: { try await model.sendTakeCheck($0) }
+                    )
                 }
             }
             .fullScreenCover(isPresented: $isReading) {

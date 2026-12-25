@@ -16,6 +16,8 @@ import SwiftUI
 struct TakeCheckView: View {
     @State private var model: TakeCheckModel
     @State private var player: AVPlayer
+    /// Where the player is, polled for the timeline's playhead.
+    @State private var currentTime: TimeInterval = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -39,6 +41,14 @@ struct TakeCheckView: View {
                     .containerRelativeFrame(.vertical) { height, _ in height * Theme.TakeCheck.playerHeight }
                     .background(Color.black)
                     .accessibilityLabel("Take \(model.takeNumber)")
+                if let report = model.report {
+                    TakeTimelineView(report: report, duration: model.take.duration, currentTime: currentTime) { time, isMark in
+                        if isMark { seek(to: time) } else { scrub(to: time) }
+                    }
+                    .padding(.horizontal, Theme.Space.base)
+                    .padding(.vertical, Theme.Space.sm)
+                    .transition(.opacity)
+                }
                 ScrollView {
                     content
                         .padding(Theme.Space.base)
@@ -52,6 +62,7 @@ struct TakeCheckView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .task { await model.load() }
+            .task { await followPlayhead() }
             .onDisappear { player.pause() }
             .alert("Take Check", isPresented: errorBinding) {
                 Button("OK", role: .cancel) {}
@@ -95,6 +106,24 @@ struct TakeCheckView: View {
         let time = CMTime(seconds: max(0, seconds - Theme.TakeCheck.seekLeadIn), preferredTimescale: 600)
         player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
         player.play()
+    }
+
+    /// Shows exactly this moment, without playing: for dragging along the
+    /// timeline.
+    private func scrub(to seconds: TimeInterval) {
+        player.pause()
+        let time = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+        currentTime = seconds
+    }
+
+    /// Ten times a second is smooth enough for a playhead and costs nothing.
+    private func followPlayhead() async {
+        while !Task.isCancelled {
+            let seconds = player.currentTime().seconds
+            if seconds.isFinite, abs(seconds - currentTime) > 0.01 { currentTime = seconds }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     private var errorBinding: Binding<Bool> {

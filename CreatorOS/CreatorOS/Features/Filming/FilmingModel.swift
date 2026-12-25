@@ -4,8 +4,9 @@
 //
 //  State for the Filming screen: camera and microphone permission, which
 //  camera and microphone are in use, the live input level, the sharpness
-//  hint, and recording. A finished take goes straight into the room's
-//  TakeLibrary with the duration read from the file.
+//  hint, the countdown, and recording. A finished take goes straight into
+//  the room's TakeLibrary with the duration read from the file, then waits
+//  on screen for Keep, Check or Retake.
 //
 
 import AVFoundation
@@ -81,8 +82,10 @@ final class FilmingModel {
     private(set) var isRecording = false
     private(set) var recordingStartedAt: Date?
     private(set) var isSwitchingCamera = false
-    /// The take just saved, for the confirmation.
-    private(set) var lastSavedTake: FilmingTake?
+    /// The take just recorded, waiting for Keep, Check or Retake. It's
+    /// already saved; Retake deletes it.
+    private(set) var reviewing: FilmingTake?
+    let countdown: FilmingCountdown
     var errorMessage: String?
 
     let engine = CaptureEngine()
@@ -100,9 +103,10 @@ final class FilmingModel {
     private static let readingsToShow = 3
     private static let readingsToHide = 2
 
-    init(roomID: VideoRoom.ID, library: TakeLibrary) {
+    init(roomID: VideoRoom.ID, library: TakeLibrary, countdown: FilmingCountdown? = nil) {
         self.roomID = roomID
         self.library = library
+        self.countdown = countdown ?? FilmingCountdown()
     }
 
     var takes: [FilmingTake] { library.takes(for: roomID) }
@@ -146,6 +150,7 @@ final class FilmingModel {
     }
 
     func stop() async {
+        countdown.cancel()
         meterTask?.cancel()
         routeTask?.cancel()
         await engine.stop()
@@ -272,8 +277,34 @@ final class FilmingModel {
 
     // MARK: Recording
 
-    func toggleRecording() async {
-        isRecording ? await stopRecording() : await startRecording()
+    /// The record button and the capture buttons: stops a take, cancels a
+    /// countdown, or counts down (if set) and starts a take. Starting keeps
+    /// the take being reviewed.
+    func primaryAction(countdown length: CountdownLength) async {
+        if isRecording {
+            await stopRecording()
+        } else if countdown.isCounting {
+            countdown.cancel()
+        } else {
+            reviewing = nil
+            guard await countdown.run(length) else { return }
+            // A firmer tap as the take starts, after the countdown's ticks.
+            if length != .off { Haptics.impact(.heavy) }
+            await startRecording()
+        }
+    }
+
+    /// The take stays; back to the camera.
+    func keep() {
+        reviewing = nil
+    }
+
+    /// Deletes the take just recorded and records it again.
+    func retake(countdown length: CountdownLength) async {
+        guard let take = reviewing else { return }
+        library.delete(take)
+        reviewing = nil
+        await primaryAction(countdown: length)
     }
 
     func startRecording() async {
@@ -296,7 +327,10 @@ final class FilmingModel {
         recordingStartedAt = nil
         switch result {
         case .success(let url):
-            Task { await save(movieAt: url, source: .recorded) }
+            Task {
+                // Waits on screen for Keep, Check or Retake.
+                reviewing = await save(movieAt: url, source: .recorded)
+            }
         case .failure:
             Haptics.error()
             errorMessage = "That take didn't save. Check that your iPhone has free space, then try again."
@@ -304,15 +338,18 @@ final class FilmingModel {
     }
 
     /// Saves a recorded or imported movie as a take for this room.
-    func save(movieAt url: URL, source: FilmingTake.Source) async {
+    @discardableResult
+    func save(movieAt url: URL, source: FilmingTake.Source) async -> FilmingTake? {
         do {
             let duration = try await Self.duration(of: url)
-            lastSavedTake = try library.add(movieAt: url, to: roomID, duration: duration, source: source)
+            let take = try library.add(movieAt: url, to: roomID, duration: duration, source: source)
             Haptics.success()
+            return take
         } catch {
             try? FileManager.default.removeItem(at: url)
             Haptics.error()
             errorMessage = "That take couldn't be saved. Try again."
+            return nil
         }
     }
 

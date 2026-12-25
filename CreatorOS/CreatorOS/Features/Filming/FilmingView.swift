@@ -9,24 +9,38 @@
 //  system supports them) start and stop a take. Each take is saved to the
 //  room with its length. Opened by the Director's "Start Filming".
 //
+//  An optional countdown (off, 3 or 10 seconds) runs before each take.
+//  After a take, a bar over the camera offers Keep, Check (Take Check in a
+//  sheet, without closing the camera) or Retake.
+//
 
 import SwiftUI
 import UIKit
 
 struct FilmingView: View {
     let script: Script?
+    let library: TakeLibrary
+    let onSendCheck: ((NewContribution) async throws -> Void)?
 
     @State private var model: FilmingModel
     @AppStorage("filming.showsGrid") private var showsGrid = true
     @AppStorage("filming.showsScript") private var showsScript = true
-    @State private var savedNotice: FilmingTake?
+    @AppStorage(CountdownLength.storageKey) private var countdown = CountdownLength.three
+    @State private var checking: FilmingTake?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(roomID: VideoRoom.ID, script: Script?, library: TakeLibrary) {
+    init(
+        roomID: VideoRoom.ID,
+        script: Script?,
+        library: TakeLibrary,
+        onSendCheck: ((NewContribution) async throws -> Void)? = nil
+    ) {
         self.script = script
+        self.library = library
+        self.onSendCheck = onSendCheck
         _model = State(initialValue: FilmingModel(roomID: roomID, library: library))
     }
 
@@ -68,8 +82,14 @@ struct FilmingView: View {
                 Task { await model.stopRecording() }
             }
         }
-        .onChange(of: model.lastSavedTake) { _, take in
-            showSavedNotice(take)
+        .sheet(item: $checking) { take in
+            TakeCheckView(
+                take: take,
+                takeNumber: number(of: take),
+                script: script,
+                library: library,
+                onSend: onSendCheck
+            )
         }
         .alert("Filming", isPresented: errorBinding) {
             Button("OK", role: .cancel) {}
@@ -96,34 +116,57 @@ struct FilmingView: View {
                         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.lg))
                         .padding(.horizontal, Theme.Space.sm)
                 }
-                FilmingTopBar(
-                    isRecording: model.isRecording,
-                    startedAt: model.recordingStartedAt,
-                    takeNumber: model.takes.count + 1,
-                    hasScript: readableScript != nil,
-                    showsGrid: $showsGrid,
-                    showsScript: $showsScript,
-                    onClose: { dismiss() }
-                )
-                .padding(.horizontal, Theme.Space.base)
-                Spacer()
-                if let savedNotice {
-                    SavedNotice(take: savedNotice, number: model.takes.count)
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
-                } else if let hint = model.hint, !model.isRecording {
-                    SharpnessHintCard(hint: hint)
+                // One container, so neighbouring glass blends and the
+                // controls read as one instrument over the picture.
+                StudioGlassContainer {
+                    VStack(spacing: Theme.Space.md) {
+                        FilmingTopBar(
+                            isRecording: model.isRecording,
+                            startedAt: model.recordingStartedAt,
+                            takeNumber: model.takes.count + 1,
+                            hasScript: readableScript != nil,
+                            countdown: $countdown,
+                            showsGrid: $showsGrid,
+                            showsScript: $showsScript,
+                            onClose: { dismiss() }
+                        )
                         .padding(.horizontal, Theme.Space.base)
-                        .transition(.opacity)
+                        Spacer()
+                        if let remaining = model.countdown.remaining {
+                            CountdownNumber(remaining: remaining)
+                                .transition(.opacity)
+                            Spacer()
+                        }
+                        if let take = model.reviewing, !model.isRecording, !model.countdown.isCounting {
+                            TakeReviewBar(
+                                take: take,
+                                number: number(of: take),
+                                onKeep: { model.keep() },
+                                onCheck: { checking = take },
+                                onRetake: { Task { await model.retake(countdown: countdown) } }
+                            )
+                            .padding(.horizontal, Theme.Space.base)
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                        } else if let hint = model.hint, !model.isRecording, !model.countdown.isCounting {
+                            SharpnessHintCard(hint: hint)
+                                .padding(.horizontal, Theme.Space.base)
+                                .transition(.opacity)
+                        }
+                        FilmingBottomBar(model: model, countdown: countdown)
+                            .padding(.horizontal, Theme.Space.lg)
+                            .padding(.bottom, Theme.Space.base)
+                    }
                 }
-                FilmingBottomBar(model: model)
-                    .padding(.horizontal, Theme.Space.lg)
-                    .padding(.bottom, Theme.Space.base)
+                // Camera controls are a fixed size, like the Camera app's;
+                // past this, a long press shows the Large Content Viewer.
+                .dynamicTypeSize(...Theme.Filming.largestControlText)
             }
             .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.hint)
-            .animation(reduceMotion ? nil : Theme.Motion.premiumOut, value: savedNotice)
+            .animation(reduceMotion ? nil : Theme.Motion.premiumOut, value: model.reviewing)
+            .animation(reduceMotion ? nil : Theme.Motion.snappy, value: model.countdown.remaining)
         }
-        .recordsOnCaptureButtons(isEnabled: model.phase == .ready) {
-            Task { await model.toggleRecording() }
+        .recordsOnCaptureButtons(isEnabled: model.phase == .ready && checking == nil) {
+            Task { await model.primaryAction(countdown: countdown) }
         }
     }
 
@@ -171,13 +214,9 @@ struct FilmingView: View {
 
     // MARK: Helpers
 
-    private func showSavedNotice(_ take: FilmingTake?) {
-        guard let take else { return }
-        savedNotice = take
-        Task {
-            try? await Task.sleep(for: .seconds(Theme.Filming.savedNoticeSeconds))
-            if savedNotice == take { savedNotice = nil }
-        }
+    /// "Take 3": its place among this room's takes, oldest first.
+    private func number(of take: FilmingTake) -> Int {
+        (model.takes.firstIndex { $0.id == take.id } ?? max(0, model.takes.count - 1)) + 1
     }
 
     private var errorBinding: Binding<Bool> {
@@ -185,23 +224,6 @@ struct FilmingView: View {
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
         )
-    }
-}
-
-/// "Take 3 saved · 2:14"
-private struct SavedNotice: View {
-    let take: FilmingTake
-    let number: Int
-
-    var body: some View {
-        Label("Take \(number) saved · \(FilmingModel.formatted(duration: take.duration))", systemImage: "checkmark.circle.fill")
-            .font(Theme.Font.body.weight(.medium))
-            .foregroundStyle(Theme.Palette.text)
-            .padding(.horizontal, Theme.Space.base)
-            .padding(.vertical, Theme.Space.sm)
-            .background(Capsule().fill(Theme.Palette.surface))
-            .overlay(Capsule().strokeBorder(Theme.Palette.border))
-            .accessibilityAddTraits(.updatesFrequently)
     }
 }
 

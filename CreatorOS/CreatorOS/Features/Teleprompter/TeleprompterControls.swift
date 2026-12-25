@@ -2,58 +2,82 @@
 //  TeleprompterControls.swift
 //  CreatorOS
 //
-//  Close and mirror at the top; play/pause, restart, text size and speed at
-//  the bottom. The controls dim while the script scrolls so they don't
-//  pull the eye from the text.
+//  Close and mirror at the top; play/pause, restart, text size, speed and
+//  the time left at the bottom. While reading they fold away to one small
+//  pause button so nothing pulls the eye from the text; a tap on the text
+//  brings them back. Liquid Glass (DESIGN.md rule 5: the teleprompter
+//  controls are one of its four places), solid under Reduce Transparency.
 //
 
 import SwiftUI
 
 struct TeleprompterControls: View {
     let isPlaying: Bool
+    /// False while reading: only the small pause button shows.
+    let isExpanded: Bool
     @Binding var speed: Double
     @Binding var fontSize: Double
     @Binding var isMirrored: Bool
     let canPlay: Bool
+    /// Seconds to the end at the current speed, for any moment.
+    let remaining: (Date) -> TimeInterval
     let onPlayPause: () -> Void
     let onRestart: () -> Void
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    /// Dimmed controls fall to about 2.9:1 contrast, so they stay at full
-    /// strength for anyone who asked for less transparency or more contrast.
-    private var dimsWhilePlaying: Bool {
-        isPlaying && !reduceTransparency && contrast != .increased
-    }
 
     var body: some View {
-        VStack {
-            topBar
-            Spacer()
-            bottomPanel
+        StudioGlassContainer(spacing: Theme.Space.base) {
+            ZStack(alignment: .bottomTrailing) {
+                if isExpanded {
+                    VStack {
+                        topBar
+                        Spacer()
+                        bottomPanel
+                    }
+                    .transition(.opacity)
+                } else {
+                    collapsedPause
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8, anchor: .bottomTrailing)))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .padding(Theme.Space.base)
         }
-        .padding(Theme.Space.base)
-        .opacity(dimsWhilePlaying ? Theme.Teleprompter.playingControlsOpacity : 1)
-        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: isPlaying)
+        .animation(reduceMotion ? nil : Theme.Motion.premiumOut, value: isExpanded)
+        // Fixed-size glass controls; past this, the Large Content Viewer.
+        .dynamicTypeSize(...Theme.Filming.largestControlText)
     }
+
+    // MARK: Collapsed
+
+    private var collapsedPause: some View {
+        Button(action: onPlayPause) {
+            Image(systemName: "pause.fill")
+                .font(Theme.Font.h3)
+                .foregroundStyle(Theme.Palette.text)
+                .frame(width: Theme.Teleprompter.collapsedButton, height: Theme.Teleprompter.collapsedButton)
+                .contentShape(Circle())
+                .studioGlass(.regular, in: Circle(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer { Label("Pause", systemImage: "pause.fill") }
+        .accessibilityLabel("Pause")
+        .accessibilityHint("Tap the text to show all the controls")
+    }
+
+    // MARK: Expanded
 
     private var topBar: some View {
         HStack {
-            iconButton("xmark", label: "Close teleprompter", action: onClose)
+            glassIcon("xmark", label: "Close teleprompter", action: onClose)
             Spacer()
-            Button {
-                isMirrored.toggle()
-            } label: {
-                Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                    .font(Theme.Font.h3)
-                    .foregroundStyle(isMirrored ? Theme.Palette.accent : Theme.Palette.text)
-                    .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
-            }
-            .accessibilityLabel("Mirror text")
-            .accessibilityAddTraits(isMirrored ? .isSelected : [])
+            glassIcon(
+                "arrow.left.and.right.righttriangle.left.righttriangle.right",
+                label: "Mirror text",
+                isOn: isMirrored
+            ) { isMirrored.toggle() }
             .accessibilityHint("Flips the text for use with a teleprompter mirror")
         }
     }
@@ -77,8 +101,12 @@ struct TeleprompterControls: View {
                 Color.clear.frame(width: Theme.Size.minTapTarget, height: Theme.Size.minTapTarget)
             }
             speedSlider
+            if canPlay {
+                TimeLeft(remaining: remaining)
+            }
         }
-        .cardSurface()
+        .padding(Theme.Space.base)
+        .studioGlass(.regular, in: RoundedRectangle(cornerRadius: Theme.Radius.xxl))
     }
 
     private var playButton: some View {
@@ -124,20 +152,77 @@ struct TeleprompterControls: View {
                 .foregroundStyle(Theme.Palette.text)
                 .frame(minWidth: Theme.Size.minTapTarget, minHeight: Theme.Size.minTapTarget)
         }
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
         .accessibilityLabel(label)
+    }
+
+    private func glassIcon(
+        _ systemImage: String, label: String, isOn: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(Theme.Font.h3)
+                .foregroundStyle(isOn ? Theme.Palette.accent : Theme.Palette.text)
+                .frame(width: Theme.Teleprompter.collapsedButton, height: Theme.Teleprompter.collapsedButton)
+                .contentShape(Circle())
+                .studioGlass(.regular, in: Circle(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
-#Preview {
+/// "About 1:20 left at this speed". Ticks once a second while reading.
+private struct TimeLeft: View {
+    let remaining: (Date) -> TimeInterval
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let label = TeleprompterModel.remainingLabel(remaining(context.date))
+            Label(label, systemImage: "clock")
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(label + ". An estimate.")
+        }
+    }
+}
+
+#Preview("Expanded") {
     @Previewable @State var speed = Theme.Teleprompter.defaultSpeed
     @Previewable @State var fontSize = Theme.Teleprompter.defaultFontSize
     @Previewable @State var mirrored = false
     TeleprompterControls(
         isPlaying: false,
+        isExpanded: true,
         speed: $speed,
         fontSize: $fontSize,
         isMirrored: $mirrored,
         canPlay: true,
+        remaining: { _ in 83 },
+        onPlayPause: {},
+        onRestart: {},
+        onClose: {}
+    )
+    .background(Theme.Palette.background)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Reading: collapsed") {
+    @Previewable @State var speed = Theme.Teleprompter.defaultSpeed
+    @Previewable @State var fontSize = Theme.Teleprompter.defaultFontSize
+    @Previewable @State var mirrored = false
+    TeleprompterControls(
+        isPlaying: true,
+        isExpanded: false,
+        speed: $speed,
+        fontSize: $fontSize,
+        isMirrored: $mirrored,
+        canPlay: true,
+        remaining: { _ in 83 },
         onPlayPause: {},
         onRestart: {},
         onClose: {}

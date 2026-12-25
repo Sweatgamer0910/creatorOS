@@ -2,9 +2,16 @@
 //  FilmingControls.swift
 //  CreatorOS
 //
-//  The pieces around the picture: the top bar (close, timer, grid and
-//  script toggles), the bottom bar (microphone with its level, the record
-//  button, the camera switch), and the sharpness hint.
+//  The pieces around the picture: the top bar (close, timer, countdown,
+//  grid and script toggles), the bottom bar (microphone with its level, the
+//  record button, the camera switch), the countdown's number, the bar that
+//  follows a take (Keep, Check, Retake), and the sharpness hint.
+//
+//  Every control is clear Liquid Glass (DESIGN.md rule 5: the camera is
+//  one of the four places glass is allowed), with a dimming layer so it
+//  reads over a bright picture, all in one GlassEffectContainer
+//  (FilmingView). Sized for arm's length: 60 pt controls, an 88 pt record
+//  button. Under Reduce Transparency they're solid.
 //
 
 import AVFoundation
@@ -17,6 +24,7 @@ struct FilmingTopBar: View {
     let startedAt: Date?
     let takeNumber: Int
     let hasScript: Bool
+    @Binding var countdown: CountdownLength
     @Binding var showsGrid: Bool
     @Binding var showsScript: Bool
     let onClose: () -> Void
@@ -25,16 +33,15 @@ struct FilmingTopBar: View {
         HStack(spacing: Theme.Space.sm) {
             FilmingIconButton(systemImage: "xmark", label: "Close Filming", action: onClose)
                 .disabled(isRecording)
-            Spacer()
+            Spacer(minLength: 0)
             if let startedAt {
                 RecordingTimer(startedAt: startedAt)
             } else {
-                Text("Take \(takeNumber)")
-                    .font(Theme.Font.mono)
-                    .foregroundStyle(Theme.Palette.text)
-                    .accessibilityLabel("Next take: \(takeNumber)")
+                TakeNumber(number: takeNumber)
             }
-            Spacer()
+            Spacer(minLength: 0)
+            CountdownButton(length: $countdown)
+                .disabled(isRecording)
             FilmingIconButton(
                 systemImage: "grid", label: "Framing grid", isOn: showsGrid
             ) { showsGrid.toggle() }
@@ -43,6 +50,24 @@ struct FilmingTopBar: View {
             ) { showsScript.toggle() }
             .disabled(!hasScript)
         }
+    }
+}
+
+/// "Take 3", on a dark backdrop (text, so not glass).
+private struct TakeNumber: View {
+    let number: Int
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        Text("Take \(number)")
+            .font(Theme.Font.mono.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(Theme.Palette.text)
+            .padding(.horizontal, Theme.Space.sm)
+            .padding(.vertical, Theme.Space.xs)
+            .background(Capsule().fill(Theme.Filming.backdrop(reduceTransparency: reduceTransparency)))
+            .accessibilityLabel("Next take: \(number)")
     }
 }
 
@@ -56,6 +81,8 @@ private struct RecordingTimer: View {
             let elapsed = max(0, context.date.timeIntervalSince(startedAt))
             Label(FilmingModel.formatted(duration: elapsed), systemImage: "record.circle")
                 .font(Theme.Font.mono.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(Theme.Palette.danger)
                 .padding(.horizontal, Theme.Space.sm)
                 .padding(.vertical, Theme.Space.xs)
@@ -65,22 +92,53 @@ private struct RecordingTimer: View {
     }
 }
 
+/// Off → 3 → 10: one tap each, the setting shown on the button.
+private struct CountdownButton: View {
+    @Binding var length: CountdownLength
+
+    var body: some View {
+        Button {
+            length = length.next
+            Haptics.selection()
+        } label: {
+            Group {
+                if length == .off {
+                    Image(systemName: "timer")
+                        .font(Theme.Font.h2)
+                } else {
+                    Text(length.shortLabel)
+                        .font(Theme.Font.h3.monospacedDigit().weight(.semibold))
+                }
+            }
+            .foregroundStyle(length == .off ? Theme.Palette.text : Theme.Palette.accent)
+            .frame(width: Theme.Filming.control, height: Theme.Filming.control)
+            .contentShape(Circle())
+            .studioGlass(.clear, in: Circle(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer { Label(length.accessibilityLabel, systemImage: "timer") }
+        .accessibilityLabel(length.accessibilityLabel)
+        .accessibilityHint("Changes the countdown before a take: off, 3 or 10 seconds")
+    }
+}
+
 // MARK: - Bottom bar
 
 struct FilmingBottomBar: View {
     let model: FilmingModel
+    let countdown: CountdownLength
 
     var body: some View {
         HStack(alignment: .center) {
             MicrophoneMenu(model: model)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            RecordButton(isRecording: model.isRecording) {
-                Task { await model.toggleRecording() }
+            RecordButton(isRecording: model.isRecording, isCounting: model.countdown.isCounting) {
+                Task { await model.primaryAction(countdown: countdown) }
             }
             FilmingIconButton(systemImage: "arrow.triangle.2.circlepath.camera", label: switchLabel) {
                 Task { await model.switchCamera() }
             }
-            .disabled(model.isRecording || model.isSwitchingCamera)
+            .disabled(model.isRecording || model.isSwitchingCamera || model.countdown.isCounting)
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -93,6 +151,7 @@ struct FilmingBottomBar: View {
 /// The one primary action on this screen: start or stop the take.
 private struct RecordButton: View {
     let isRecording: Bool
+    let isCounting: Bool
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -102,7 +161,6 @@ private struct RecordButton: View {
             ZStack {
                 Circle()
                     .strokeBorder(Theme.Palette.text, lineWidth: Theme.Filming.recordRing)
-                    .frame(width: Theme.Filming.recordButton, height: Theme.Filming.recordButton)
                 RoundedRectangle(cornerRadius: isRecording ? Theme.Radius.sm : Theme.Filming.recordDotStopped / 2)
                     .fill(Theme.Palette.danger)
                     .frame(
@@ -110,12 +168,19 @@ private struct RecordButton: View {
                         height: isRecording ? Theme.Filming.recordDotRecording : Theme.Filming.recordDotStopped
                     )
             }
+            .frame(width: Theme.Filming.recordButton, height: Theme.Filming.recordButton)
+            .studioGlass(.clear, in: Circle(), interactive: true)
             // The shape change says "recording" without words.
             .animation(reduceMotion ? nil : Theme.Motion.snappy, value: isRecording)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isRecording ? "Stop recording" : "Start recording")
+        .accessibilityLabel(label)
         .accessibilityHint("The volume buttons do the same")
+    }
+
+    private var label: String {
+        if isRecording { return "Stop recording" }
+        return isCounting ? "Cancel countdown" : "Start recording"
     }
 }
 
@@ -142,17 +207,15 @@ private struct MicrophoneMenu: View {
                 Text("Bluetooth mics record at call quality. A wired or USB-C mic sounds better.")
             }
         } label: {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Label(
-                    model.selectedMicrophone?.name ?? "Microphone",
-                    systemImage: model.selectedMicrophone?.kind.systemImage ?? "mic"
-                )
-                .font(Theme.Font.caption.weight(.medium))
-                .foregroundStyle(Theme.Palette.text)
-                .lineLimit(1)
+            VStack(spacing: Theme.Space.xs) {
+                Image(systemName: model.selectedMicrophone?.kind.systemImage ?? "mic")
+                    .font(Theme.Font.h3)
+                    .foregroundStyle(Theme.Palette.text)
                 LevelMeter(level: model.level)
             }
-            .frame(minHeight: Theme.Size.minTapTarget)
+            .frame(width: Theme.Filming.control, height: Theme.Filming.control)
+            .contentShape(Circle())
+            .studioGlass(.clear, in: Circle(), interactive: true)
         }
         .accessibilityLabel("Microphone: \(model.selectedMicrophone?.name ?? "default")")
         .accessibilityValue("Level \(Int(model.level * 100)) percent")
@@ -174,6 +237,89 @@ struct LevelMeter: View {
                     .frame(width: Theme.Filming.meterWidth * level, height: Theme.Filming.meterHeight)
             }
             .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Countdown
+
+/// The seconds left, large in the middle of the picture. Tap record (or a
+/// volume button) to cancel.
+struct CountdownNumber: View {
+    let remaining: Int
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        Text("\(remaining)")
+            .font(.system(size: Theme.Filming.countdownSize * 0.55, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(Theme.Palette.text)
+            .contentTransition(.numericText(countsDown: true))
+            .frame(width: Theme.Filming.countdownSize, height: Theme.Filming.countdownSize)
+            .background(Circle().fill(Theme.Filming.backdrop(reduceTransparency: reduceTransparency)))
+            .accessibilityLabel("Recording in \(remaining)")
+            .onChange(of: remaining, initial: true) { _, value in
+                AccessibilityNotification.Announcement("\(value)").post()
+            }
+    }
+}
+
+// MARK: - After a take
+
+/// "Take 3 · 2:14" with Keep, Check and Retake, right over the camera.
+/// Retake deletes the take, so it asks first.
+struct TakeReviewBar: View {
+    let take: FilmingTake
+    let number: Int
+    let onKeep: () -> Void
+    let onCheck: () -> Void
+    let onRetake: () -> Void
+
+    @State private var isConfirmingRetake = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        VStack(spacing: Theme.Space.sm) {
+            Label("Take \(number) saved · \(FilmingModel.formatted(duration: take.duration))", systemImage: "checkmark.circle.fill")
+                .font(Theme.Font.body.weight(.medium))
+                .foregroundStyle(Theme.Palette.text)
+                .padding(.horizontal, Theme.Space.md)
+                .padding(.vertical, Theme.Space.xs)
+                .background(Capsule().fill(Theme.Filming.backdrop(reduceTransparency: reduceTransparency)))
+            HStack(spacing: Theme.Space.sm) {
+                ReviewButton(title: "Keep", systemImage: "checkmark", action: onKeep)
+                ReviewButton(title: "Check", systemImage: "text.badge.checkmark", action: onCheck)
+                ReviewButton(title: "Retake", systemImage: "arrow.counterclockwise") {
+                    isConfirmingRetake = true
+                }
+                .confirmationDialog("Delete take \(number) and record again?", isPresented: $isConfirmingRetake, titleVisibility: .visible) {
+                    Button("Delete and Retake", role: .destructive, action: onRetake)
+                } message: {
+                    Text("This take is removed from this iPhone.")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+private struct ReviewButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(Theme.Font.bodyLarge.weight(.semibold))
+                .foregroundStyle(Theme.Palette.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: Theme.Filming.control)
+                .contentShape(Capsule())
+                .studioGlass(.clear, in: Capsule(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: systemImage) }
     }
 }
 
@@ -211,39 +357,70 @@ struct SharpnessHintCard: View {
 
 // MARK: - Shared
 
-/// A round icon button that reads over any picture.
+/// A round glass icon button that reads over any picture.
 struct FilmingIconButton: View {
     let systemImage: String
     let label: String
     var isOn: Bool?
     let action: () -> Void
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(Theme.Font.h3)
+                .font(Theme.Font.h2)
                 .foregroundStyle(isOn == true ? Theme.Palette.accent : Theme.Palette.text)
-                .frame(width: Theme.Size.minTapTarget, height: Theme.Size.minTapTarget)
-                .background(Circle().fill(Theme.Filming.backdrop(reduceTransparency: reduceTransparency)))
+                .frame(width: Theme.Filming.control, height: Theme.Filming.control)
+                .contentShape(Circle())
+                .studioGlass(.clear, in: Circle(), interactive: true)
         }
+        .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn == true ? .isSelected : [])
     }
 }
 
-#Preview("Controls") {
-    @Previewable @State var grid = true
-    @Previewable @State var script = true
-    VStack(spacing: Theme.Space.xl) {
-        FilmingTopBar(
-            isRecording: false, startedAt: nil, takeNumber: 3, hasScript: true,
-            showsGrid: $grid, showsScript: $script, onClose: {}
-        )
-        SharpnessHintCard(hint: .soft)
-        FilmingBottomBar(model: FilmingModel(roomID: "r1", library: .device))
+// MARK: - Previews
+
+/// Every control over a bright, busy picture: the hardest case for glass.
+private struct FilmingControlsPreview: View {
+    @State private var grid = true
+    @State private var script = true
+    @State private var countdown = CountdownLength.three
+
+    var body: some View {
+        StudioGlassContainer {
+            VStack(spacing: Theme.Space.lg) {
+                FilmingTopBar(
+                    isRecording: false, startedAt: nil, takeNumber: 3, hasScript: true,
+                    countdown: $countdown, showsGrid: $grid, showsScript: $script, onClose: {}
+                )
+                CountdownNumber(remaining: 3)
+                Spacer()
+                TakeReviewBar(take: SampleData.takes[0], number: 2, onKeep: {}, onCheck: {}, onRetake: {})
+                FilmingBottomBar(model: FilmingModel(roomID: "r1", library: .device), countdown: countdown)
+            }
+            .padding(Theme.Space.base)
+        }
+        .dynamicTypeSize(...Theme.Filming.largestControlText)
+        .background {
+            // Daylight through a window: white, sky and skin tones.
+            LinearGradient(
+                colors: [.white, Color(red: 0.75, green: 0.88, blue: 1), Color(red: 0.98, green: 0.85, blue: 0.7)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        }
     }
-    .padding(Theme.Space.base)
-    .background(Theme.Palette.surfaceRaised)
-    .preferredColorScheme(.dark)
+}
+
+#Preview("Controls, bright picture") {
+    FilmingControlsPreview()
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Controls, Reduce Transparency") {
+    FilmingControlsPreview()
+        .environment(\.studioSolidGlass, true)
+        .preferredColorScheme(.dark)
 }

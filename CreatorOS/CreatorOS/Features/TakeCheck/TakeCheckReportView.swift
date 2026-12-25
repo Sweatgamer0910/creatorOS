@@ -3,8 +3,10 @@
 //  CreatorOS
 //
 //  The result of a Take Check: a labeled summary, then one card per script
-//  section with its pace, skipped lines, ad-libs and long pauses. Every
-//  time is a button that plays the take from there. Each section can be
+//  section with its pace and its findings, one line each with the same
+//  shape as its mark on the timeline (a triangle for a skipped line, a
+//  circle for an ad-lib, a square for a pause). Every time is a button
+//  that plays the take from there. Each section can be
 //  marked as this take's best, and the summary can go to the room.
 //
 
@@ -150,29 +152,19 @@ private struct TakeSectionCard: View {
         }
     }
 
+    /// One line per finding, in the order they happen, each with its
+    /// timeline shape so the list and the timeline match.
     @ViewBuilder
     private var findings: some View {
-        if !result.skipped.isEmpty {
-            FindingList(title: "Skipped") {
-                ForEach(result.skipped) { line in
-                    FindingRow(text: "\u{201C}\(line.text)\u{201D}", seconds: line.at, onSeek: onSeek)
+        let marks = TakeTimeline.marks(in: result)
+        let untimed = result.isInTake ? result.skipped.filter { $0.at == nil } : []
+        if !marks.isEmpty || !untimed.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(marks) { mark in
+                    FindingRow(kind: mark.kind, text: mark.text, seconds: mark.time, onSeek: onSeek)
                 }
-            }
-        }
-        if !result.added.isEmpty {
-            FindingList(title: "Added") {
-                ForEach(result.added) { line in
-                    FindingRow(text: "\u{201C}\(line.text)\u{201D}", seconds: line.start, isItalic: true, onSeek: onSeek)
-                }
-            }
-        }
-        if !result.pauses.isEmpty {
-            FindingList(title: "Long pauses") {
-                ForEach(result.pauses) { pause in
-                    FindingRow(
-                        text: "\(TakeCheckSummary.seconds(pause.duration)) of silence",
-                        seconds: pause.start, onSeek: onSeek
-                    )
+                ForEach(untimed) { line in
+                    FindingRow(kind: .skipped, text: "\u{201C}\(line.text)\u{201D}", seconds: nil, onSeek: onSeek)
                 }
             }
         }
@@ -189,37 +181,29 @@ private struct TakeSectionCard: View {
     }
 }
 
-private struct FindingList<Rows: View>: View {
-    let title: String
-    @ViewBuilder let rows: Rows
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(title)
-                .font(Theme.Font.caption.weight(.semibold))
-                .foregroundStyle(Theme.Palette.textMuted)
-            rows
-        }
-    }
-}
-
+/// "▲ “It plugs straight into USB-C.”  0:42", on one line.
 private struct FindingRow: View {
+    let kind: TakeTimeline.Kind
     let text: String
     let seconds: TimeInterval?
-    var isItalic = false
     let onSeek: (TimeInterval) -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+        HStack(spacing: Theme.Space.sm) {
+            TakeMarkSymbol(kind: kind)
             Text(text)
-                .font(isItalic ? Theme.Font.body.italic() : Theme.Font.body)
+                .font(kind == .added ? Theme.Font.body.italic() : Theme.Font.body)
                 .foregroundStyle(Theme.Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("\(kind.title): \(text)")
             if let seconds {
                 TimestampButton(seconds: seconds, onSeek: onSeek)
             }
         }
+        .frame(minHeight: Theme.Size.minTapTarget)
+        .accessibilityElement(children: .contain)
     }
 }
 

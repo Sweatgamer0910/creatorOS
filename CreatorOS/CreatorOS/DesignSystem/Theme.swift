@@ -161,8 +161,13 @@ enum Theme {
         static let defaultSpeed: Double = 60
         /// Where the reading line sits, as a fraction of the screen height.
         static let readingLine: Double = 0.3
-        /// Opacity of the controls while the script is scrolling.
-        static let playingControlsOpacity: Double = 0.35
+        /// How long the text takes to ease to a stop after Pause.
+        static let easeToStop: Double = 0.6
+        /// Controls brought back by a tap while reading fold away again
+        /// after this long.
+        static let controlsHideDelay: Duration = .seconds(4)
+        /// The small pause button left while reading.
+        static let collapsedButton: CGFloat = 52
     }
 
     // MARK: Filming
@@ -188,16 +193,29 @@ enum Theme {
         /// Opacity of the rule-of-thirds lines.
         static let gridOpacity: Double = 0.35
         static let gridLineWidth: CGFloat = 0.5
-        /// The record button and its ring.
-        static let recordButton: CGFloat = 76
-        static let recordRing: CGFloat = 4
-        static let recordDotStopped: CGFloat = 60
-        static let recordDotRecording: CGFloat = 30
+        /// The record button and its ring, big enough to hit at arm's
+        /// length with the phone on a stand.
+        static let recordButton: CGFloat = 88
+        static let recordRing: CGFloat = 5
+        static let recordDotStopped: CGFloat = 70
+        static let recordDotRecording: CGFloat = 34
+        /// Every other control over the camera (well above 44 pt, for arm's
+        /// length).
+        static let control: CGFloat = 60
+        /// How close glass controls sit before they start to blend.
+        static let glassSpacing: CGFloat = 12
+        /// The dark layer under clear glass, so white symbols stay readable
+        /// over a bright picture (Apple's guidance for `.clear`).
+        static let clearGlassDim: Double = 0.5
+        /// The countdown's number over the picture.
+        static let countdownSize: CGFloat = 160
+        /// Camera and teleprompter controls are a fixed size, so their
+        /// text stops growing here; the Large Content Viewer takes over.
+        static let largestControlText: DynamicTypeSize = .xxxLarge
         /// The microphone level meter.
-        static let meterWidth: CGFloat = 56
+        static let meterWidth: CGFloat = 32
         static let meterHeight: CGFloat = 4
         /// How long "Take saved" stays up.
-        static let savedNoticeSeconds: Double = 2.5
     }
 
     // MARK: Filming buffer (Home: videos ready to film against a target)
@@ -232,6 +250,17 @@ enum Theme {
         /// A timestamp plays from this many seconds before the moment, so
         /// the creator hears the run-up.
         static let seekLeadIn: Double = 1
+        /// The timeline under the player.
+        static let timelineHeight: CGFloat = 44
+        static let timelineTrack: CGFloat = 4
+        static let markSize: CGFloat = 12
+        static let playheadWidth: CGFloat = 2
+        /// A tap within this many points of a mark goes to the mark.
+        static let markHitSlop: CGFloat = 16
+        /// Marks: shape and color both say what they are.
+        static let skippedColor = Palette.danger
+        static let addedColor = Palette.Team.researcher
+        static let pauseColor = Palette.Team.producer
     }
 
     // MARK: Type (design-tokens.ts `typeScale`, SF Pro like the site)

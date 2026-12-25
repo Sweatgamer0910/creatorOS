@@ -46,10 +46,19 @@ private struct StudioGlass<S: InsettableShape>: ViewModifier {
     let interactive: Bool
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.studioSolidGlass) private var forcesSolid
 
     func body(content: Content) -> some View {
-        if #available(iOS 26, *), !reduceTransparency {
-            content.glassEffect(glass, in: shape)
+        if #available(iOS 26, *), !reduceTransparency, !forcesSolid {
+            if style == .clear {
+                // Clear glass needs a dimming layer beneath it so content
+                // stays legible over a bright picture.
+                content
+                    .glassEffect(glass, in: shape)
+                    .background(shape.fill(Color.black.opacity(Theme.Filming.clearGlassDim)))
+            } else {
+                content.glassEffect(glass, in: shape)
+            }
         } else {
             content
                 .background(shape.fill(Theme.Palette.surfaceRaised))
@@ -62,6 +71,28 @@ private struct StudioGlass<S: InsettableShape>: ViewModifier {
         let base: Glass = style == .clear ? .clear : .regular
         return base.interactive(interactive)
     }
+}
+
+/// Neighboring glass controls, rendered together so they can blend and
+/// morph (`GlassEffectContainer` on iOS 26; a plain stack before).
+struct StudioGlassContainer<Content: View>: View {
+    var spacing: CGFloat = Theme.Filming.glassSpacing
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Shows every `studioGlass` as its solid Reduce Transparency fallback.
+    /// The system setting can't be set from a preview; this lets previews
+    /// and tests look at that state.
+    @Entry var studioSolidGlass = false
 }
 
 // MARK: - Sheets

@@ -3,7 +3,9 @@
 //  CreatorOS
 //
 //  A full-screen, auto-scrolling read of the whole script. Tap the text to
-//  play or pause, drag it to move back or forward. Speed, text size and
+//  play; while reading the controls fold to one pause button, and a tap on
+//  the text brings them back for a few seconds. Drag the text to move back
+//  or forward. Pause eases the text to a stop. Speed, text size and
 //  mirroring are remembered between sessions. The screen stays awake while
 //  it's playing.
 //
@@ -21,7 +23,18 @@ struct TeleprompterView: View {
     @State private var model = TeleprompterModel()
     @State private var contentHeight: Double = 0
     @State private var lastDragHeight: Double = 0
+    /// While reading, the controls are folded unless a tap brought them back.
+    @State private var isShowingControls = false
+    @State private var hideTask: Task<Void, Never>?
+    @State private var settleTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    /// VoiceOver users keep every control: nothing hides on a timer.
+    private var isExpanded: Bool {
+        !model.isPlaying || isShowingControls || voiceOver
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -48,10 +61,18 @@ struct TeleprompterView: View {
 
                 TeleprompterControls(
                     isPlaying: model.isPlaying,
+                    isExpanded: isExpanded,
                     speed: speedBinding,
                     fontSize: $fontSize,
                     isMirrored: $isMirrored,
                     canPlay: !script.readableSections.isEmpty,
+                    remaining: { date in
+                        TeleprompterModel.remaining(
+                            offset: model.offset(at: date, speed: speed),
+                            contentHeight: contentHeight,
+                            speed: speed
+                        )
+                    },
                     onPlayPause: togglePlayback,
                     onRestart: { model.restart() },
                     onClose: { dismiss() }
@@ -65,13 +86,17 @@ struct TeleprompterView: View {
             // Keep the screen on while reading; give the setting back after.
             UIApplication.shared.isIdleTimerDisabled = isPlaying
         }
+        .onChange(of: speed) { keepControlsWhileAdjusting() }
+        .onChange(of: fontSize) { keepControlsWhileAdjusting() }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
+            hideTask?.cancel()
+            settleTask?.cancel()
         }
     }
 
     private func scrollingText(readingLine: Double) -> some View {
-        TimelineView(.animation(paused: !model.isPlaying)) { context in
+        TimelineView(.animation(paused: !model.isPlaying && !model.isEasing)) { context in
             let offset = min(model.offset(at: context.date, speed: speed), contentHeight)
             TeleprompterText(sections: script.readableSections, fontSize: fontSize)
                 .onGeometryChange(for: Double.self, of: { $0.size.height }) { contentHeight = $0 }
@@ -85,7 +110,7 @@ struct TeleprompterView: View {
         }
         .scaleEffect(x: isMirrored ? -1 : 1)
         .contentShape(Rectangle())
-        .onTapGesture(perform: togglePlayback)
+        .onTapGesture { tappedText() }
         .gesture(scrubGesture)
         .accessibilityAction(named: model.isPlaying ? "Pause" : "Play", togglePlayback)
     }
@@ -114,9 +139,51 @@ struct TeleprompterView: View {
         )
     }
 
+    /// Paused, a tap plays. Reading, it shows the controls, or folds them
+    /// again if they're already out.
+    private func tappedText() {
+        guard model.isPlaying else { return togglePlayback() }
+        if isShowingControls {
+            hideControls()
+        } else {
+            isShowingControls = true
+            scheduleHide()
+        }
+    }
+
+    private func scheduleHide() {
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(for: Theme.Teleprompter.controlsHideDelay)
+            guard !Task.isCancelled else { return }
+            hideControls()
+        }
+    }
+
+    /// Adjusting speed or size while reading restarts the hide timer.
+    private func keepControlsWhileAdjusting() {
+        if model.isPlaying && isShowingControls { scheduleHide() }
+    }
+
+    private func hideControls() {
+        hideTask?.cancel()
+        isShowingControls = false
+    }
+
     private func togglePlayback() {
+        hideControls()
         if model.isPlaying {
-            model.pause(speed: speed, limit: contentHeight)
+            // Coasts to a stop; with Reduce Motion it stops where it is.
+            let ease = reduceMotion ? 0 : Theme.Teleprompter.easeToStop
+            model.pause(speed: speed, limit: contentHeight, easing: ease)
+            settleTask?.cancel()
+            if ease > 0 {
+                settleTask = Task {
+                    try? await Task.sleep(for: .seconds(ease))
+                    guard !Task.isCancelled else { return }
+                    model.settle()
+                }
+            }
         } else {
             // At the end, play starts over rather than doing nothing.
             if contentHeight > 0 && model.offset(at: .now, speed: speed) >= contentHeight {

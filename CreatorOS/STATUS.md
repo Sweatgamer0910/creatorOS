@@ -46,6 +46,12 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 59 is built: the filming screens work at arm's length. The
+  camera's controls are clear glass in one container, with a countdown
+  (off, 3 or 10 seconds) and Keep, Check or Retake after each take, all
+  without leaving the camera. The teleprompter folds to one pause button
+  while reading, eases to a stop, and shows an estimated time left. Take
+  Check has one timeline of shaped marks under the player.
 - Prompt 58 is built: the first minute shows the product. Page one asks
   "What's your next video about?" and saves a real idea whose Stage Track
   draws itself in; page two is sign in or keep going, each saying exactly
@@ -943,6 +949,49 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### The filming screens (prompt 59)
+
+- **Filming:** every control is clear `studioGlass` in one
+  `GlassEffectContainer`, with a dark layer under the glass so white icons
+  read over a bright picture. Controls are 60 pt and the record button
+  88 pt. Text (take number, timer, countdown number) sits on a dark
+  backdrop, never on glass. Under Reduce Transparency the controls are
+  solid. The controls stop growing at XXX Large, like the Camera app, and
+  show the Large Content Viewer on a long press.
+- **Countdown:** off, 3 or 10 seconds (3 by default, remembered), one
+  button that cycles. A medium tap each second and a heavy one as
+  recording starts; VoiceOver announces each number. Pressing record or a
+  volume button during the countdown cancels it.
+- **After a take:** "Take 3 saved · 2:14" with Keep, Check and Retake.
+  Check opens Take Check in a sheet over the camera; it can send its
+  summary to the room when Filming was opened from the room. Retake asks
+  first, deletes that take and starts the countdown again.
+- **Teleprompter:** while reading, the controls fold to one glass pause
+  button; a tap on the text brings them back for 4 seconds (adjusting
+  speed or size keeps them). With VoiceOver on they never hide. Pause
+  eases the text to a stop over 0.6 s (at once with Reduce Motion). The
+  panel shows "About 1:20 left at this speed", rounded to 5 seconds and
+  read as an estimate.
+- **Take Check:** one timeline under the player, with a lane each for
+  skipped lines (triangles), ad-libs (circles) and pauses (squares), a
+  divider where each section starts, and the playhead. Drag to scrub; tap
+  near a mark to play from just before it. VoiceOver swipes up and down
+  between marks. Below, each section's findings are one line each with
+  the same shape, in the order they happen.
+- **Tests:** 16 new (countdown, easing and time left, timeline marks).
+  529 of 529 pass, including every Take Check test.
+- **Needs a real iPhone** (the Simulator has no camera):
+  - Recording, the countdown into a recording, and Keep, Check and
+    Retake on a real take.
+  - The volume buttons and AirPods stem presses (capture buttons).
+  - Feeling the countdown haptics.
+  - Clear glass over a live, moving, bright camera picture.
+  - Take Check transcribing a real take (iOS 26 speech), and the
+    timeline following real playback.
+  - Importing a real video from Photos (code unchanged this prompt).
+  - iOS 17 and 18 (not installed): without glass, the controls use the
+    solid fallback.
 
 ### The first minute (prompt 58)
 
