@@ -214,6 +214,10 @@ struct DueDateRequestTests {
 
         // Overdue comes first, for Home's Next Up and the widget alike.
         #expect(ProducerSchedule.nextVideo(in: pipeline)?.id == card.id)
-        #expect(WidgetSnapshot.nextVideo(in: pipeline)?.dueDate == soonest)
+        let snapshot = WidgetSync.snapshot(
+            pipeline: pipeline, rooms: [], scripts: [], ideas: [], pin: nil, target: 3,
+            takeCount: { _ in 0 }, source: .device
+        )
+        #expect(snapshot.video?.dueDate == soonest)
     }
 }

@@ -129,9 +129,6 @@ enum Theme {
         /// The Health Score ring: diameter and stroke width.
         static let scoreRing: CGFloat = 96
         static let scoreRingStroke: CGFloat = 10
-        /// The smaller ring in the medium home screen widget.
-        static let scoreRingCompact: CGFloat = 64
-        static let scoreRingCompactStroke: CGFloat = 7
         /// The ring in Home's health row.
         static let scoreRingRow: CGFloat = 44
         static let scoreRingRowStroke: CGFloat = 4
@@ -279,7 +276,7 @@ enum Theme {
         static let muted = SwiftUI.Font.system(.caption, design: .default)
         /// Section titles (`SectionHeader`): headline weight, title case.
         static let section = SwiftUI.Font.system(.headline, design: .default)
-        /// The widget's small labels only (`Eyebrow`). Retired from screens.
+        /// Tiny mono labels inside components (stage names, team tags).
         static let eyebrow = SwiftUI.Font.system(.caption2, design: .monospaced).weight(.semibold)
         /// Full monospace: timecodes and script counts only.
         static let mono = SwiftUI.Font.system(.footnote, design: .monospaced)
@@ -348,6 +345,21 @@ enum Theme {
     }
 
     // MARK: Stage Track (Idea → Published, the app's signature)
+
+    // MARK: Widgets
+
+    enum Widget {
+        /// The Stage Track's height in a widget.
+        static let trackHeight: CGFloat = 6
+        /// Tinted, clear and Lock Screen widgets have no color to say which
+        /// stage is current, so the current segment is taller.
+        static let trackCurrentHeight: CGFloat = 10
+        /// Stages still to come, when the widget has no color.
+        static let upcomingOpacity: Double = 0.3
+        /// The Lock Screen track is thinner.
+        static let accessoryTrackHeight: CGFloat = 4
+        static let accessoryTrackCurrentHeight: CGFloat = 7
+    }
 
     enum StageTrack {
         /// The thin line under a row.

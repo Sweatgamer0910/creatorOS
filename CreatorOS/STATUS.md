@@ -46,6 +46,13 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 60 is built: the widgets are rebuilt around the Stage Track:
+  the title, when it's due and the next step, the same video Home leads
+  with. Tapping opens that video's room. There are Lock Screen widgets
+  (rectangular, inline, and a circular ready-to-film gauge), tinted and
+  clear Home Screens read without color, and the medium widget has Add
+  Idea, which opens quick capture. `docs/APP_ICON.md` lists what the new
+  icon needs.
 - Prompt 59 is built: the filming screens work at arm's length. The
   camera's controls are clear glass in one container, with a countdown
   (off, 3 or 10 seconds) and Keep, Check or Retake after each take, all
@@ -147,7 +154,8 @@ Written December 11, 2026, and extended as prompts were built.
   Producer. Tapping one opens that video's room.
 - **Share Extension:** "Save to CreatorOS Idea Lab" from YouTube or Safari.
   It saves through an App Group inbox that the app picks up.
-- **Home screen widget:** next video due and the health score.
+- **Widgets:** "Next video" (small, medium, Lock Screen rectangular and
+  inline) and "Ready to film" (Lock Screen circular). See prompt 60.
 - **Siri / App Intents:** "Add a video idea".
 
 ### Live data and sign-in (prompts 14–15), written but with nothing to talk to
@@ -388,7 +396,8 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   app screens was replaced, except "Video room" in the room header and
   "CreatorOS" on sign-in, which were removed, and the Channel Memory
   interview's "Question 2 of 6", which is now a plain muted line (it's
-  progress, not a section). `Eyebrow` stays for the widget only.
+  progress, not a section). `Eyebrow` was deleted in prompt 60, when the
+  widget stopped using it.
 - **Type:** `Theme.Font.writing` and `writingLarge` (New York via
   `design: .serif`). `metric` and `metricSmall` are SF Pro with
   monospaced digits. Not yet applied to the script editor or brief.
@@ -949,6 +958,57 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### Widgets and the app icon (prompt 60)
+
+- **Next video** (small and medium): the title, the Stage Track, when it's
+  due ("Due tomorrow", "2 days overdue" in red words with an icon, "No due
+  date") and the next step ("Plan the Shots"). It's the same video Home
+  leads with (`FirstRun.hero`, `NextStep`), so they never disagree. The
+  medium size puts the next step on the right, above **Add Idea**.
+  Signed out it shows an iPhone mark; the gallery's example says
+  "Sample".
+- **Tapping:** `creatoros://room/<id>` opens that video's room on Home; an
+  idea without a room opens its idea; with nothing in progress, the widget
+  opens quick capture. The app now registers the `creatoros` URL scheme
+  (Info.plist). It hadn't before, so these links would have gone nowhere.
+  `WidgetLink` builds and reads the links in one place. The sign-in
+  callback shares the scheme and is left alone.
+- **Add Idea** is a `Link` to `creatoros://capture`, which opens the quick
+  capture sheet. It isn't an App Intent button: an intent that opens the
+  app needs `openAppWhenRun` (deprecated, and Apple's docs say it errors
+  when run from an extension) or `supportedModes` (iOS 26 only). A link
+  works the same on iOS 17.
+- **Lock Screen:** rectangular (title, a thin track, due), inline ("Due
+  tomorrow · title") and circular (a gauge of videos ready to film against
+  the target from Settings, the same count as Home's row).
+- **Tinted and clear Home Screens:** without color the track shows done
+  stages solid, the current stage solid, taller and in the accent group
+  (`widgetAccentable`), and stages to come faint. Add Idea becomes an
+  outline, and overdue says "overdue" in words. Every size has previews
+  for dated, undated, overdue, sample and signed-out states, plus
+  no-color versions of the small and medium widgets.
+- **Removed:** the health score from the medium widget, which is now about
+  the next video. The score is still on Home and Growth. `Eyebrow` is
+  deleted.
+- **App icon:** not changed. `docs/APP_ICON.md` lists exactly what Icon
+  Composer needs from the logo source: three SVG layers (back of the ring,
+  the C, front of the ring) on one 1024 canvas, flat colors, and no mask,
+  blur, shadow or background. It also covers the colors to decide for
+  default, dark and mono, and how it gets wired up (an `AppIcon.icon`
+  file in `CreatorOS/CreatorOS/`, then delete the old appiconset).
+- **Tests:** 18 new (due wording, inline line, link round trips, where a
+  tap goes, the snapshot matching Home). 547 of 547 pass.
+- **Checked on the Simulator:** `creatoros://capture` opens New Idea, and
+  `creatoros://room/r1` opens that room.
+- **Not checked:** the Lock Screen widgets, which Xcode's preview renderer
+  draws empty (it does that for any accessory widget). Their layout was
+  checked in code only; adding them to the Simulator's Lock Screen is
+  next.
+- **Needs the paid program:** nothing new. The widget still reads the
+  App Group, which device builds don't have until the paid program, so on
+  a real iPhone it says "Not on this iPhone yet". It works in the
+  Simulator.
 
 ### The filming screens (prompt 59)
 

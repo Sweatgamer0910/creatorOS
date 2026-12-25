@@ -11,6 +11,7 @@ import SwiftUI
 @main
 struct CreatorOSWidgetBundle: WidgetBundle {
     var body: some Widget {
-        CreatorOSWidget()
+        NextVideoWidget()
+        ReadyToFilmWidget()
     }
 }

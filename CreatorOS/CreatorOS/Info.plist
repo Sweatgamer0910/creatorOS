@@ -10,6 +10,17 @@
 	<string>CreatorOS lets you choose a video from your library to add to a video room as a take. It only reads the videos you pick.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>CreatorOS uses Face ID to unlock the app when App Lock is on, so your ideas and scripts stay private.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>ayaan.kumar.CreatorOS.widget-links</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>creatoros</string>
+			</array>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

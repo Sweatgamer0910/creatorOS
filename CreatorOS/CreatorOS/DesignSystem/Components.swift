@@ -6,7 +6,7 @@
 //  three button styles (primary, secondary, quiet), section headers, empty
 //  states and the Fact / Pattern / Recommendation / Hypothesis insight
 //  badge that every AI-ish claim in CreatorOS must carry.
-//  Shared with the widget extension (which still uses `Eyebrow`).
+//  Shared with the widget extension.
 //
 
 import SwiftUI
@@ -186,22 +186,6 @@ struct SectionHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// MARK: - Eyebrow (widget only)
-
-/// Small mono, tracked, amber label. Retired from app screens (use
-/// `SectionHeader`); kept for the home screen widget, where it still fits.
-struct Eyebrow: View {
-    let text: String
-
-    var body: some View {
-        Text(text.uppercased())
-            .font(Theme.Font.eyebrow)
-            .tracking(1.5)
-            .foregroundStyle(Theme.Palette.accent)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 

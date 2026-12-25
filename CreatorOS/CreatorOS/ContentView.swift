@@ -20,6 +20,8 @@ struct ContentView: View {
     @State private var launchPhase: LaunchPhase = .showing
     @State private var appLock = AppLock()
     @State private var isShowingFirstRun = false
+    /// The widget's Add Idea (or an empty widget) asked for quick capture.
+    @State private var isCapturingIdea = false
     @AppStorage(FirstRun.completedKey) private var hasCompletedFirstRun = false
     private let reminders = Reminders.shared
     private let session = AuthSession.shared
@@ -102,6 +104,21 @@ struct ContentView: View {
         .sheet(isPresented: $isShowingSettings) {
             SettingsView()
         }
+        .onOpenURL { open($0) }
+        .sheet(isPresented: $isCapturingIdea) {
+            QuickIdeaSheet(
+                onSave: { title in
+                    do {
+                        try await IdeaCapture.save(title: title, using: session.api)
+                        Haptics.success()
+                        return true
+                    } catch {
+                        return false
+                    }
+                },
+                footer: "Saved to Idea Lab, with a room for it."
+            )
+        }
         .signInSheet(isPresented: $isShowingSignIn)
         .fullScreenCover(isPresented: $isShowingFirstRun) {
             FirstRunView {
@@ -145,6 +162,30 @@ struct ContentView: View {
         Task { await reminders.reschedule(using: api) }
         Task { await IdeaImporter.shared.importPending(using: api) }
         Task { await WidgetSync.refresh(using: api) }
+    }
+
+    /// A widget was tapped (WidgetLink). A room opens the way a reminder
+    /// does: Home shows, then pushes the room.
+    private func open(_ url: URL) {
+        guard let destination = WidgetLink.destination(from: url) else { return }
+        isShowingSettings = false
+        switch destination {
+        case .room(let id, let title):
+            reminders.requestedRoom = .room(id: id, title: title)
+            reminders.requestedTab = .home
+        case .idea(let id):
+            reminders.requestedTab = .home
+            Task {
+                // An idea without a room yet: the room screen offers one.
+                if let idea = try? await session.api.listIdeas().first(where: { $0.id == id }) {
+                    reminders.requestedRoom = .idea(idea)
+                }
+            }
+        case .capture:
+            isCapturingIdea = true
+        case .home:
+            selectedTab = .home
+        }
     }
 
     /// Selecting the tab that's already showing pops it to its root, then

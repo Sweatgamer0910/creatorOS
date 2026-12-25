@@ -120,7 +120,10 @@ final class HomeModel {
         self.insights = await insights ?? self.insights
         // After the channel, so a video's YouTube publish date is known.
         refreshRetro()
-        WidgetSync.update(pipeline: pipeline, health: self.health, isSampleData: isDeviceOnly(api))
+        WidgetSync.update(
+            pipeline: pipeline, rooms: rooms, scripts: scripts, ideas: ideas,
+            source: isDeviceOnly(api) ? .device : .account
+        )
     }
 
     // MARK: The next video
