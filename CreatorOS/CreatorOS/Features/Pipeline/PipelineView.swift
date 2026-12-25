@@ -346,8 +346,6 @@ private struct PipelineSkeleton: View {
 
     private func column(cards: Int) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            Text(SkeletonData.shortLine)
-                .font(Theme.Font.caption)
             ForEach(0..<cards, id: \.self) { _ in
                 SkeletonCard(lines: 1)
             }
@@ -355,8 +353,6 @@ private struct PipelineSkeleton: View {
         .foregroundStyle(Theme.Palette.text)
         .padding(Theme.Space.md)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.xl).fill(Theme.Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.xl).strokeBorder(Theme.Palette.border))
     }
 }
 
@@ -375,20 +371,14 @@ private struct PipelineColumn: View {
 
     @State private var isTargeted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    private var columnFill: Color {
-        reduceTransparency ? Theme.Palette.surface : Theme.Palette.surface.opacity(Theme.Tint.columnFill)
-    }
 
     private var items: [ContentItem] { model.items(in: status) }
 
     var body: some View {
+        // A lane, not a card: the cards are the surfaces. The stage's name
+        // and count are in the stage bar above; VoiceOver hears the name
+        // from the column itself.
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            // The count is in the stage bar above.
-            StageChip(status: status)
-                .accessibilityAddTraits(.isHeader)
-
             ScrollView {
                 LazyVStack(spacing: Theme.Space.md) {
                     ForEach(items) { item in
@@ -413,14 +403,17 @@ private struct PipelineColumn: View {
         }
         .padding(Theme.Space.md)
         .frame(maxHeight: .infinity, alignment: .top)
+        // Only a card held over the lane draws it: that's the drop target.
         .background(
             RoundedRectangle(cornerRadius: Theme.Radius.xl)
-                .fill(isTargeted ? Theme.Palette.surfaceRaised : columnFill)
+                .fill(isTargeted ? Theme.Palette.surfaceRaised : .clear)
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.xl)
-                .strokeBorder(isTargeted ? Theme.Palette.accent : Theme.Palette.border)
+                .strokeBorder(isTargeted ? Theme.Palette.accent : .clear)
         )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(status.label)
         .animation(reduceMotion ? nil : Theme.Motion.snappy, value: isTargeted)
         .onDrop(of: [.text], delegate: ColumnDrop(status: status, model: model, isTargeted: $isTargeted, onHover: onHover, onDrop: onDrop))
         .padding(.vertical, Theme.Space.sm)

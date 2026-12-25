@@ -2,8 +2,9 @@
 //  StageChip.swift
 //  CreatorOS
 //
-//  A video's stage, drawn two ways: StageTrack (the app's signature, five
-//  segments from Idea to Published) and StageChip (a small capsule).
+//  A video's stage as the StageTrack: the app's signature, five segments
+//  from Idea to Published. (The file keeps its name so the widget
+//  target's membership doesn't change.)
 //  Shared with the widget extension.
 //
 
@@ -146,25 +147,6 @@ private struct InteractiveTrack: View {
                 .buttonStyle(.plain)
             }
         }
-    }
-}
-
-// MARK: - Stage chip
-
-/// The pipeline stage as a small capsule.
-struct StageChip: View {
-    let status: PipelineStatus
-
-    var body: some View {
-        Text(status.label.uppercased())
-            .font(Theme.Font.eyebrow)
-            .tracking(1)
-            .foregroundStyle(Theme.Palette.text)
-            .padding(.horizontal, Theme.Space.sm)
-            .padding(.vertical, Theme.Space.xs)
-            .background(Capsule().fill(Theme.Palette.surfaceRaised))
-            .overlay(Capsule().strokeBorder(Theme.Palette.border))
-            .accessibilityLabel("Stage: \(status.label)")
     }
 }
 

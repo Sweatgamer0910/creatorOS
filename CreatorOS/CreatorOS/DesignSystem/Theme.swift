@@ -65,9 +65,6 @@ enum Theme {
         static let labelFill: Double = 0.08
         /// Behind a teammate's glyph (no text on it).
         static let glyphFill: Double = 0.14
-        /// A Pipeline column that isn't a drop target. Solid `surface`
-        /// under Reduce Transparency.
-        static let columnFill: Double = 0.4
         /// The top of a trend chart's area fill (it fades to nothing).
         static let chartArea: Double = 0.25
         /// The inset highlight along a card's top edge.
