@@ -5,8 +5,9 @@
 //  The app's root: a native tab bar (Home, Ideas, Scripts, Pipeline,
 //  Growth), every tab a SwiftUI screen, with the launch overlay fading out
 //  on top. The website only appears for what isn't native yet (Settings >
-//  Account). The first time, a short skippable first-run flow follows the
-//  launch screen (FirstRunView).
+//  Account). The first time, a short first-run flow follows the launch
+//  screen (FirstRunView): the next video's idea, an account or not, and
+//  YouTube when signed in. Skipping all of it takes two taps.
 //
 
 import SwiftUI
@@ -104,6 +105,8 @@ struct ContentView: View {
         .signInSheet(isPresented: $isShowingSignIn)
         .fullScreenCover(isPresented: $isShowingFirstRun) {
             FirstRunView {
+                // Ends on Home, where the idea typed on page one is the hero.
+                selectedTab = .home
                 hasCompletedFirstRun = true
                 isShowingFirstRun = false
             }

@@ -2,10 +2,13 @@
 //  SignInView.swift
 //  CreatorOS
 //
-//  Native sign-in, shown as a sheet from Settings or the "signed out"
-//  alert. Email and password are fully native; Google and Discord run in the
-//  system's secure browser sheet (Google blocks sign-in inside embedded web
-//  views).
+//  Native sign-in, shown as a sheet from the first run, Settings or the
+//  "signed out" alert. Email and password are fully native, with password
+//  AutoFill; Google and Discord run in the system's secure browser sheet
+//  (Google blocks sign-in inside embedded web views). Field errors show
+//  under their field after the first try; a server error shows in place,
+//  is read by VoiceOver, and clears as soon as either field changes. The
+//  working button says what it's doing ("Signing In…").
 //
 
 import AuthenticationServices
@@ -56,16 +59,16 @@ struct SignInView: View {
     @ViewBuilder
     private var errorBanner: some View {
         if let message = model.errorMessage {
-            SignInErrorBanner(message: message)
-                // Something failed: no slide, the message fades in.
-                .transition(.opacity)
+            // Something failed: no slide, the message fades in, in place,
+            // and VoiceOver reads it.
+            InlineError(message: message)
         }
     }
 
     private var actions: some View {
         VStack(spacing: Theme.Space.md) {
             Button(action: signInWithEmail) {
-                ProgressLabel(title: "Sign In", isLoading: model.inProgress == .email)
+                ProgressLabel(title: "Sign In", busyTitle: "Signing In…", isLoading: model.inProgress == .email)
             }
             .buttonStyle(.creatorPrimary)
 
@@ -80,6 +83,7 @@ struct SignInView: View {
                 } label: {
                     ProgressLabel(
                         title: "Continue with \(provider.name)",
+                        busyTitle: "Waiting for \(provider.name)…",
                         isLoading: model.inProgress == .social(provider)
                     )
                 }
@@ -149,6 +153,7 @@ private struct SignInFields: View {
                     .submitLabel(.next)
                     .focused(focus, equals: .email)
                     .onSubmit { focus.wrappedValue = .password }
+                    .onChange(of: model.email) { model.fieldsChanged() }
             }
             LabeledField(title: "Password", issue: model.passwordIssue) {
                 SecureField("Password", text: $model.password)
@@ -156,6 +161,7 @@ private struct SignInFields: View {
                     .submitLabel(.go)
                     .focused(focus, equals: .password)
                     .onSubmit(onSubmit)
+                    .onChange(of: model.password) { model.fieldsChanged() }
             }
         }
         .cardSurface()
@@ -192,33 +198,26 @@ private struct LabeledField<Field: View>: View {
     }
 }
 
-private struct SignInErrorBanner: View {
-    let message: String
-
-    var body: some View {
-        Label(message, systemImage: "exclamationmark.triangle")
-            .font(Theme.Font.body)
-            .foregroundStyle(Theme.Palette.text)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardSurface(padding: Theme.Space.md, radius: Theme.Radius.md)
-            .accessibilityAddTraits(.isStaticText)
-    }
-}
-
+/// The button's title, or what's happening while it works, with a
+/// spinner. The button keeps its size.
 private struct ProgressLabel: View {
     let title: String
+    let busyTitle: String
     let isLoading: Bool
 
     var body: some View {
         ZStack {
-            // The title keeps its space so the button doesn't change size.
             Text(title).opacity(isLoading ? 0 : 1)
             if isLoading {
-                ProgressView().tint(.primary)
+                HStack(spacing: Theme.Space.sm) {
+                    ProgressView().tint(.primary)
+                    Text(busyTitle)
+                }
             }
         }
         .frame(maxWidth: .infinity)
-        .accessibilityLabel(isLoading ? "\(title), in progress" : title)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isLoading ? busyTitle : title)
     }
 }
 

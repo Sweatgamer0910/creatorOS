@@ -34,6 +34,11 @@ final class HomeModel {
     private(set) var rooms: [VideoRoom] = []
     private(set) var scripts: [Script] = []
     private(set) var ideas: [Idea] = []
+    /// Channel Memory, for the interview row. Nil until read, or when it
+    /// can't be (then the row stays away rather than guess).
+    private(set) var memory: [ChannelMemoryEntry]?
+    /// The first run's idea, which leads Home for its first week.
+    private(set) var heroPin: FirstRun.HeroPin?
     /// Growth's insights; Home shows GrowthAdvice.top, Growth's first.
     private(set) var insights: [CoachInsight] = []
     private(set) var phase: Phase = .loading
@@ -44,10 +49,12 @@ final class HomeModel {
     private(set) var refreshError: String?
 
     private let api: any CreatorAPI
+    private let pins: FirstRun.PinStore
     private var hasLoaded = false
 
-    init(api: any CreatorAPI) {
+    init(api: any CreatorAPI, pins: FirstRun.PinStore = FirstRun.PinStore()) {
         self.api = api
+        self.pins = pins
     }
 
     func loadIfNeeded() async {
@@ -66,10 +73,13 @@ final class HomeModel {
             async let rooms = try? api.listRooms()
             async let scripts = try? api.listScripts()
             async let ideas = try? api.listIdeas()
+            async let memory = try? api.listMemory()
             self.pipeline = try await pipeline
             self.rooms = await rooms ?? self.rooms
             self.scripts = await scripts ?? self.scripts
             self.ideas = await ideas ?? self.ideas
+            self.memory = await memory ?? self.memory
+            refreshHeroPin()
             if !hasLoaded { PerformanceMarks.firstContent() }
             phase = .loaded
             hasLoaded = true
@@ -122,8 +132,31 @@ final class HomeModel {
 
     /// Home's hero: overdue or soonest dated, else changed most recently.
     /// Nil with nothing in progress, when the hero becomes quick capture.
+    /// The first run's idea leads for its first week (FirstRun.hero).
     var hero: NextStep.Video? {
-        NextStep.pick(videos)
+        FirstRun.hero(in: videos, pin: heroPin)
+    }
+
+    /// Reads the pin, moving it to the server's id once the idea has
+    /// synced (an idea typed before signing in gets a new id on upload).
+    private func refreshHeroPin() {
+        guard var pin = pins.pin else {
+            heroPin = nil
+            return
+        }
+        let resolved = resolvedID(pin.ideaID, in: api)
+        if resolved != pin.ideaID {
+            pin.ideaID = resolved
+            pins.pin = pin
+        }
+        heroPin = pin
+    }
+
+    /// Whether Home offers the Channel Memory interview: nothing of the
+    /// creator's own in memory yet, and not declined.
+    func offersInterview(isDeclined: Bool) -> Bool {
+        guard let memory else { return false }
+        return InterviewOffer.shouldOffer(memory: memory, isDeclined: isDeclined)
     }
 
     // MARK: Taking the step

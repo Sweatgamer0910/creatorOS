@@ -2,9 +2,11 @@
 //  MemoryInterviewView.swift
 //  CreatorOS
 //
-//  The onboarding interview: a short intro, then five questions, one per
-//  screen in large type. Answers are saved word for word as Channel Memory
-//  entries, and the intro says where to see and change them later.
+//  The Channel Memory interview, in the first run's page style
+//  (OnboardingPage): a short intro, then five questions, one per page.
+//  Answers are the creator's own words, typed and shown in New York, and
+//  saved word for word as Channel Memory entries; the intro says where to
+//  see and change them later. Offered from a row on Home.
 //
 
 import SwiftUI
@@ -99,39 +101,35 @@ private struct InterviewIntro: View {
     let onNotNow: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.lg) {
-                SectionHeader("Channel Memory")
-                Text("Teach your team your channel")
-                    .font(Theme.Font.display)
-                    .foregroundStyle(Theme.Palette.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Five short questions. Every teammate reads your answers before they write, so drafts sound like you and skip what you'd never do.")
-                    .font(Theme.Font.bodyLarge)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                Label("Your answers are saved exactly as you write them. You can see, change or delete every one in Settings > Channel Memory.", systemImage: "eye")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.text)
-                    .cardSurface()
-                Text("Takes about 3 minutes. Skip any question.")
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                VStack(spacing: Theme.Space.md) {
-                    Button("Start", action: onStart)
-                        .buttonStyle(PrimaryButtonStyle())
-                        .frame(maxWidth: .infinity)
-                    Button("Not Now", action: onNotNow)
-                        .buttonStyle(SecondaryButtonStyle())
-                        .frame(maxWidth: .infinity)
-                }
+        OnboardingPage(
+            title: "Teach your team your voice",
+            message: "Five short questions, about 3 minutes. Every teammate reads your answers before they write, so drafts sound like you."
+        ) {
+            Label("Saved exactly as you write them. See, change or delete any answer in Settings › Channel Memory.", systemImage: "eye")
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        } actions: {
+            Button {
+                onStart()
+            } label: {
+                Text("Start").frame(maxWidth: .infinity)
             }
-            .padding(Theme.Space.lg)
+            .buttonStyle(.creatorPrimary)
+            Button {
+                onNotNow()
+            } label: {
+                Text("Not Now").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.creatorSecondary)
         }
     }
 }
 
 // MARK: - Question
 
+/// One question per page, in the first run's page style. The answer is
+/// the creator's own words, so it's set in New York.
 private struct InterviewQuestionScreen: View {
     @Bindable var model: MemoryInterviewModel
     let onFinish: () -> Void
@@ -140,52 +138,28 @@ private struct InterviewQuestionScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.lg) {
+        VStack(spacing: 0) {
             ProgressView(value: Double(model.question.id + 1), total: Double(MemoryInterviewModel.questions.count))
                 .tint(Theme.Palette.accent)
+                .padding(.horizontal, Theme.Space.lg)
                 .accessibilityLabel(model.progressLabel)
-            ScrollView {
-                QuestionContent(model: model, isFocused: $isFocused)
-                    // A fresh view per question, so it slides in as new.
-                    .id(model.question.id)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
+            OnboardingPage(title: model.question.prompt, message: model.question.hint) {
+                WritingField(
+                    placeholder: model.question.placeholder,
+                    text: $model.currentAnswer,
+                    lines: 3...12,
+                    focus: $isFocused
+                )
+                .accessibilityLabel(model.question.prompt)
+            } actions: {
+                InterviewControls(model: model, onFinish: onFinish)
             }
-            .scrollDismissesKeyboard(.interactively)
-            InterviewControls(model: model, onFinish: onFinish)
+            // A fresh page per question, so it slides in as new.
+            .id(model.question.id)
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
         }
-        .padding(Theme.Space.lg)
         .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.question.id)
         .onAppear { isFocused = true }
-    }
-}
-
-private struct QuestionContent: View {
-    @Bindable var model: MemoryInterviewModel
-    var isFocused: FocusState<Bool>.Binding
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.base) {
-            // Progress, not a section: a plain muted line.
-            Text(model.progressLabel)
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
-            Text(model.question.prompt)
-                .font(Theme.Font.display)
-                .foregroundStyle(Theme.Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(model.question.hint)
-                .font(Theme.Font.bodyLarge)
-                .foregroundStyle(Theme.Palette.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-            TextField(model.question.placeholder, text: $model.currentAnswer, axis: .vertical)
-                .font(Theme.Font.h2)
-                .foregroundStyle(Theme.Palette.text)
-                .lineLimit(3...12)
-                .focused(isFocused)
-                .accessibilityLabel(model.question.prompt)
-                .cardSurface()
-        }
     }
 }
 
@@ -194,22 +168,32 @@ private struct InterviewControls: View {
     let onFinish: () -> Void
 
     var body: some View {
-        HStack(spacing: Theme.Space.md) {
+        AdaptiveHStack(spacing: Theme.Space.md) {
             if !model.isFirst {
-                Button("Back") { model.back() }
-                    .buttonStyle(SecondaryButtonStyle())
-            }
-            Spacer(minLength: 0)
-            Button(action: advance) {
-                if model.isSaving {
-                    ProgressView().tint(Theme.Palette.onAccent)
-                } else {
-                    Text(primaryTitle)
+                Button {
+                    model.back()
+                } label: {
+                    Text("Back").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.creatorSecondary)
             }
-            .buttonStyle(PrimaryButtonStyle())
+            Button {
+                advance()
+            } label: {
+                Group {
+                    if model.isSaving {
+                        HStack(spacing: Theme.Space.sm) {
+                            ProgressView().tint(Theme.Palette.onAccent)
+                            Text("Saving…")
+                        }
+                    } else {
+                        Text(primaryTitle)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.creatorPrimary)
             .disabled(model.isSaving)
-            .accessibilityLabel(model.isSaving ? "Saving" : primaryTitle)
         }
     }
 

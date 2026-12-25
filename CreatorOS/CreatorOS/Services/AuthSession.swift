@@ -40,6 +40,10 @@ final class AuthSession {
     /// What the creator made while signed out, offered for upload right
     /// after they sign in. Nil once they've answered.
     var uploadOffer: DeviceData.Summary?
+    /// Set by the first run while its account page is showing: that page
+    /// says signing in takes what was made here along, so it's uploaded
+    /// without asking a second time.
+    var uploadsWithoutAsking = false
 
     private let authClient = AuthClient()
     private static let ownerKey = "localStore.account.ownerID"
@@ -73,7 +77,13 @@ final class AuthSession {
         sessionExpired = false
         isSignedIn = true
         api = makeAccountAPI()
-        uploadOffer = DeviceData.summary(of: .device)
+        if uploadsWithoutAsking {
+            uploadsWithoutAsking = false
+            uploadOffer = nil
+            DeviceData.upload(from: .device, to: .account)
+        } else {
+            uploadOffer = DeviceData.summary(of: .device)
+        }
         Task { await syncNow() }
     }
 

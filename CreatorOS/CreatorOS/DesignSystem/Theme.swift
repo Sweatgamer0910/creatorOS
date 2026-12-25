@@ -382,6 +382,11 @@ enum Theme {
         static let dragEdgeDwell: Duration = .milliseconds(450)
 
         /// Respect Reduce Motion: pass the environment value in.
+        /// A Stage Track drawing itself in, left to right, the first time a
+        /// new video appears (the first run's idea).
+        static let trackDraw: Double = 0.9
+        static let trackDrawIn = Animation.timingCurve(0.16, 1, 0.3, 1, duration: trackDraw)
+
         static func standard(reduceMotion: Bool) -> Animation {
             reduceMotion ? .easeInOut(duration: fast) : premiumOut
         }

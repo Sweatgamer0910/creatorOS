@@ -46,6 +46,12 @@ Written December 11, 2026, and extended as prompts were built.
   Ready and Filmed, searchable across every section with the matching
   line shown, and sorted from a remembered menu. Each row has Open Room,
   Teleprompter, Share (plain text or Markdown), Duplicate and Delete.
+- Prompt 58 is built: the first minute shows the product. Page one asks
+  "What's your next video about?" and saves a real idea whose Stage Track
+  draws itself in; page two is sign in or keep going, each saying exactly
+  what it means; page three, signed in only, is YouTube. It ends on Home
+  with that idea as the hero, and the Channel Memory interview is a row
+  there. Skipping everything is two taps.
 - Prompt 57 is built: Settings reads like Apple's. The account comes
   first (photo, name and email from `GET /me`, or Sign In), opening an
   Account screen with YouTube's status, Sign Out and Delete Account.
@@ -937,6 +943,48 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### The first minute (prompt 58)
+
+- **Page one:** "What's your next video about?" with a field in New York.
+  Continue saves a real idea through the session's API (Idea Lab, this
+  iPhone's store when signed out), the button settles into "Saved", and
+  the idea's Stage Track draws itself in left to right (a fade under
+  Reduce Motion). Then the account page. Skip goes straight there.
+- **Page two:** Sign In ("…moves to your account and syncs with
+  creatoros.onl. The sample videos stay behind.") or Continue Without an
+  Account ("Everything stays on this iPhone, next to sample videos.
+  Nothing is sent anywhere."). Signing in from here uploads what was made
+  on this iPhone without asking a second time
+  (`AuthSession.uploadsWithoutAsking`); elsewhere the upload offer works
+  as before.
+- **Page three:** Connect in Safari, only when signed in. Coming back
+  reads `/me` again, and the page shows Connected.
+- **Home:** the first-run idea is the hero for a week
+  (`FirstRun.hero`), unless another video is overdue or the idea is
+  published or deleted. The pin follows the idea to the server's id after
+  upload. The Channel Memory interview is one row ("Start" or Not Now),
+  shown while memory holds nothing of the creator's own. The full-screen
+  interview after sign-in is gone; it's in Settings › Channel Memory too.
+- **Skip:** Skip, then Skip (or Continue Without an Account): two taps to
+  Home. No permissions are asked for.
+- **Shared page style:** `OnboardingPage` for the first run and the
+  interview. Interview answers are typed in New York (`WritingField`). At
+  accessibility sizes the buttons scroll with the page.
+- **Sign-in:** email and password with AutoFill, Google and Discord. The
+  working button says "Signing In…" or "Waiting for Google…". A server
+  error shows in place in `danger`, is announced to VoiceOver, and clears
+  when either field changes.
+- **Seen in the Simulator:** typed an idea, watched the track draw, kept
+  going without an account, and Home led with the idea and the interview
+  row (after Delete Data on This iPhone, so the samples were fresh).
+- **Not checked here:** signing in for real from page two against the
+  server (the upload path is covered by a test with a stub server);
+  VoiceOver by ear; Increase Contrast and Reduce Transparency with the
+  settings on; iOS 17 and 18 (not installed).
+- **Noticed, not changed:** with the mock team engine (no Apple
+  Intelligence), the Producer's line under each Today row repeats the
+  row's facts.
 
 ### Settings, like Apple's (prompt 57)
 

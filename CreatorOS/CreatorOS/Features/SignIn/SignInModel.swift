@@ -68,6 +68,12 @@ final class SignInModel {
         value.wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s]+/) != nil
     }
 
+    /// Editing either field clears a failure from the last attempt, so an
+    /// old message never sits next to new input.
+    func fieldsChanged() {
+        errorMessage = nil
+    }
+
     // MARK: Sign in
 
     /// Returns true when signed in, so the view can dismiss.

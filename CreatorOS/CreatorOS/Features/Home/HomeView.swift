@@ -7,9 +7,11 @@
 //  name), the next video with its one amber step (NextStep), one-line
 //  notices (sync errors, a break, the week-after question), the
 //  Producer's standup, Ready to Film, the channel, and Growth's top
-//  insight. Without a YouTube channel, the channel is one row that
-//  connects it and everything else works the same. With nothing in
-//  progress, the hero asks what the next video is about.
+//  insight. Until Channel Memory has the creator's own notes, one notice
+//  offers the interview. The first run's idea leads as the hero.
+//  Without a YouTube channel, the channel is one row that connects it
+//  and everything else works the same. With nothing in progress, the
+//  hero asks what the next video is about.
 //
 
 import SwiftUI
@@ -62,6 +64,8 @@ private struct HomeContent: View {
     @State private var askingRetro: ProducerRetro.Video?
     @State private var editingDate: DueDateTarget?
     @AppStorage(FilmingBufferTarget.key) private var bufferTarget = Theme.Buffer.defaultTarget
+    @AppStorage(FirstRun.interviewOfferedKey) private var isInterviewDeclined = false
+    @State private var isShowingInterview = false
     @Namespace private var zoom
     private let reminders = Reminders.shared
     private let breakMode = BreakMode.shared
@@ -110,6 +114,13 @@ private struct HomeContent: View {
         .sheet(item: $askingRetro) { video in
             ProducerRetroSheet(video: video) { answers, onSaved in
                 try await model.saveRetro(video, answers: answers, onSaved: onSaved)
+            }
+        }
+        .fullScreenCover(isPresented: $isShowingInterview) {
+            MemoryInterviewView(api: api) { _ in
+                // Saved answers make Channel Memory the creator's own, so
+                // the row goes; nothing saved leaves it for another time.
+                Task { await model.load() }
             }
         }
         .fullScreenCover(item: $filming, onDismiss: { Task { await model.load() } }) { target in
@@ -196,7 +207,9 @@ private struct HomeContent: View {
 
     @ViewBuilder
     private var notices: some View {
-        let hasNotice = model.refreshError != nil || breakMode.until != nil || (model.retro != nil && !breakMode.isOnBreak)
+        let offersInterview = model.offersInterview(isDeclined: isInterviewDeclined) && !breakMode.isOnBreak
+        let hasNotice = model.refreshError != nil || breakMode.until != nil
+            || (model.retro != nil && !breakMode.isOnBreak) || offersInterview
         if hasNotice {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 if let refreshError = model.refreshError {
@@ -220,6 +233,13 @@ private struct HomeContent: View {
                         video: retro,
                         onAnswer: { askingRetro = retro },
                         onSkip: { model.skipRetro(retro) }
+                    )
+                }
+                // The interview, offered here once rather than as a page.
+                if offersInterview {
+                    MemoryInterviewRow(
+                        onStart: { isShowingInterview = true },
+                        onDecline: { isInterviewDeclined = true }
                     )
                 }
             }

@@ -2,10 +2,16 @@
 //  FirstRunView.swift
 //  CreatorOS
 //
-//  The first-run flow: four short screens with Skip on every one. Pages
-//  slide in the direction you're going and settle with Theme's premiumOut;
-//  under Reduce Motion they cross-fade instead. Nothing here asks for a
-//  permission.
+//  The first minute, showing the product instead of describing it:
+//  1. "What's your next video about?" Continue saves a real idea, and its
+//     Stage Track draws itself in.
+//  2. Sign in, or keep going without an account, each saying exactly what
+//     it means.
+//  3. Connect YouTube, only once signed in.
+//  Then Home, with that idea as the hero. Skip is on every page, so
+//  skipping everything is two taps. Pages slide in the direction you're
+//  going and settle with Theme's premiumOut; under Reduce Motion they
+//  cross-fade. Nothing here asks for a permission.
 //
 
 import SwiftUI
@@ -15,16 +21,20 @@ struct FirstRunView: View {
     let onFinish: () -> Void
 
     @State private var step: FirstRun.Step
+    @State private var model: FirstRunModel
     @State private var isGoingForward = true
     @State private var isShowingSignIn = false
-    @State private var isShowingInterview = false
-    @AppStorage(FirstRun.interviewOfferedKey) private var hasOfferedInterview = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let session = AuthSession.shared
 
-    /// `startingAt` is for previews; the app always starts at the welcome.
-    init(startingAt step: FirstRun.Step = .welcome, onFinish: @escaping () -> Void) {
+    /// `startingAt` and `model` are for previews; the app starts at the idea.
+    init(
+        startingAt step: FirstRun.Step = .idea,
+        model: FirstRunModel? = nil,
+        onFinish: @escaping () -> Void
+    ) {
         _step = State(initialValue: step)
+        _model = State(initialValue: model ?? FirstRunModel())
         self.onFinish = onFinish
     }
 
@@ -39,7 +49,7 @@ struct FirstRunView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
 
-                StepDots(step: step)
+                StepDots(step: step, isSignedIn: session.isSignedIn)
                     .padding(.bottom, Theme.Space.base)
             }
             .background(Theme.Palette.background)
@@ -50,13 +60,13 @@ struct FirstRunView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Skip", action: finish)
+                    Button("Skip") { skip() }
                         .foregroundStyle(Theme.Palette.textMuted)
-                        .accessibilityHint("Closes the introduction. Everything here is also in Settings.")
+                        .disabled(model.isSaving)
+                        .accessibilityHint(skipHint)
                 }
             }
         }
-        // Plain sign-in here: the interview is offered on its own page.
         .sheet(isPresented: $isShowingSignIn) {
             SignInView()
         }
@@ -64,34 +74,45 @@ struct FirstRunView: View {
             // Signed in from the account page: on to YouTube.
             if isSignedIn, step == .account { advance() }
         }
-        .fullScreenCover(isPresented: $isShowingInterview) {
-            MemoryInterviewView(api: session.api, skipsIntro: true) { _ in finish() }
+        .onDisappear {
+            session.uploadsWithoutAsking = false
         }
     }
 
     @ViewBuilder
     private var page: some View {
         switch step {
-        case .welcome:
-            WelcomePage(onContinue: advance)
+        case .idea:
+            IdeaPage(model: model, onSaved: { advance() })
         case .account:
-            AccountPage(
+            AccountChoicePage(
+                ideaTitle: model.saved?.title,
                 isSignedIn: session.isSignedIn,
-                onSignIn: { isShowingSignIn = true },
-                onContinue: advance
+                onSignIn: { signIn() },
+                onContinue: { advance() }
             )
         case .channel:
-            ChannelPage(isSignedIn: session.isSignedIn, onContinue: advance)
-        case .memory:
-            MemoryPage(
-                onStart: {
-                    hasOfferedInterview = true
-                    isShowingInterview = true
-                },
-                onLater: finish
-            )
-            .onAppear { hasOfferedInterview = true }
+            ChannelPage(isConnected: session.profile?.youtubeConnected == true, onContinue: { finish() })
         }
+    }
+
+    /// Skip leaves this page: the idea goes on to the account choice; the
+    /// account and YouTube pages end the flow, on Home.
+    private func skip() {
+        if let next = FirstRun.afterSkipping(step) { go(to: next) } else { finish() }
+    }
+
+    private var skipHint: String {
+        step == .idea
+            ? "Goes on without saving an idea"
+            : "Closes the introduction and opens Home. Everything here is also in Settings."
+    }
+
+    /// The account page says signing in takes what was made here along, so
+    /// the session uploads it without asking a second time.
+    private func signIn() {
+        session.uploadsWithoutAsking = true
+        isShowingSignIn = true
     }
 
     /// Slides with the direction of travel; a cross-fade under Reduce Motion.
@@ -105,7 +126,7 @@ struct FirstRunView: View {
     }
 
     private func advance() {
-        guard let next = step.next else { return finish() }
+        guard let next = step.next(isSignedIn: session.isSignedIn) else { return finish() }
         go(to: next)
     }
 
@@ -117,231 +138,249 @@ struct FirstRunView: View {
     }
 
     private func finish() {
-        isShowingInterview = false
+        session.uploadsWithoutAsking = false
         onFinish()
     }
 }
 
-// MARK: - Pages
+// MARK: - Page one: the idea
 
-/// Shared page layout: a symbol, a title, a line under it, the page's own
-/// content, then its actions pinned to the bottom.
-private struct FirstRunPage<Content: View, Actions: View>: View {
-    let systemImage: String
-    let eyebrow: String
-    let title: String
-    let message: String
-    @ViewBuilder let content: Content
-    @ViewBuilder let actions: Actions
+private struct IdeaPage: View {
+    @Bindable var model: FirstRunModel
+    let onSaved: () -> Void
 
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.lg) {
-                    Image(systemName: systemImage)
-                        .font(Theme.Font.display)
-                        .foregroundStyle(Theme.Palette.accent)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Theme.Space.sm) {
-                        SectionHeader(eyebrow)
-                        Text(title)
-                            .font(Theme.Font.h1)
-                            .foregroundStyle(Theme.Palette.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(message)
-                            .font(Theme.Font.bodyLarge)
-                            .foregroundStyle(Theme.Palette.textMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    content
-                }
-                .padding(Theme.Space.lg)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            VStack(spacing: Theme.Space.md) {
-                actions
-            }
-            .padding(.horizontal, Theme.Space.lg)
-            .padding(.vertical, Theme.Space.base)
-        }
-    }
-}
-
-private struct WelcomePage: View {
-    let onContinue: () -> Void
+    /// Between the save and moving on: the button shows its done state.
+    @State private var isSettling = false
+    @FocusState private var isFocused: Bool
+    @Environment(\.creatorAPI) private var api
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        FirstRunPage(
-            systemImage: "sparkles.rectangle.stack",
-            eyebrow: "Welcome to CreatorOS",
-            title: "Your next video, always obvious",
-            message: "Planning, scripting, filming and publishing in one calm place."
+        OnboardingPage(
+            title: "What's your next video about?",
+            message: model.saved == nil ? "A working title or a rough idea is plenty." : "Saved to Idea Lab."
         ) {
-            VStack(alignment: .leading, spacing: Theme.Space.base) {
-                FeatureRow(systemImage: "lightbulb", title: "Plan", detail: "Capture ideas, group them into series, and move each video from idea to published.")
-                FeatureRow(systemImage: "doc.text", title: "Write and film", detail: "Script in sections, read from the teleprompter, film takes and check them against the script.")
-                FeatureRow(systemImage: "person.3", title: "Work with your team", detail: "Six AI teammates, named by role, suggest drafts and notes. Nothing changes until you accept it.")
-            }
-            .cardSurface()
-            Label("CreatorOS asks for the camera, microphone or notifications only when you first use something that needs them.", systemImage: "hand.raised")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        } actions: {
-            Button(action: onContinue) {
-                    Text("Continue").frame(maxWidth: .infinity)
+            if let idea = model.saved {
+                FirstIdea(title: idea.title, drawsIn: isSettling)
+            } else {
+                WritingField(placeholder: "A working title or a rough idea", text: $model.title, focus: $isFocused)
+                    .submitLabel(.done)
+                    .onSubmit { save() }
+                    .onChange(of: model.title) { model.titleChanged() }
+                    .accessibilityLabel("Your next video")
+                if let message = model.errorMessage {
+                    InlineError(message: message)
                 }
-                .buttonStyle(.creatorPrimary)
+            }
+        } actions: {
+            Button {
+                if model.saved == nil { save() } else { onSaved() }
+            } label: {
+                ContinueLabel(isSaving: model.isSaving, isSaved: isSettling)
+            }
+            .buttonStyle(.creatorPrimary)
+            .disabled(isSettling || (model.saved == nil && !model.canSave))
+            ChoiceCaption(model.saved == nil
+                ? "Saved as an idea you can open, write and film from."
+                : "It's waiting on Home as your next video.")
+        }
+        .animation(Theme.Motion.standard(reduceMotion: reduceMotion), value: model.errorMessage)
+        .onAppear {
+            if model.saved == nil { isFocused = true }
+        }
+    }
+
+    private func save() {
+        guard model.canSave else { return }
+        isFocused = false
+        Task {
+            guard await model.save(using: api) != nil else {
+                Haptics.error()
+                return
+            }
+            Haptics.success()
+            isSettling = true
+            AccessibilityNotification.Announcement("Saved to Idea Lab").post()
+            // The track draws itself in (FirstIdea); then on to the account.
+            try? await Task.sleep(for: Theme.Motion.doneHold)
+            isSettling = false
+            onSaved()
         }
     }
 }
 
-private struct AccountPage: View {
+/// The saved idea as Home will show it: the creator's words, and the Stage
+/// Track at Idea. With `drawsIn`, the track draws itself left to right
+/// once it's on screen (a fade under Reduce Motion).
+private struct FirstIdea: View {
+    let title: String
+    var drawsIn = false
+    @State private var isDrawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var showsTrack: Bool { isDrawn || !drawsIn }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            Text(title)
+                .font(Theme.Font.writing)
+                .foregroundStyle(Theme.Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+            StageTrack(stage: .idea, size: .regular)
+                .mask(alignment: .leading) {
+                    Rectangle()
+                        .scaleEffect(x: showsTrack || reduceMotion ? 1 : 0.001, anchor: .leading)
+                }
+                .opacity(reduceMotion && !showsTrack ? 0 : 1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .task {
+            guard drawsIn, !isDrawn else { return }
+            // One frame on screen first, so there's something to draw from.
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation(reduceMotion ? .easeInOut(duration: Theme.Motion.base) : Theme.Motion.trackDrawIn) {
+                isDrawn = true
+            }
+        }
+    }
+}
+
+/// "Continue", a spinner while saving, then a check as it settles.
+private struct ContinueLabel: View {
+    let isSaving: Bool
+    let isSaved: Bool
+
+    var body: some View {
+        Group {
+            if isSaving {
+                HStack(spacing: Theme.Space.sm) {
+                    ProgressView().tint(Theme.Palette.onAccent)
+                    Text("Saving…")
+                }
+            } else if isSaved {
+                Label("Saved", systemImage: "checkmark")
+            } else {
+                Text("Continue")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - Page two: an account, or not
+
+private struct AccountChoicePage: View {
+    let ideaTitle: String?
     let isSignedIn: Bool
     let onSignIn: () -> Void
     let onContinue: () -> Void
 
     var body: some View {
-        FirstRunPage(
-            systemImage: "person.crop.circle",
-            eyebrow: "Your Account",
-            title: isSignedIn ? "You're signed in" : "Sign in, or start right away",
+        OnboardingPage(
+            title: isSignedIn ? "You're signed in" : "Sign in, or keep going",
             message: isSignedIn
-                ? "Your work syncs with creatoros.onl, and keeps working offline."
-                : "With an account, your work syncs with creatoros.onl. Without one, everything you make stays on this iPhone, and you can upload it if you sign in later."
+                ? "Your work syncs with creatoros.onl and keeps working offline."
+                : "Everything in CreatorOS works either way."
         ) {
-            EmptyView()
+            if let ideaTitle {
+                FirstIdea(title: ideaTitle)
+            }
         } actions: {
             if isSignedIn {
-                Button(action: onContinue) {
-                        Text("Continue").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.creatorPrimary)
+                Button {
+                    onContinue()
+                } label: {
+                    Text("Continue").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.creatorPrimary)
             } else {
-                Button(action: onSignIn) {
-                        Text("Sign In").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.creatorPrimary)
-                Button(action: onContinue) {
-                        Text("Continue Without an Account").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.creatorSecondary)
+                Button {
+                    onSignIn()
+                } label: {
+                    Text("Sign In").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.creatorPrimary)
+                ChoiceCaption(signInMeaning)
+                Button {
+                    onContinue()
+                } label: {
+                    Text("Continue Without an Account").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.creatorSecondary)
+                ChoiceCaption("Everything stays on this iPhone, next to sample videos. Nothing is sent anywhere. You can sign in later in Settings.")
             }
         }
     }
+
+    private var signInMeaning: String {
+        if let ideaTitle {
+            return "\u{201C}\(ideaTitle)\u{201D} moves to your account and syncs with creatoros.onl. The sample videos stay behind."
+        }
+        return "What you make syncs with your creatoros.onl account. The sample videos stay behind."
+    }
 }
 
+// MARK: - Page three: YouTube, signed in
+
 private struct ChannelPage: View {
-    let isSignedIn: Bool
+    let isConnected: Bool
     let onContinue: () -> Void
 
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        FirstRunPage(
-            systemImage: "play.rectangle",
-            eyebrow: "Optional",
+        OnboardingPage(
             title: "Connect your YouTube channel",
-            message: "Your health score, channel stats and the Analyst's read of each video come from YouTube. Everything else works without it."
+            message: "Your health score, channel numbers and the Analyst's read of each video come from YouTube. Everything else works without it."
         ) {
-            Text(isSignedIn
-                ? "YouTube's sign-in only works in Safari, so connecting opens creatoros.onl there. Come back here when you're done."
-                : "Connecting a channel needs a CreatorOS account. You can sign in and connect any time from Settings.")
-                .font(Theme.Font.body)
-                .foregroundStyle(Theme.Palette.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                .cardSurface()
+            if isConnected {
+                Label("Connected", systemImage: "checkmark.circle.fill")
+                    .font(Theme.Font.bodyLarge.weight(.medium))
+                    .foregroundStyle(Theme.Palette.teal)
+                    .transition(.opacity)
+            }
         } actions: {
-            if isSignedIn {
+            if isConnected {
+                Button {
+                    onContinue()
+                } label: {
+                    Text("Continue").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.creatorPrimary)
+            } else {
                 Button {
                     openURL(AppConfig.settingsURL)
                 } label: {
-                    Label("Connect on creatoros.onl", systemImage: "safari")
+                    Label("Connect in Safari", systemImage: "safari")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.creatorPrimary)
-                .accessibilityHint("Opens your CreatorOS settings in Safari")
-                Button(action: onContinue) {
-                        Text("Not Now").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.creatorSecondary)
-            } else {
-                Button(action: onContinue) {
-                        Text("Continue").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.creatorPrimary)
-            }
-        }
-    }
-}
-
-private struct MemoryPage: View {
-    let onStart: () -> Void
-    let onLater: () -> Void
-
-    var body: some View {
-        FirstRunPage(
-            systemImage: "brain",
-            eyebrow: "Channel Memory",
-            title: "Teach your team your voice",
-            message: "Five short questions, about 3 minutes. Every teammate reads your answers before writing, so drafts sound like you."
-        ) {
-            Label("Saved exactly as you write them. See, change or delete any answer in Settings › Channel Memory.", systemImage: "eye")
-                .font(Theme.Font.body)
-                .foregroundStyle(Theme.Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .cardSurface()
-        } actions: {
-            Button(action: onStart) {
-                    Text("Start the Interview").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.creatorPrimary)
-            Button(action: onLater) {
-                    Text("Maybe Later").frame(maxWidth: .infinity)
+                .accessibilityHint("Leaves the app for creatoros.onl in Safari")
+                ChoiceCaption("YouTube's sign-in only works in Safari. Come back here when it's connected; this page updates.")
+                Button {
+                    onContinue()
+                } label: {
+                    Text("Not Now").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.creatorSecondary)
+            }
         }
+        .animation(Theme.Motion.snappy, value: isConnected)
     }
 }
 
 // MARK: - Pieces
 
-private struct FeatureRow: View {
-    let systemImage: String
-    let title: String
-    let detail: String
-    /// Grows with text size so the column stays one width per size.
-    @ScaledMetric(relativeTo: .body) private var symbolColumn = Theme.Onboarding.symbolColumn
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.md) {
-            Image(systemName: systemImage)
-                .foregroundStyle(Theme.Palette.accent)
-                .frame(width: symbolColumn)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(title)
-                    .font(Theme.Font.h3)
-                    .foregroundStyle(Theme.Palette.text)
-                Text(detail)
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// Where you are in the flow. The current step stretches into a pill.
 private struct StepDots: View {
     let step: FirstRun.Step
+    let isSignedIn: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: Theme.Space.sm) {
-            ForEach(FirstRun.Step.allCases) { dot in
+            ForEach(FirstRun.Step.steps(isSignedIn: isSignedIn)) { dot in
                 Capsule()
                     .fill(dot == step ? Theme.Palette.accent : Theme.Palette.border)
                     .frame(
@@ -352,11 +391,11 @@ private struct StepDots: View {
         }
         .animation(reduceMotion ? nil : Theme.Motion.snappy, value: step)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(step.position)
+        .accessibilityLabel(step.position(isSignedIn: isSignedIn))
     }
 }
 
-#Preview("First run") {
+#Preview("Idea") {
     FirstRunView(onFinish: {})
         .preferredColorScheme(.dark)
 }
@@ -371,7 +410,8 @@ private struct StepDots: View {
         .preferredColorScheme(.dark)
 }
 
-#Preview("Channel Memory") {
-    FirstRunView(startingAt: .memory, onFinish: {})
+#Preview("Idea, AX5") {
+    FirstRunView(onFinish: {})
+        .environment(\.dynamicTypeSize, .accessibility5)
         .preferredColorScheme(.dark)
 }
