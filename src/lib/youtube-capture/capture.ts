@@ -12,6 +12,9 @@ import { fetchMyChannel, fetchRecentUploads } from "./youtube";
 // deletes anything older.
 
 export const RETENTION_DAYS = 30;
+// The prune runs once a day, so data can outlive its cutoff by up to a day.
+// Cutting off a day early keeps the real maximum at RETENTION_DAYS.
+const WINDOW_DAYS = RETENTION_DAYS - 1;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A second capture within this window is skipped, so the cron and an
 // on-demand refresh on the same day don't double up.
@@ -97,7 +100,7 @@ export async function captureForUser(
   }
 
   if (!channel.uploadsPlaylistId) return { status: "captured", videos: 0 };
-  const since = new Date(now.getTime() - RETENTION_DAYS * DAY_MS);
+  const since = new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
   const videos = await fetchRecentUploads(
     accessToken,
     channel.uploadsPlaylistId,
@@ -156,10 +159,15 @@ export async function captureForUser(
   return { status: "captured", videos: videos.length };
 }
 
-/** Deletes YouTube data older than the retention window, for everyone. */
+/**
+ * Deletes YouTube data older than the retention window, for everyone. A
+ * channel with no capture left in the window (access revoked at Google, so
+ * nothing refreshes it) goes too: its title and picture are API data as well.
+ * It is recreated by the next successful capture.
+ */
 export async function pruneOldCaptures(now = new Date()) {
-  const cutoff = new Date(now.getTime() - RETENTION_DAYS * DAY_MS);
-  const [captures, videos, snapshots] = await prisma.$transaction([
+  const cutoff = new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
+  const [captures, videos, snapshots, channels] = await prisma.$transaction([
     prisma.videoCapture.deleteMany({ where: { capturedAt: { lt: cutoff } } }),
     prisma.publishedVideo.deleteMany({
       where: { publishedAt: { lt: cutoff } },
@@ -167,11 +175,16 @@ export async function pruneOldCaptures(now = new Date()) {
     prisma.channelSnapshot.deleteMany({
       where: { capturedAt: { lt: cutoff } },
     }),
+    // After the snapshots above, so "none left" means none in the window.
+    prisma.channel.deleteMany({
+      where: { connectedAt: { lt: cutoff }, snapshots: { none: {} } },
+    }),
   ]);
   return {
     captures: captures.count,
     videos: videos.count,
     snapshots: snapshots.count,
+    channels: channels.count,
   };
 }
 

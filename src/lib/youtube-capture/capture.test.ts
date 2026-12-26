@@ -17,7 +17,12 @@ const p = vi.hoisted(() => ({
   account: { count: vi.fn() },
   videoCapture: { findFirst: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
   channelSnapshot: { findFirst: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
-  channel: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  channel: {
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   contentItem: { findMany: vi.fn() },
   publishedVideo: { upsert: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
@@ -90,7 +95,7 @@ describe("captureForUser", () => {
     expect(p.channel.update).not.toHaveBeenCalled();
   });
 
-  it("asks only for the last 30 days and keeps hidden counts null", async () => {
+  it("asks only for videos inside the window and keeps hidden counts null", async () => {
     yt.fetchRecentUploads.mockResolvedValue([
       {
         youtubeVideoId: "v1",
@@ -106,7 +111,7 @@ describe("captureForUser", () => {
       videos: 1,
     });
     expect(yt.fetchRecentUploads.mock.calls[0][2]).toEqual(
-      new Date("2026-11-12T09:00:00.000Z"),
+      new Date("2026-11-13T09:00:00.000Z"),
     );
     expect(p.videoCapture.create).toHaveBeenCalledWith({
       data: {
@@ -150,21 +155,26 @@ describe("captureForUser", () => {
 });
 
 describe("pruneOldCaptures", () => {
-  it("deletes everything older than 30 days", async () => {
+  it("deletes a day early, so nothing outlives 30 days between daily runs", async () => {
     p.videoCapture.deleteMany.mockResolvedValue({ count: 2 });
     p.publishedVideo.deleteMany.mockResolvedValue({ count: 1 });
     p.channelSnapshot.deleteMany.mockResolvedValue({ count: 3 });
-    const cutoff = new Date("2026-11-12T09:00:00.000Z");
+    p.channel.deleteMany.mockResolvedValue({ count: 1 });
+    const cutoff = new Date("2026-11-13T09:00:00.000Z");
     expect(await pruneOldCaptures(now)).toEqual({
       captures: 2,
       videos: 1,
       snapshots: 3,
+      channels: 1,
     });
     expect(p.videoCapture.deleteMany).toHaveBeenCalledWith({
       where: { capturedAt: { lt: cutoff } },
     });
     expect(p.publishedVideo.deleteMany).toHaveBeenCalledWith({
       where: { publishedAt: { lt: cutoff } },
+    });
+    expect(p.channel.deleteMany).toHaveBeenCalledWith({
+      where: { connectedAt: { lt: cutoff }, snapshots: { none: {} } },
     });
   });
 });
