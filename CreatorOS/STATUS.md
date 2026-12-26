@@ -5,7 +5,7 @@ Written December 11, 2026, and extended as prompts were built.
 > **Checked against the code on December 22, 2026.** Prompts 1 to 39 are
 > built. Sections 2, 3 and 5 below are out of date where they say the
 > `/api/v1` routes, team routes, tests, version history or offline storage
-> don't exist: all of them do now. Prompts 40 and 41 aren't done. For the
+> don't exist: all of them do now. Prompts 40 and 41 are done too. For the
 > current problems and the plan, read `docs/PREMIUM_PLAN.md`.
 
 ## The short version
@@ -965,6 +965,61 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
     `TextEditor` without "Tighten this".
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
+
+### End-to-end tests and the QA checklist (prompt 41)
+
+- **UI test target `CreatorOSUITests`** (XCUIAutomation with Swift
+  Testing, iPhone, iOS 17+), seven tests on sample data:
+  1. first run: type the first idea, Continue Without an Account, and it's
+     Home's next video and in Idea Lab;
+  2. adding an idea from the capture bar;
+  3. opening its Video Room;
+  4. writing the hook, then Next Beat, then accepting the Writer's draft.
+     It checks the draft is labeled (who, Sample, a confidence) and the
+     hook doesn't change until Accept;
+  5. moving the video Idea → Scripted → Filming → Editing → Published,
+     and Idea Lab showing Published;
+  6. opening filming from the room. The Simulator has no camera, so it
+     checks the screen opens, says so, and closes;
+  7. deleting the account: Settings › account › Delete Account › confirm,
+     then signed out.
+- **How the app starts for them:** `Services/Diagnostics/UITestMode.swift`,
+  **debug builds only** (a Release build was checked: none of it is in the
+  binary).
+  - `-uiTesting` wipes the app's settings, stores, takes, App Group files
+    and token. It also uses the sample teammates, answering at once.
+  - `-uiTestSkipFirstRun` skips the first run.
+  - `-uiTestSignedIn` is a pretend account. Its data stays on the device,
+    and `/me`, sign-out and `DELETE /account` are answered by a local
+    `URLProtocol`, so no test touches the network or a real account.
+- Tests find controls by their accessibility labels, the same words
+  VoiceOver reads. When something doesn't appear, the screen's tree is
+  attached to the result.
+- **`docs/QA_CHECKLIST.md`:** the manual pass on a real iPhone before each
+  TestFlight build (about 40 minutes):
+  - sign-in with email, Google and Discord;
+  - sync, and offline with resync;
+  - the team with and without Apple Intelligence;
+  - filming with AirPods, Take Check, widgets, the Share Extension;
+  - Face ID lock, reminders and account deletion;
+  - a last VoiceOver, text-size and Reduce Motion look.
+- **Known flake, not fixed:** on this Mac's Simulators, now and then the
+  test runner loses the app right after a tap.
+  - It shows up as one or two of the seven tests failing per run, at a
+    different step each time.
+  - Every query then returns nothing at once, the app is still running
+    (state 4), terminating fails with pid 0, and there's no crash report.
+  - The same happened on the 17e and 18 Pro Max (iOS 27.3) and on the 17e
+    (iOS 27.2). Every flow passed several times across about 15 runs.
+  - Tried without success: instant teammate answers, and switching off
+    UIKit animations (reverted). A tap-and-wait helper retries taps that
+    land mid-transition, but it can't bring back a lost connection.
+  - Until it's understood, rerun a failed UI test before looking for a
+    bug. Xcode's test plan "Retry on failure" would also hide it, but the
+    scheme lives in `xcuserdata` and isn't committed.
+- **Tests:** 595 of 595 unit tests pass. UI tests: see the flake above.
+  Also fixed a warning in `HonestyTests.swift` (a main-actor mock built in
+  a default argument) left by the Ask About This work.
 
 ### App Store compliance (prompt 40)
 

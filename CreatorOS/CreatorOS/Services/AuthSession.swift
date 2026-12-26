@@ -45,14 +45,23 @@ final class AuthSession {
     /// without asking a second time.
     var uploadsWithoutAsking = false
 
-    private let authClient = AuthClient()
-    private static let ownerKey = "localStore.account.ownerID"
+    private let authClient: AuthClient = {
+        #if DEBUG
+        if UITestMode.isActive { return UITestMode.authClient() }
+        #endif
+        return AuthClient()
+    }()
+    static let ownerKey = "localStore.account.ownerID"
 
     /// Signed out: everything stays on this iPhone. Channel numbers come
     /// from sample data, since there's no channel to read.
     static let deviceAPI = CachedCreatorAPI(store: .device, remote: nil, passthrough: MockCreatorAPI.shared)
 
     private init() {
+        #if DEBUG
+        // UI tests start from a clean slate, before any store opens.
+        UITestMode.prepareIfRequested()
+        #endif
         DeviceData.seedIfNeeded(LocalStore.device)
         #if PERF_SEED
         PerfSeed.seedIfNeeded(LocalStore.device)
@@ -227,6 +236,9 @@ final class AuthSession {
     }
 
     private func makeAccountAPI() -> CachedCreatorAPI {
+        #if DEBUG
+        if UITestMode.startsSignedIn { return UITestMode.accountAPI() }
+        #endif
         let live = LiveCreatorAPI(
             baseURL: AppConfig.apiBaseURL,
             token: { TokenStore.read() },

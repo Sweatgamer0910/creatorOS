@@ -242,6 +242,11 @@ enum TeamEngines {
     /// Debug builds fall back to MockTeamEngine so the Simulator and older
     /// iPhones can exercise team screens during development.
     static func make(api: any CreatorAPI) -> any TeamEngine {
+        #if DEBUG
+        // UI tests get the same sample drafts on every Simulator, all at
+        // once: nothing streams or shimmers while a test taps.
+        if UITestMode.isActive { return MockTeamEngine(wordDelay: .zero) }
+        #endif
         if #available(iOS 26, *) {
             let engine = OnDeviceTeamEngine(data: TeamReadOnlyData(api: api))
             #if DEBUG

@@ -17,9 +17,9 @@ Never trade quality for speed.
 ## Where the app is today
 
 A native SwiftUI app with five tabs (Home, Ideas, Scripts, Pipeline, Coach),
-a Video Room per video, filming tools and an AI team. Prompts 1 to 39 and
-40 and 42 to 61 are built; 41 isn't yet. "Ask About This" is in Labs, off
-by default. The website appears only for a few account pages.
+a Video Room per video, filming tools and an AI team. Prompts 1 to 61 are
+built. "Ask About This" is in Labs, off by default. The website appears
+only for a few account pages.
 
 - `CreatorOSApp.swift`: the entry point. Dark-only, amber tint.
 - `ContentView.swift`: the tab bar, launch overlay, sign-in and first run.
@@ -30,6 +30,10 @@ by default. The website appears only for a few account pages.
 - `Services/`: the API layer, session, reminders, haptics and widget sync.
   `Services/Store/` is the offline store and its queue of unsent edits.
   `Services/Team/` is the AI team.
+- `CreatorOSUITests/`: end-to-end UI tests on sample data. The app reads
+  their launch arguments in `Services/Diagnostics/UITestMode.swift` (debug
+  builds only). The manual pass before each TestFlight build is
+  `docs/QA_CHECKLIST.md`.
 - `Features/Gallery/DesignGalleryView.swift`: a preview-only reference
   screen. Copy its pattern.
 - `WebShell.swift`, `CreatorWebView.swift`: the old web shell, used only for
