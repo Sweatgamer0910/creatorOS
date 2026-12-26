@@ -46,7 +46,12 @@ export default async function CoachPage() {
   return (
     <div
       className="px-4 sm:px-10"
-      style={{ paddingTop: 24, paddingBottom: 48, maxWidth: 900, margin: "0 auto" }}
+      style={{
+        paddingTop: 24,
+        paddingBottom: 48,
+        maxWidth: 900,
+        margin: "0 auto",
+      }}
     >
       <p style={{ color: "var(--color-text-muted)", fontSize: 15 }}>
         Growth Coach
@@ -74,7 +79,9 @@ export default async function CoachPage() {
             }}
           >
             Every insight below is labeled by confidence, and never dressed up
-            as more certain than the data actually supports.
+            as more certain than the data actually supports. CreatorOS works
+            these out from your YouTube numbers; they don&apos;t come from
+            YouTube.
           </p>
 
           {coachResponse.insights.length === 0 ? (

@@ -135,7 +135,7 @@ export async function GET(request: Request) {
         }}
       >
         <span style={{ color: TEXT_MUTED, fontSize: 20 }}>
-          Free, honest preview from public data — no login
+          Calculated by CreatorOS from public data, not by YouTube
         </span>
         <span style={{ color: ACCENT, fontSize: 20, fontWeight: 600 }}>
           creatoros.onl/channel-health

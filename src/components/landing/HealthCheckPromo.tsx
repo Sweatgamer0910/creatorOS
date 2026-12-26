@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ScrollReveal from "./ScrollReveal";
+import { SCORE_DISCLOSURE } from "@/lib/scoreDisclosure";
 
 // Landing page promo for /channel-health — the free, no-login preview
 // checker previously only had a small link in the top nav, easy to miss.
@@ -18,7 +19,12 @@ export default function HealthCheckPromo() {
     >
       <div
         className="grid grid-cols-1 lg:grid-cols-2"
-        style={{ maxWidth: 1180, margin: "0 auto", gap: 64, alignItems: "center" }}
+        style={{
+          maxWidth: 1180,
+          margin: "0 auto",
+          gap: 64,
+          alignItems: "center",
+        }}
       >
         <ScrollReveal>
           <div
@@ -45,11 +51,18 @@ export default function HealthCheckPromo() {
           >
             Not ready to sign up? Check your channel first.
           </h2>
-          <p style={{ color: "#9AA0AC", fontSize: 16, maxWidth: 460, marginBottom: 28 }}>
+          <p
+            style={{
+              color: "#9AA0AC",
+              fontSize: 16,
+              maxWidth: 460,
+              marginBottom: 28,
+            }}
+          >
             Paste any YouTube channel and get a free, honest read on upload
-            consistency and recent performance — no account, no email
-            required. It&apos;s the same fact/pattern/confidence system as
-            everything else in CreatorOS, just built from public data.
+            consistency and recent performance — no account, no email required.
+            It&apos;s the same fact/pattern/confidence system as everything else
+            in CreatorOS, just built from public data.
           </p>
           <Link
             href="/channel-health"
@@ -101,8 +114,11 @@ export default function HealthCheckPromo() {
           >
             74
           </div>
-          <div style={{ fontSize: 15, fontWeight: 600, color: "#F5F3EE", marginBottom: 20 }}>
+          <div style={{ fontSize: 15, fontWeight: 600, color: "#F5F3EE" }}>
             Steady
+          </div>
+          <div style={{ fontSize: 12, color: "#9AA0AC", margin: "4px 0 20px" }}>
+            {SCORE_DISCLOSURE}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -117,7 +133,14 @@ export default function HealthCheckPromo() {
                 border: "1px solid rgba(45,212,191,0.18)",
               }}
             >
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#2DD4BF", textTransform: "uppercase" }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: "#2DD4BF",
+                  textTransform: "uppercase",
+                }}
+              >
                 Pattern
               </span>
               <span style={{ fontSize: 12, color: "#9AA0AC" }}>
@@ -135,7 +158,14 @@ export default function HealthCheckPromo() {
                 border: "1px solid rgba(245,166,35,0.18)",
               }}
             >
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#F5A623", textTransform: "uppercase" }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: "#F5A623",
+                  textTransform: "uppercase",
+                }}
+              >
                 Recommendation
               </span>
               <span style={{ fontSize: 12, color: "#9AA0AC" }}>
