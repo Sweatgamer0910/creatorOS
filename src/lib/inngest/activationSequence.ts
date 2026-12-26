@@ -103,9 +103,11 @@ export const activationSequence = inngest.createFunction(
       }
     });
 
-    // Day 7 (4 more days elapsed): always sent, feature-spotlight framing.
+    // Day 7 (4 more days elapsed): sent to everyone who still has an
+    // account, feature-spotlight framing.
     await step.sleep("wait-day-7", "4d");
     await step.run("send-day-7", async () => {
+      if (!(await getWorkspaceState(userId))) return;
       const { subject, html } = day7DigestEmail(name);
       await sendMarketingEmail({ to: email, subject, html });
     });

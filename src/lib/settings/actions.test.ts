@@ -11,9 +11,15 @@ const ctx = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   auth: {
     $context: Promise.resolve(ctx),
-    api: { getSession: vi.fn(async () => ({ user: { id: "u1" } })) },
+    api: {
+      getSession: vi.fn(async () => ({
+        user: { id: "u1", email: "Me@Example.com" },
+      })),
+    },
   },
 }));
+const send = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/inngest", () => ({ inngest: { send } }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -22,6 +28,8 @@ const p = vi.hoisted(() => ({
   channel: { deleteMany: vi.fn() },
   publishedVideo: { deleteMany: vi.fn() },
   user: { delete: vi.fn() },
+  waitlistEntry: { deleteMany: vi.fn() },
+  channelCheckLead: { deleteMany: vi.fn() },
   $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: p }));
@@ -86,5 +94,22 @@ describe("deleteAccount", () => {
     await deleteAccount();
     expect(fetchMock.mock.calls[0][1].body).toBe("token=refresh%2F1");
     expect(p.user.delete).toHaveBeenCalledWith({ where: { id: "u1" } });
+  });
+  it("removes the address from both signup tables and the email list", async () => {
+    await deleteAccount();
+    const where = { email: "me@example.com" };
+    expect(p.waitlistEntry.deleteMany).toHaveBeenCalledWith({ where });
+    expect(p.channelCheckLead.deleteMany).toHaveBeenCalledWith({ where });
+    expect(send).toHaveBeenCalledWith({
+      name: "app/user.deleted",
+      data: { email: "me@example.com" },
+    });
+  });
+
+  it("still succeeds when the email list job can't be queued", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    send.mockRejectedValueOnce(new Error("offline"));
+    await expect(deleteAccount()).resolves.toBeUndefined();
+    log.mockRestore();
   });
 });

@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { decryptOAuthToken } from "better-auth/oauth2";
+import { inngest } from "@/lib/inngest";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
@@ -104,7 +105,11 @@ export async function disconnectYouTube() {
 // Every child row (Workspace and everything under it, Session, Account)
 // cascades from User per prisma/schema.prisma's onDelete: Cascade chain —
 // one delete call removes the whole account. The caller is responsible
-// for signing out and redirecting afterward (this only touches the DB).
+// for signing out and redirecting afterward.
+//
+// The waitlist and Channel Health rows aren't linked to the user, only to the
+// same address, so they're deleted by email. Their email sequences stop once
+// the row is gone. Resend is cleaned up by src/lib/inngest/accountDeleted.ts.
 export async function deleteAccount() {
   const session = await getSession();
 
@@ -113,5 +118,20 @@ export async function deleteAccount() {
   });
   if (googleAccount) await revokeGoogleGrant(googleAccount);
 
-  await prisma.user.delete({ where: { id: session.user.id } });
+  // Both tables store the address lowercased.
+  const email = session.user.email.toLowerCase();
+  await prisma.$transaction([
+    prisma.user.delete({ where: { id: session.user.id } }),
+    prisma.waitlistEntry.deleteMany({ where: { email } }),
+    prisma.channelCheckLead.deleteMany({ where: { email } }),
+  ]);
+
+  try {
+    await inngest.send({ name: "app/user.deleted", data: { email } });
+  } catch (err) {
+    console.error(
+      "[settings] Failed to queue email list removal for a deleted account:",
+      err,
+    );
+  }
 }

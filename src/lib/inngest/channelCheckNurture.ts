@@ -19,12 +19,18 @@ import {
   checkFollowupFinalCtaEmail,
 } from "@/lib/channel-check-emails";
 
-async function hasSignedUp(email: string): Promise<boolean> {
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true },
-  });
-  return user !== null;
+// True once they have an account, or once their row is gone, which happens
+// when they delete an account with the same address (deleteAccount in
+// src/lib/settings/actions.ts). Either way they get no more of these.
+async function shouldStop(email: string): Promise<boolean> {
+  const [user, lead] = await Promise.all([
+    prisma.user.findUnique({ where: { email }, select: { id: true } }),
+    prisma.channelCheckLead.findFirst({
+      where: { email },
+      select: { id: true },
+    }),
+  ]);
+  return user !== null || lead === null;
 }
 
 export const channelCheckNurtureSequence = inngest.createFunction(
@@ -42,29 +48,33 @@ export const channelCheckNurtureSequence = inngest.createFunction(
 
     await step.sleep("wait-48-hours", "48h");
     const convertedAtDay2 = await step.run("check-converted-day-2", () =>
-      hasSignedUp(email),
+      shouldStop(email),
     );
     if (!convertedAtDay2) {
       await step.run("send-score-recap", async () => {
-        const { subject, html } = checkFollowupScoreRecapEmail(channelTitle, score);
+        const { subject, html } = checkFollowupScoreRecapEmail(
+          channelTitle,
+          score,
+        );
         await sendMarketingEmail({ to: email, subject, html });
       });
     }
 
     await step.sleep("wait-day-5", "3d");
     const convertedAtDay5 = await step.run("check-converted-day-5", () =>
-      hasSignedUp(email),
+      shouldStop(email),
     );
     if (!convertedAtDay5) {
       await step.run("send-public-vs-private", async () => {
-        const { subject, html } = checkFollowupPublicVsPrivateEmail(channelTitle);
+        const { subject, html } =
+          checkFollowupPublicVsPrivateEmail(channelTitle);
         await sendMarketingEmail({ to: email, subject, html });
       });
     }
 
     await step.sleep("wait-day-8", "3d");
     const convertedAtDay8 = await step.run("check-converted-day-8", () =>
-      hasSignedUp(email),
+      shouldStop(email),
     );
     if (!convertedAtDay8) {
       await step.run("send-feature-spotlight", async () => {
@@ -75,7 +85,7 @@ export const channelCheckNurtureSequence = inngest.createFunction(
 
     await step.sleep("wait-day-11", "3d");
     const convertedAtDay11 = await step.run("check-converted-day-11", () =>
-      hasSignedUp(email),
+      shouldStop(email),
     );
     if (!convertedAtDay11) {
       await step.run("send-final-cta", async () => {

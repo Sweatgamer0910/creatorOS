@@ -3,6 +3,7 @@ import { inngest } from "@/lib/inngest";
 import { activationSequence } from "@/lib/inngest/activationSequence";
 import { waitlistNurtureSequence } from "@/lib/inngest/waitlistNurture";
 import { channelCheckNurtureSequence } from "@/lib/inngest/channelCheckNurture";
+import { removeDeletedUserEmail } from "@/lib/inngest/accountDeleted";
 import { youtubeDailyCapture } from "@/lib/inngest/youtubeCapture";
 
 // Registers every Inngest function with the Inngest platform. This route
@@ -14,6 +15,7 @@ import { youtubeDailyCapture } from "@/lib/inngest/youtubeCapture";
 // second; channelCheckNurtureSequence (free Health Check follow-up,
 // also 2026-07-31) the third. youtubeDailyCapture (2026-12-12) stores
 // YouTube's daily counts for the dashboard trend and the iOS Analyst.
+// removeDeletedUserEmail (2026-12-26) runs when someone deletes their account.
 export const { GET, POST, PUT } = serve({
   client: inngest,
   functions: [
@@ -21,5 +23,6 @@ export const { GET, POST, PUT } = serve({
     waitlistNurtureSequence,
     channelCheckNurtureSequence,
     youtubeDailyCapture,
+    removeDeletedUserEmail,
   ],
 });

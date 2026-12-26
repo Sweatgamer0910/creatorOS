@@ -18,12 +18,15 @@ import {
   waitlistFinalCtaEmail,
 } from "@/lib/waitlist-emails";
 
-async function hasSignedUp(email: string): Promise<boolean> {
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true },
-  });
-  return user !== null;
+// True once they have an account, or once their row is gone, which happens
+// when they delete an account with the same address (deleteAccount in
+// src/lib/settings/actions.ts). Either way they get no more of these.
+async function shouldStop(email: string): Promise<boolean> {
+  const [user, lead] = await Promise.all([
+    prisma.user.findUnique({ where: { email }, select: { id: true } }),
+    prisma.waitlistEntry.findUnique({ where: { email }, select: { id: true } }),
+  ]);
+  return user !== null || lead === null;
 }
 
 export const waitlistNurtureSequence = inngest.createFunction(
@@ -42,7 +45,7 @@ export const waitlistNurtureSequence = inngest.createFunction(
 
     await step.sleep("wait-5-days", "5d");
     const convertedAtDay5 = await step.run("check-converted-day-5", () =>
-      hasSignedUp(email),
+      shouldStop(email),
     );
     if (!convertedAtDay5) {
       await step.run("send-spotlight-health-score", async () => {
@@ -53,7 +56,7 @@ export const waitlistNurtureSequence = inngest.createFunction(
 
     await step.sleep("wait-10-days", "5d");
     const convertedAtDay10 = await step.run("check-converted-day-10", () =>
-      hasSignedUp(email),
+      shouldStop(email),
     );
     if (!convertedAtDay10) {
       await step.run("send-spotlight-growth-coach", async () => {
@@ -64,7 +67,7 @@ export const waitlistNurtureSequence = inngest.createFunction(
 
     await step.sleep("wait-15-days", "5d");
     const convertedAtDay15 = await step.run("check-converted-day-15", () =>
-      hasSignedUp(email),
+      shouldStop(email),
     );
     if (!convertedAtDay15) {
       await step.run("send-final-cta", async () => {
