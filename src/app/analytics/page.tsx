@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { getChannelAnalytics, isYouTubeConnected } from "@/lib/analytics";
 import { getHealthScore } from "@/lib/health-score";
+import { canSeeHealthScore } from "@/lib/health-score/visibility";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AnalyticsCharts from "./AnalyticsCharts";
@@ -43,9 +44,11 @@ export default async function AnalyticsPage() {
 
       {data && (
         <>
-          <div className="mt-6">
-            <HealthScoreCardWrapper data={data} />
-          </div>
+          {canSeeHealthScore(session.user) && (
+            <div className="mt-6">
+              <HealthScoreCardWrapper data={data} />
+            </div>
+          )}
 
           {/* "Total Views" comes from YouTube's channel statistics (Data
               API), while the charts below come from the Analytics API —

@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isHealthScorePublic } from "@/lib/health-score/visibility";
 import LandingScrollTracker from "@/components/landing/LandingScrollTracker";
 import LandingSceneLoader from "@/components/landing/LandingSceneLoader";
 import LandingNav from "@/components/landing/LandingNav";
@@ -29,6 +30,7 @@ export default async function LandingPage({
     searchParams,
   ]);
   if (session && !preview) redirect("/dashboard");
+  const showHealthCheck = isHealthScorePublic();
 
   return (
     <div
@@ -44,14 +46,14 @@ export default async function LandingPage({
       <LandingSceneLoader />
 
       <div style={{ position: "relative", zIndex: 1 }}>
-        <LandingNav />
-        <Hero />
+        <LandingNav showHealthCheck={showHealthCheck} />
+        <Hero showHealthCheck={showHealthCheck} />
         <PipelineSection />
         <WorkspaceAssembly />
         <Manifesto />
-        <FeatureGrid />
+        <FeatureGrid showHealthScore={showHealthCheck} />
         <ConfidenceSystem />
-        <HealthCheckPromo />
+        {showHealthCheck && <HealthCheckPromo />}
         <BlogTeaser />
         <ClosingCTA />
         <LandingFooter />

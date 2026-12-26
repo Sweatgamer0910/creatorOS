@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/blog/posts";
+import { isHealthScorePublic } from "@/lib/health-score/visibility";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
@@ -16,7 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/signup",
     "/privacy",
     "/terms",
-    "/channel-health",
+    ...(isHealthScorePublic() ? ["/channel-health"] : []),
     "/blog",
   ];
   const staticEntries: MetadataRoute.Sitemap = routes.map((route) => ({

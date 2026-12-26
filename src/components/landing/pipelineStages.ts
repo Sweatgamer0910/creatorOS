@@ -1,19 +1,28 @@
 // Exact copy from the approved prototype (creatoros-landing.html) — do not
 // reword when touching this file, only structural/prop changes.
-export type ConfidenceTier = "fact" | "pattern" | "recommendation" | "hypothesis";
+export type ConfidenceTier =
+  "fact" | "pattern" | "recommendation" | "hypothesis";
 
 export const confidenceMeta: Record<
   ConfidenceTier,
   { label: string; color: string; tier: string }
 > = {
   fact: { label: "Fact · directly observed", color: "#5FB3E0", tier: "High" },
-  pattern: { label: "Pattern · observed trend", color: "#8B7FE0", tier: "Medium" },
+  pattern: {
+    label: "Pattern · observed trend",
+    color: "#8B7FE0",
+    tier: "Medium",
+  },
   recommendation: {
     label: "Recommendation · suggested action",
     color: "#F5A623",
     tier: "Medium",
   },
-  hypothesis: { label: "Hypothesis · unconfirmed", color: "#6B7280", tier: "Exploratory" },
+  hypothesis: {
+    label: "Hypothesis · unconfirmed",
+    color: "#6B7280",
+    tier: "Exploratory",
+  },
 };
 
 export interface PipelineStage {
@@ -57,7 +66,7 @@ export const pipelineStages: PipelineStage[] = [
   {
     index: "STAGE 06 — LEARN",
     title: "Real analytics, honestly labeled.",
-    body: "Channel Health and the AI Growth Coach read your actual YouTube Analytics data — and say plainly what's fact versus what's still a guess.",
+    body: "The AI Growth Coach reads your actual YouTube Analytics data — and says plainly what's fact versus what's still a guess.",
     confidence: "pattern",
   },
 ];

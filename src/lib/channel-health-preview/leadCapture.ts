@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
+import { canViewerSeeHealthScore } from "@/lib/health-score/visibility";
 import { redis } from "@/lib/redis";
 import { addChannelCheckLead } from "@/lib/resend-audience";
 import { inngest } from "@/lib/inngest";
@@ -44,6 +45,10 @@ export async function captureChannelCheckLead({
   const trimmed = email.trim().toLowerCase();
   if (!EMAIL_RE.test(trimmed)) {
     return { error: "Enter a valid email address." };
+  }
+
+  if (!(await canViewerSeeHealthScore())) {
+    return { error: "The Channel Health Check is paused right now." };
   }
 
   if (await isRateLimited()) {

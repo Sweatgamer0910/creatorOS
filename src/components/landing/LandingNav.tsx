@@ -21,7 +21,11 @@ function handleAnchorClick(e: React.MouseEvent<HTMLAnchorElement>, id: string) {
   });
 }
 
-export default function LandingNav() {
+export default function LandingNav({
+  showHealthCheck,
+}: {
+  showHealthCheck: boolean;
+}) {
   // Below this width, the logo + wordmark + Login + Sign up buttons don't
   // all fit in one row at the desktop padding/sizing — on a 320-360px
   // phone (the narrow end of what's still common) that pushed the Sign up
@@ -108,9 +112,11 @@ export default function LandingNav() {
         >
           How AI works here
         </a>
-        <Link href="/channel-health" className="glow-text">
-          Free Health Check
-        </Link>
+        {showHealthCheck && (
+          <Link href="/channel-health" className="glow-text">
+            Free Health Check
+          </Link>
+        )}
       </div>
       <div style={{ display: "flex", gap: isNarrow ? 6 : 10 }}>
         <Link

@@ -5,7 +5,7 @@ import { computeCoachResponse } from "./coach";
 
 export async function getCoachResponse(
   data: ChannelAnalytics,
-  healthScore: HealthScore,
+  healthScore: HealthScore | null,
 ): Promise<CoachResponse> {
   return computeCoachResponse(data, healthScore);
 }

@@ -2,7 +2,7 @@ import Card from "@/components/ui/Card";
 import ConnectYouTubeButton from "@/components/ConnectYouTubeButton";
 
 export default function ConnectYouTubePrompt({
-  description = "Connect your YouTube channel to see real analytics, health score, and coaching insights here.",
+  description = "Connect your YouTube channel to see real analytics and coaching insights here.",
   callbackURL,
 }: {
   description?: string;

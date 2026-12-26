@@ -31,6 +31,11 @@ function clampScore(raw: string | null): number | null {
 }
 
 export async function GET(request: Request) {
+  // Read directly: src/lib/health-score/visibility.ts needs the Node runtime.
+  if (process.env.HEALTH_SCORE_PUBLIC !== "true") {
+    return new Response("Not found", { status: 404 });
+  }
+
   const { searchParams } = new URL(request.url);
 
   // Every value is untrusted user input reflected into a public image —

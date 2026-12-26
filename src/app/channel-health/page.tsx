@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
+import {
+  canViewerSeeHealthScore,
+  isHealthScorePublic,
+} from "@/lib/health-score/visibility";
 import ChannelHealthChecker from "./ChannelHealthChecker";
+import ChannelHealthPaused from "./ChannelHealthPaused";
 
 // No trailing " — CreatorOS" here — the root layout's title template
 // (`%s — CreatorOS`) already appends it. Including it here too produced a
@@ -29,6 +34,10 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<SearchParams>;
 }): Promise<Metadata> {
+  if (!isHealthScorePublic()) {
+    return { title: "Channel Health Check", robots: { index: false } };
+  }
+
   const sp = await searchParams;
   const channel = first(sp.channel);
   const score = first(sp.score);
@@ -79,6 +88,8 @@ export default async function ChannelHealthPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  if (!(await canViewerSeeHealthScore())) return <ChannelHealthPaused />;
+
   const sp = await searchParams;
   const shared =
     first(sp.channel) && first(sp.score)

@@ -67,7 +67,7 @@ export default function ClosingCTA() {
         </h2>
         <p style={{ color: "#9AA0AC", fontSize: 16, marginBottom: 32 }}>
           Free to start, no credit card — connect your channel and see your real
-          Health Score in minutes.
+          numbers in minutes.
         </p>
 
         <Link

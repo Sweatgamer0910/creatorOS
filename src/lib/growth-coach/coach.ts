@@ -5,7 +5,9 @@ import { CoachInsight, CoachResponse } from "./types";
 
 export function computeCoachResponse(
   data: ChannelAnalytics,
-  healthScore: HealthScore,
+  // null while the score is hidden from this person; advice that leans on
+  // the score is left out with it.
+  healthScore: HealthScore | null,
 ): CoachResponse {
   const insights: CoachInsight[] = [];
 
@@ -88,8 +90,8 @@ export function computeCoachResponse(
   }
 
   if (
-    healthScore.label === "At Risk" ||
-    healthScore.label === "Needs Attention"
+    healthScore?.label === "At Risk" ||
+    healthScore?.label === "Needs Attention"
   ) {
     insights.push({
       id: "recommendation-consistency",
