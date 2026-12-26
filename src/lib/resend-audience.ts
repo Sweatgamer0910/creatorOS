@@ -262,3 +262,32 @@ export async function setAudienceUnsubscribed(
 
   return response.json();
 }
+
+// Removes a person from Resend completely (every audience), for account
+// deletion. This is the documented delete endpoint; it takes no audience id.
+// "Not found" is ambiguous (already gone, or a wrong URL, see the 2026-07-29
+// note above), so the result is confirmed through the audience lookup the
+// rest of this file relies on. Throws if they're still there, so the caller
+// can retry.
+export async function removeFromAudience(email: string) {
+  const apiKey = process.env.RESEND_AUDIENCE_API_KEY;
+  const audienceId = process.env.RESEND_AUDIENCE_ID;
+
+  if (!apiKey || !audienceId) {
+    return;
+  }
+
+  const response = await fetch(
+    `${RESEND_API_BASE}/contacts/${encodeURIComponent(email)}`,
+    { method: "DELETE", headers: { Authorization: `Bearer ${apiKey}` } },
+  );
+
+  if (!response.ok && response.status !== 404) {
+    const body = await response.text();
+    throw new Error(`Resend contacts API error: ${response.status} - ${body}`);
+  }
+
+  if (await getAudienceContact(email)) {
+    throw new Error("Resend contact still exists after delete");
+  }
+}

@@ -253,9 +253,10 @@ export default function PrivacyPage() {
         until that backup expires.
       </p>
       <p style={pStyle}>
-        <strong>Emails</strong>: if you&rsquo;re on our email list, waitlist, or
-        asked for Channel Health tips, we keep that address until you ask us to
-        remove it, even if you delete your account. Every marketing email has an
+        <strong>Emails</strong>: if you delete your account, we also remove its
+        email address from our email list, usually within minutes. If you only
+        joined the waitlist or asked for Channel Health tips, we keep your
+        address until you ask us to remove it. Every marketing email has an
         unsubscribe link. To be removed completely, email{" "}
         <a
           href="mailto:support.creatoros@gmail.com"
