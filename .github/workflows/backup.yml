@@ -61,9 +61,12 @@ jobs:
             | gzip -9 \
             | gpg --batch --yes --symmetric --cipher-algo AES256 \
                   --passphrase-fd 3 --output "$FILE" 3<<<"$BACKUP_PASSPHRASE"
-          # Sanity check: the encrypted file must decrypt and contain SQL.
+          # Sanity check: the encrypted file must decrypt and hold a whole
+          # dump. pg_dump writes this line last, so a cut-off dump fails too.
+          # grep has to read to the end (no -q, no head): stopping early
+          # breaks the pipe, and pipefail turns that into a failed backup.
           gpg --batch --quiet --decrypt --passphrase-fd 3 "$FILE" 3<<<"$BACKUP_PASSPHRASE" \
-            | gunzip | head -c 2000 | grep -q "PostgreSQL database dump"
+            | gunzip | grep -a "^-- PostgreSQL database dump complete" > /dev/null
           echo "FILE=$FILE" >> "$GITHUB_ENV"
           echo "Backup $FILE: $(du -h "$FILE" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
 
