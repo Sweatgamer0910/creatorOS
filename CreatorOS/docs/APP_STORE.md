@@ -10,22 +10,24 @@ here has been sent to Apple.
 Written December 26, 2026, from what the app does today. Paste each block
 into App Store Connect. Lengths are inside Apple's limits.
 
-### Name (You decide)
+### Name (30 of 30)
+
+> CreatorOS All-in-One Workspace
+
+Ayaan chose "CreatorOS: All-in-One Workspace" on December 26, 2026. With the
+colon it's 31 characters, one over Apple's limit, so the colon is dropped.
+The name under the icon stays "CreatorOS".
 
 There's already an app called **Creator OS** on the App Store (a social
 media scheduler, by another developer), and a **CreatorOS** on Google Play.
-Apple doesn't allow two apps with the same name, may treat these as the
-same, and can reject a name that confuses people. So:
+Apple can still reject a name that confuses people, and App Store Connect
+says whether a name is free when you create the app. Whether the other
+developers have rights to the name is a legal question, worth asking someone
+qualified before you spend money on the brand.
 
-- **Recommended:** `CreatorOS: Video Planner` (24 of 30 characters).
-- The name under the icon can stay "CreatorOS".
-- App Store Connect says whether a name is free when you create the app.
-- Whether the other developers have rights to the name is a legal question.
-  It's worth asking someone qualified before you spend money on the brand.
+### Subtitle (28 of 30)
 
-### Subtitle (27 of 30)
-
-> Script, film, finish videos
+> Plan, script and film videos
 
 ### Promotional text (up to 170; can change any time)
 
@@ -81,7 +83,7 @@ same, and can reject a name that confuses people. So:
 
 ### Keywords (up to 100 bytes)
 
-> teleprompter,ideas,content,calendar,channel,vlog,shotlist,storyboard,hook,influencer,recording
+> teleprompter,ideas,content,calendar,channel,vlog,shotlist,storyboard,hook,planner,recording
 
 No spaces after the commas. Words already in the name and subtitle aren't
 repeated, and "YouTube" is left out because Apple doesn't allow other
