@@ -199,6 +199,30 @@ describe("contributions", () => {
     expect(team.createContribution.mock.calls[0][0]).toBe("r1");
   });
 
+  it("POST accepts a Take Check summary", async () => {
+    team.createContribution.mockResolvedValue({
+      ...contribution,
+      target: "takes",
+    });
+    const { POST } = await import("./rooms/[id]/contributions/route");
+    const res = await POST(
+      json("POST", {
+        roomId: "r1",
+        author: "director",
+        kind: "fact",
+        confidence: "medium",
+        evidence: ["Take 1, 1:32"],
+        body: "Take check: Take 1 (1:32).",
+        target: "takes",
+      }),
+      idParams("r1"),
+    );
+    expect(res.status).toBe(201);
+    expect(team.createContribution.mock.calls[0][1]).toMatchObject({
+      target: "takes",
+    });
+  });
+
   it("POST rejects an unknown target or teammate", async () => {
     const { POST } = await import("./rooms/[id]/contributions/route");
     const base = {

@@ -47,6 +47,7 @@ const PLAIN_TARGETS = [
   "titleOptions",
   "thumbnail",
   "shotList",
+  "takes", // a Take Check summary; accepting it changes nothing in the room
 ] as const;
 export const TARGETS = [
   ...PLAIN_TARGETS,
