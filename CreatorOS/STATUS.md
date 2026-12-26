@@ -1015,10 +1015,11 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
 ### Premium review (prompt 61)
 
 - **The list:** `docs/PREMIUM_REVIEW.md` has 27 rows, each now marked
-  fixed (with its commit) or open (with the reason). 21 are fixed. Open:
+  fixed (with its commit) or open (with the reason). 23 are fixed. Open:
   - 6: Settings and Sign In on the system glass sheet. That was prompt
     45's choice.
-  - 13 and 15: need your call.
+  - 13 and 15 were your calls. Both are now fixed: every idea row shows its
+    Stage Track, and the teleprompter reads in New York.
   - 14: needs the Producer's count to change.
   - 24: the NavigationRequestObserver fault. It's narrowed to Home's
     two value destinations, but the fix changes zoom behavior.
