@@ -966,6 +966,52 @@ Every rewrite is a proposal: the creator's text changes only on Accept.
   - Undo granularity follows iOS: one tap undoes the last typing group,
     not the whole burst.
 
+### App Store compliance (prompt 40)
+
+- **Privacy manifests:** `PrivacyInfo.xcprivacy` for the app, the widget
+  and the share extension. Each ends up in its own bundle (checked in the
+  built app).
+  - No tracking anywhere.
+  - The app declares name, email, user ID and other user content, all
+    linked to the account and used only for app functionality.
+  - Required-reason APIs: the app uses UserDefaults for its own settings
+    (CA92.1). The extensions share files in the App Group, not defaults, so
+    they declare none. No target reads file timestamps, boot time, disk
+    space or keyboards.
+- **`docs/APP_STORE.md`** has:
+  - the nutrition label answers, age rating (4+) and App Review notes;
+  - a demo-account table for you to fill in (never put the password in
+    the repo);
+  - both deletion paths: Settings › account › Delete Account, or Delete
+    Data on This iPhone when signed out;
+  - the usage strings, an eight-shot screenshot list, and a checklist of
+    what to do once the paid program is in place.
+- **Usage strings:** camera, microphone, photos and Face ID were re-read.
+  They already say what each is for and where the data goes. None changed.
+- **Sign in with Apple:** built behind
+  `FeatureFlags.signInWithAppleBuildEnabled`, which is **off**.
+  - When it's on, Apple's own button appears above Google and Discord. It
+    sends Apple's identity token and a raw nonce (Apple gets the SHA-256)
+    to Better Auth.
+  - It must be on before the first submission (guideline 4.8). That needs
+    the **paid Apple Developer Program** (the Sign in with Apple
+    capability) and the server change below.
+  - Checked with the flag on: the preview renders, then the flag went
+    back off.
+- **App Group:** `group.ayaan.kumar.CreatorOS` is in the app's, the
+  widget's and the share extension's entitlements.
+- **Tests:** 5 new (flag off, nonce, SHA-256, the request body, a rejected
+  token). 595 of 595 pass.
+- **Needs from the web repo (for project Claude):** configure Better
+  Auth's Apple provider so `POST /api/auth/sign-in/social` with
+  `{"provider":"apple","idToken":{"token","nonce"}}` creates or finds the
+  user and returns the session in `set-auth-token`, like email sign-in.
+  It needs Apple's Services ID and key, which come with the paid program.
+- **Not checked:** whether Take Check's on-device `SpeechTranscriber`
+  asks for speech permission on a real iPhone. The app has no
+  `NSSpeechRecognitionUsageDescription`. `docs/APP_STORE.md` has a line
+  ready if it does.
+
 ### Premium review (prompt 61)
 
 - **The list:** `docs/PREMIUM_REVIEW.md` has 27 rows, each now marked

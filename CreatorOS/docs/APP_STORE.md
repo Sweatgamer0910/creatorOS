@@ -52,8 +52,8 @@ What was checked:
 - Apple's frameworks (SwiftData, WidgetKit, FoundationModels) carry
   their own manifests.
 
-Rerun the search in prompt 40's notes in STATUS.md whenever a new API is
-added.
+Check again whenever new code reads defaults, file dates, disk space or
+uptime, or a new extension is added.
 
 ## Privacy nutrition labels (App Store Connect)
 
@@ -75,7 +75,7 @@ creatoros.onl. Every type's only purpose is **App Functionality**:
 - Photos or videos: takes are filmed and kept on the iPhone.
 - Audio: recorded with takes and transcribed on device by Take Check.
 - Diagnostics: MetricKit reports stay on the iPhone. A person can share
-  one as JSON from Settings › Diagnostics, by their own choice.
+  one as JSON from Settings › About › Diagnostics, by their own choice.
 - Location, contacts, health, financial data, browsing history.
 - Usage data or product interaction: nothing is measured.
 
@@ -104,8 +104,8 @@ All "None", which gives **4+**:
 > CreatorOS is a workspace for YouTube creators: ideas, scripts, a
 > production pipeline, filming with a teleprompter, and channel numbers.
 >
-> - You can use the whole app without an account: choose "Continue
->   Without an Account" on the first screen. Your work stays on the
+> - You can use the whole app without an account: tap Skip on the first
+>   screen, or choose "Continue Without an Account" on the second. Your work stays on the
 >   iPhone, with sample data so every screen has something in it.
 > - To see sync, sign in with the demo account below.
 > - AI suggestions run on device with Apple Intelligence where it's

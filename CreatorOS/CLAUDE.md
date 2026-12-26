@@ -18,7 +18,7 @@ Never trade quality for speed.
 
 A native SwiftUI app with five tabs (Home, Ideas, Scripts, Pipeline, Coach),
 a Video Room per video, filming tools and an AI team. Prompts 1 to 39 and
-42 to 61 are built; 40 and 41 aren't yet. "Ask About This" is in Labs, off
+40 and 42 to 61 are built; 41 isn't yet. "Ask About This" is in Labs, off
 by default. The website appears only for a few account pages.
 
 - `CreatorOSApp.swift`: the entry point. Dark-only, amber tint.
