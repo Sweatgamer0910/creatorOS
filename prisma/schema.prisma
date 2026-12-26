@@ -360,7 +360,7 @@ model Contribution {
   confidence String // high | medium | exploratory
   evidence   String[] @default([])
   body       String   @db.Text
-  target     String // brief | researchNotes | titleOptions | thumbnail | shotList | script.<section>
+  target     String // brief | researchNotes | titleOptions | thumbnail | shotList | takes | script.<section>
   status     String   @default("proposed") // proposed | accepted | edited | dismissed
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
