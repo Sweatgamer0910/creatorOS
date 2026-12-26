@@ -540,3 +540,49 @@ date on the phone. Home, reminders and the widget depend on all three.
 **63. Light appearance** (only if you decide to drop dark-only)
 
 > Read CLAUDE.md and DESIGN.md, "Appearance". This changes a product rule, so confirm with me first. Make every `Theme.Palette` color dynamic with light, dark and increased-contrast values. The brand amber and teal are too pale for text on white (amber is about 2:1), so give them darker light-mode versions that reach 4.5:1. Keep filming, the teleprompter and Take Check dark. Add an Appearance setting: System, Light, Dark. Remove the forced dark scheme, add light previews, and update the widget and launch screen. Done when every screen passes contrast in both.
+
+---
+
+# Part 5: Ready for the App Store (prompts 64 to 66)
+
+Three short prompts that clear what's left in the code before the first
+submission. Run them in order. The store text, the privacy answers and the
+things only Ayaan can do are in `docs/APP_STORE.md`.
+
+Sign in with Apple isn't here because it needs Apple's keys. It gets its own
+prompt once the paid account is open and the server side is ready.
+
+**64. Widgets and sharing on a real iPhone**
+
+> Read CLAUDE.md. The App Group entitlement is only in Simulator builds (`CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]`), so on a real iPhone the widgets have no data and "Save to CreatorOS" says it isn't available. Fix that for the app, the widget and the share extension.
+>
+> 1. In all three targets, make `CODE_SIGN_ENTITLEMENTS` apply to every SDK in Release.
+> 2. Do the same in Debug, then try signing a build for a real iPhone with my current team. If Apple refuses App Groups for this team, put only the Debug setting back to Simulator-only, keep Release as it is, and tell me in one plain sentence. Don't change my team or bundle IDs, and don't buy or enroll in anything.
+> 3. Update the comments that say App Groups are Simulator-only: the three `.entitlements` files, `AppGroup.swift`, `IdeaInbox.swift`, `WidgetSnapshot.swift`, `CreatorOSWidget.swift` and `AddVideoIdeaIntent.swift`. Keep the "not available" state, for builds without the group.
+> 4. Show me the entitlements in the built app, widget and extension, so we both see `group.ayaan.kumar.CreatorOS` in each.
+>
+> Done when the Simulator build and all tests still pass, and you've told me whether my own iPhone build now includes the App Group. If it does, give me the widget and share steps from `docs/QA_CHECKLIST.md` to try.
+
+**65. No website inside the app, and honest store answers**
+
+> Read CLAUDE.md. Settings › account › Name and Photo loads creatoros.onl inside the app. The site records usage with PostHog, so that screen breaks the "no usage data" answer we give Apple.
+>
+> 1. Make Name and Photo open `AppConfig.settingsURL` in Safari, with the same confirmation the YouTube row uses. Say plainly that they may need to sign in there. Refresh the profile when the app comes back, so a new name or photo shows.
+> 2. That was the last screen using the web shell. Check that nothing else needs it, then delete `WebShell.swift`, `CreatorWebView.swift`, `WebPageView.swift`, `SettingsRoute.profileOnWeb`, and the parts of `ShellViews.swift` and `AppConfig.swift` only they used. Keep the launch overlay. Don't add another web view.
+> 3. In the app's `PrivacyInfo.xcprivacy`, add the purpose `NSPrivacyCollectedDataTypePurposeDeveloperAdvertising` to Name and Email Address, next to App Functionality. The server sends product emails to people who sign up, and Apple counts that as marketing. Tracking stays false.
+> 4. The app only uses HTTPS and Apple's own encryption, so set `ITSAppUsesNonExemptEncryption` to NO for the app. Check that's true first, and tell me if you find anything else.
+> 5. Update CLAUDE.md and `docs/QA_CHECKLIST.md` where they mention the web shell or account pages in the app.
+>
+> Done when a search for `WKWebView` finds nothing in the app, the build has no warnings, all tests pass, and the UI test that deletes an account still works.
+
+**66. A status file you can trust**
+
+> Read CLAUDE.md, STATUS.md and `docs/PREMIUM_REVIEW.md`. STATUS.md is over 1,700 lines, and parts of it say the server routes, tests and offline storage don't exist. They do. Rewrite it so a new person understands the app in five minutes.
+>
+> 1. Check every claim against the code before you keep it. Don't copy one from the old file on trust.
+> 2. Use five sections, under 200 lines in all: what the app does today, what's switched off and why, known problems, what has never been checked on a real iPhone, and what's left before the App Store. Point to `docs/APP_STORE.md` and `docs/QA_CHECKLIST.md` instead of repeating them.
+> 3. Move the per-prompt history to `docs/HISTORY.md`, with a line at the top saying it's a record and may be out of date.
+> 4. Give the test count from a run you just did, not from the old file.
+> 5. Fix any link or mention elsewhere that points to a section you removed.
+>
+> Change no Swift. Done when STATUS.md matches the code, and you've listed for me anything you found that isn't built or doesn't work.
