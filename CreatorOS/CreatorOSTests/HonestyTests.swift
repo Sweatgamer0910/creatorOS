@@ -692,9 +692,11 @@ struct AskModelTests {
 
     private let fixture = AskFixture()
 
-    private func model(engine: any TeamEngine, api: any CreatorAPI = MockCreatorAPI(latency: .zero)) -> AskModel {
+    // The default mock is made inside, on the main actor: a default argument
+    // would be built outside it.
+    private func model(engine: any TeamEngine, api: (any CreatorAPI)? = nil) -> AskModel {
         AskModel(
-            subject: fixture.video, api: api, engine: engine,
+            subject: fixture.video, api: api ?? MockCreatorAPI(latency: .zero), engine: engine,
             history: AskHistory(owner: .device, defaults: UserDefaults(suiteName: "ask-model-\(UUID().uuidString)")!),
             now: { TestClock.now }
         )
