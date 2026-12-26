@@ -208,7 +208,7 @@ struct TeleprompterText: View {
                         .font(Theme.Font.section)
                         .foregroundStyle(Theme.Palette.textMuted)
                     Text(item.text)
-                        .font(.system(size: fontSize, weight: .semibold))
+                        .font(Theme.Teleprompter.font(size: fontSize))
                         .lineSpacing(fontSize * Theme.Teleprompter.lineSpacingRatio)
                         .foregroundStyle(Theme.Palette.text)
                 }

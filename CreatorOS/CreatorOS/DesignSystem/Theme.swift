@@ -162,6 +162,12 @@ enum Theme {
         static let fontStep: Double = 4
         /// Line spacing as a fraction of the font size.
         static let lineSpacingRatio: Double = 0.25
+        /// The script being read: the creator's own words, so New York like
+        /// the script page, semibold to hold up at arm's length. The size is
+        /// the reader's choice (A and A in the controls), not Dynamic Type.
+        static func font(size: Double) -> SwiftUI.Font {
+            .system(size: size, weight: .semibold, design: .serif)
+        }
         /// Scroll speed in points per second.
         static let speeds: ClosedRange<Double> = 20...180
         static let defaultSpeed: Double = 60
