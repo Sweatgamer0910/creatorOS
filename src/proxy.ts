@@ -18,6 +18,7 @@ const PUBLIC_PATHS = [
   "/reset-password",
   "/privacy",
   "/terms",
+  "/support",
   "/channel-health",
 ];
 

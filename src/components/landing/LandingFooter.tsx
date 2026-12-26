@@ -62,6 +62,9 @@ export default function LandingFooter() {
         <Link href="/terms" className="glow-text">
           Terms
         </Link>
+        <Link href="/support" className="glow-text">
+          Support
+        </Link>
       </div>
       <div>© {new Date().getFullYear()} CreatorOS</div>
     </footer>

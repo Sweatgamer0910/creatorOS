@@ -12,6 +12,7 @@ test.describe("public pages render", () => {
     "/signup",
     "/privacy",
     "/terms",
+    "/support",
     "/forgot-password",
   ]) {
     test(`${path} returns 200 and isn't blocked by proxy`, async ({ page }) => {

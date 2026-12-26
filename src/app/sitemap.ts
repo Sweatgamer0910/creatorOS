@@ -16,6 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/signup",
     "/privacy",
     "/terms",
+    "/support",
     "/channel-health",
     "/blog",
   ];
