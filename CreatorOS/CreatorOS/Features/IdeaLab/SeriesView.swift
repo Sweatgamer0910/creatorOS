@@ -38,7 +38,7 @@ struct SeriesView: View {
                 Section {
                     ForEach(episodes) { item in
                         Button { researching = item.idea } label: {
-                            IdeaRow(item: item, showsSeries: false, alwaysShowsTrack: true)
+                            IdeaRow(item: item, showsSeries: false)
                         }
                         .buttonStyle(.plain)
                         .zoomSource(id: item.id, in: zoom)

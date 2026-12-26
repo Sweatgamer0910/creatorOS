@@ -100,13 +100,12 @@ private struct CaptureLinkChip: View {
 }
 
 /// An idea in the list: the title, one line of notes, series and episode,
-/// and a compact Stage Track once the video has moved past Idea.
+/// and a compact Stage Track, Idea included, so every video in the list
+/// shows where it is the same way.
 struct IdeaRow: View {
     let item: IdeaBoard.Item
     /// The series screen already says which series; it shows "Ep 3" only.
     var showsSeries = true
-    /// The series screen shows every episode's track, Idea included.
-    var alwaysShowsTrack = false
 
     private var seriesText: String? {
         if showsSeries { return item.seriesLabel }
@@ -130,10 +129,8 @@ struct IdeaRow: View {
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
             }
-            if alwaysShowsTrack || item.stage != .idea {
-                StageTrack(stage: item.stage, size: .compact)
-                    .padding(.top, Theme.Space.xs)
-            }
+            StageTrack(stage: item.stage, size: .compact)
+                .padding(.top, Theme.Space.xs)
             PendingSyncBadge(kind: .idea, id: item.idea.id)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
