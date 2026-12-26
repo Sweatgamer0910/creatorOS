@@ -19,6 +19,12 @@
 //         creatoros://auth-callback?token=<bearer token>&state=<nonce>
 //         or, on failure, creatoros://auth-callback?error=<message>&state=<nonce>
 //
+//    POST /api/auth/sign-in/social {"provider":"apple","idToken":{"token","nonce"}}
+//         Better Auth's own route, for Sign in with Apple (behind
+//         FeatureFlags.signInWithAppleBuildEnabled, off). Needs the Apple
+//         provider configured on the server. Answers like email sign-in,
+//         with the token in `set-auth-token`.
+//
 //    DELETE /api/v1/account        Bearer token. Same as the web's
 //         deleteAccount() server action (revoke Google, delete the user).
 //
@@ -75,6 +81,46 @@ nonisolated struct AuthClient: Sendable {
             throw AuthError.invalidCredentials
         case 403 where Self.errorCode(in: data) == "EMAIL_NOT_VERIFIED":
             throw AuthError.emailNotVerified
+        case 429:
+            throw AuthError.rateLimited
+        default:
+            throw AuthError.server
+        }
+    }
+
+    // MARK: Apple
+
+    /// Exchanges Apple's identity token for a CreatorOS bearer token.
+    /// `nonce` is the raw value whose SHA-256 went to Apple in the request,
+    /// so the server can check the token was made for this sign-in.
+    func signIn(appleIdentityToken: String, nonce: String) async throws -> String {
+        struct IDToken: Encodable {
+            let token: String
+            let nonce: String
+        }
+        struct Body: Encodable {
+            let provider = "apple"
+            let idToken: IDToken
+        }
+        struct Response: Decodable {
+            let token: String?
+        }
+
+        let url = siteURL.appending(path: "api/auth/sign-in/social")
+        let body = try JSONEncoder().encode(Body(idToken: IDToken(token: appleIdentityToken, nonce: nonce)))
+        let (data, http) = try await send(url: url, method: "POST", body: body)
+
+        switch http.statusCode {
+        case 200..<300:
+            if let header = http.value(forHTTPHeaderField: "set-auth-token"), !header.isEmpty {
+                return header
+            }
+            if let token = (try? JSONDecoder().decode(Response.self, from: data))?.token, !token.isEmpty {
+                return token
+            }
+            throw AuthError.unexpectedResponse
+        case 400, 401:
+            throw AuthError.appleFailed
         case 429:
             throw AuthError.rateLimited
         default:
@@ -215,6 +261,8 @@ nonisolated enum AuthError: LocalizedError, Equatable {
     /// The Google or Discord round trip came back without a token. The
     /// server's message, when it sent one, is shown as is.
     case socialFailed(SocialProvider, String?)
+    /// Apple signed the person in, but CreatorOS didn't accept the token.
+    case appleFailed
     case unexpectedResponse
 
     var errorDescription: String? {
@@ -233,6 +281,8 @@ nonisolated enum AuthError: LocalizedError, Equatable {
             "Your session has expired. Sign in again, then try once more."
         case .socialFailed(let provider, let message):
             message ?? "\(provider.name) sign-in didn't finish. Try again."
+        case .appleFailed:
+            "CreatorOS couldn't finish signing in with Apple. Try again, or use email."
         case .unexpectedResponse:
             "Something went wrong signing in. Try again."
         }

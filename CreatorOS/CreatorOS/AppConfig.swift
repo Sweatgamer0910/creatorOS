@@ -96,4 +96,15 @@ nonisolated enum FeatureFlags {
     static func isAskAboutThisOn(_ defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: askAboutThisKey)
     }
+
+    /// Build switch for Sign in with Apple. OFF. App Review guideline 4.8
+    /// requires it because the app offers Google sign-in, so it must be ON
+    /// before the first App Store submission. Turning it on needs:
+    /// - the paid Apple Developer Program ($99/yr), for the Sign in with
+    ///   Apple capability (`com.apple.developer.applesignin` in
+    ///   CreatorOS.entitlements; a personal team can't sign it);
+    /// - Better Auth's Apple provider configured on the server, so
+    ///   POST /api/auth/sign-in/social accepts an Apple identity token.
+    /// Ask Ayaan before changing this. While false, the button never shows.
+    static let signInWithAppleBuildEnabled = false
 }

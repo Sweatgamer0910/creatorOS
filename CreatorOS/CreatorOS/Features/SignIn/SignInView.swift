@@ -77,6 +77,10 @@ struct SignInView: View {
                 .foregroundStyle(Theme.Palette.textMuted)
                 .accessibilityHidden(true)
 
+            if FeatureFlags.signInWithAppleBuildEnabled {
+                AppleSignInButton(model: model) { dismiss() }
+            }
+
             ForEach(SocialProvider.allCases) { provider in
                 Button {
                     signIn(with: provider)
@@ -237,6 +241,27 @@ private struct SignInLinks: View {
         // Quiet: Sign In is the one amber action here.
         .foregroundStyle(Theme.Palette.textMuted)
         .frame(minHeight: Theme.Size.minTapTarget)
+    }
+}
+
+/// Apple's own button, as App Review expects (guideline 4.8), as prominent
+/// as the other ways to sign in. Shown only when
+/// FeatureFlags.signInWithAppleBuildEnabled is on.
+private struct AppleSignInButton: View {
+    let model: SignInModel
+    let onSignedIn: () -> Void
+
+    var body: some View {
+        SignInWithAppleButton(.continue) { request in
+            model.prepare(request)
+        } onCompletion: { result in
+            Task {
+                if await model.signInWithApple(result) { onSignedIn() }
+            }
+        }
+        .signInWithAppleButtonStyle(.white)
+        .frame(height: Theme.Size.minTapTarget)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md))
     }
 }
 

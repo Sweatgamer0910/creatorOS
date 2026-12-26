@@ -31,7 +31,8 @@ struct SignInWithAppleTests {
         let second = SignInModel.makeNonce()
         #expect(first != second)
         #expect(first.count == 64)
-        #expect(first.allSatisfy(\.isHexDigit))
+        let isHex = first.allSatisfy { $0.isHexDigit }
+        #expect(isHex)
     }
 
     @Test func appleGetsTheSHA256OfTheNonce() {
