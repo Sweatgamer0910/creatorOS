@@ -543,9 +543,9 @@ date on the phone. Home, reminders and the widget depend on all three.
 
 ---
 
-# Part 5: Ready for the App Store (prompts 64 to 66)
+# Part 5: Ready for the App Store (prompts 64 to 67)
 
-Three short prompts that clear what's left in the code before the first
+Four short prompts that clear what's left in the code before the first
 submission. Run them in order. The store text, the privacy answers and the
 things only Ayaan can do are in `docs/APP_STORE.md`.
 
@@ -586,3 +586,15 @@ prompt once the paid account is open and the server side is ready.
 > 5. Fix any link or mention elsewhere that points to a section you removed.
 >
 > Change no Swift. Done when STATUS.md matches the code, and you've listed for me anything you found that isn't built or doesn't work.
+
+**67. Say whose score it is**
+
+> Read CLAUDE.md. YouTube only allows a score calculated from its data when we clearly label it as ours. The app doesn't, and two messages say the opposite.
+>
+> 1. Add one shared string, "Calculated by CreatorOS, not YouTube." Show it as a caption under Channel Health in `ChannelSection.swift` whenever there is a score, and include it in that row's VoiceOver label. It must be readable at AX5 and never cut off.
+> 2. `ConnectChannelCard.swift` and `FirstRunView.swift` both say the health score comes from YouTube. Reword them: subscribers, views and trends come from YouTube, and CreatorOS works out the health score from them.
+> 3. On the insights list, the insight detail and the video analysis, say once per screen that CreatorOS works out the insights and comparisons from YouTube's numbers. Reuse the "how this works" text where there is one. Leave YouTube's own counts labeled as YouTube's.
+> 4. Look for any other screen, widget, notification, share text or sample that shows the score or a number we calculated, and label it the same way. List what you found.
+> 5. The server can now hide the score. It then sends "Insufficient Data" with the summary "The health score isn't available right now." In that case leave the Channel Health row out, and check the rest of Home still looks right.
+>
+> Don't change how anything is calculated. Done when tests cover the caption, the VoiceOver label and the hidden score, and a search for "health score" finds no text saying it comes from YouTube.
