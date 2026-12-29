@@ -10,6 +10,7 @@ import {
 } from "@/lib/channel-health-preview/types";
 import { formatCount } from "@/lib/format";
 import Card from "@/components/ui/Card";
+import { SCORE_DISCLOSURE } from "@/lib/scoreDisclosure";
 
 const typeLabels: Record<PreviewInsight["type"], string> = {
   fact: "Fact",
@@ -180,6 +181,15 @@ export default function ChannelHealthChecker({
             </strong>{" "}
             — check yours below
           </span>
+          <p
+            style={{
+              color: "var(--color-text-muted)",
+              fontSize: 12,
+              marginTop: 8,
+            }}
+          >
+            {SCORE_DISCLOSURE}
+          </p>
         </div>
       )}
 
@@ -335,10 +345,9 @@ export default function ChannelHealthChecker({
                 marginInline: "auto",
               }}
             >
-              This is a preview built from public data only. Your real Health
-              Score (available once you connect your channel) uses private
-              analytics this preview can&rsquo;t see — watch time, traffic
-              sources, and day-by-day growth.
+              {SCORE_DISCLOSURE} This preview uses public data only. Your full
+              Health Score, available once you connect your channel, is based on
+              how your daily views changed over the last 30 days.
             </p>
             <div
               style={{

@@ -6,7 +6,7 @@ import ChannelHealthChecker from "./ChannelHealthChecker";
 // doubled "— CreatorOS — CreatorOS" tab title (caught in live QA).
 const TITLE = "Free Channel Health Check";
 const DESCRIPTION =
-  "Paste any YouTube channel and get a free, honest preview: upload cadence, recent performance, and one thing worth focusing on next. No login required.";
+  "Paste any YouTube channel and get a free, honest preview: upload cadence, recent performance, and one thing worth focusing on next. Calculated by CreatorOS, not YouTube. No login required.";
 
 type SearchParams = { [key: string]: string | string[] | undefined };
 

@@ -4,6 +4,7 @@ import {
   HealthScoreConfidence,
 } from "@/lib/health-score";
 import Card from "@/components/ui/Card";
+import { SCORE_DISCLOSURE } from "@/lib/scoreDisclosure";
 
 // Exported so Dashboard's compact health-score tile can color its label
 // the same way instead of re-declaring this map — same cross-route-import
@@ -77,8 +78,8 @@ export default function HealthScoreCard({
         {healthScore.summary}
       </p>
       <p className="mt-2 text-xs text-[var(--color-text-muted)] italic">
-        This is a rule-based estimate from your recent view trends, not a
-        guaranteed metric.
+        {SCORE_DISCLOSURE} It&apos;s a rule-based estimate from your recent
+        daily views, not a guaranteed metric.
       </p>
     </Card>
   );

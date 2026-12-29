@@ -4,6 +4,7 @@
 // API error never stops the others, and Inngest retries just that step.
 import { inngest } from "@/lib/inngest";
 import { prisma } from "@/lib/prisma";
+import { clearOldLeadChannelNames } from "@/lib/channel-health-preview/retention";
 import {
   captureForUser,
   pruneOldCaptures,
@@ -37,6 +38,9 @@ export const youtubeDailyCapture = inngest.createFunction(
     }
 
     const pruned = await step.run("prune", async () => pruneOldCaptures());
-    return { users: userIds.length, failed, pruned };
+    const leadNamesCleared = await step.run("clear-old-lead-names", async () =>
+      clearOldLeadChannelNames(),
+    );
+    return { users: userIds.length, failed, pruned, leadNamesCleared };
   },
 );

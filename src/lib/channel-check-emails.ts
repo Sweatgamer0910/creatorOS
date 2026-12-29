@@ -35,7 +35,10 @@ function appUrl() {
   return process.env.NEXT_PUBLIC_APP_URL || "https://creatoros.onl";
 }
 
-export function checkFollowupScoreRecapEmail(channelTitle: string, score: number) {
+export function checkFollowupScoreRecapEmail(
+  channelTitle: string,
+  score: number,
+) {
   return {
     subject: `${channelTitle}'s Preview Score was ${score} — here's what that actually means`,
     html: shell(`
@@ -44,13 +47,13 @@ export function checkFollowupScoreRecapEmail(channelTitle: string, score: number
         A couple of days ago you checked ${channelTitle}'s free Health
         Check and got a Preview Score of ${score}. That score was built
         from public data only — upload cadence and recent performance vs.
-        the channel's own average.
+        the channel's own average. CreatorOS calculated it, not YouTube.
       </p>
       <p style="color: #444;">
-        The real Health Score goes further: private watch-time, traffic
-        sources, and day-by-day growth data that isn't visible publicly —
-        the stuff that actually explains *why* a score looks the way it
-        does, not just that it does.
+        Connect the channel and the full Health Score uses something this
+        check can't see: how its daily views changed over the last 30
+        days. Your watch time and subscribers gained are there too, shown
+        as YouTube reports them.
       </p>
       ${ctaButton(`${appUrl()}/signup`, "See the full picture")}
       ${signOff()}
@@ -69,11 +72,10 @@ export function checkFollowupPublicVsPrivateEmail(channelTitle: string) {
         channel. No watch time, no traffic sources, no audience retention.
       </p>
       <p style="color: #444;">
-        Connect the channel for real and CreatorOS's actual Health Score
-        uses your private YouTube Analytics — the numbers that show
-        whether growth is real and where it's actually coming from. Same
-        honest fact/pattern/confidence labeling, just built on real data
-        instead of a public approximation.
+        Connect the channel and the full Health Score is based on your
+        daily views from YouTube Analytics, so it can tell a growing month
+        from a shrinking one. CreatorOS calculates it, not YouTube, with
+        the same honest fact/pattern/confidence labeling.
       </p>
       ${ctaButton(`${appUrl()}/signup`, "Connect your channel free")}
       ${signOff()}

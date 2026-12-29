@@ -256,8 +256,9 @@ export default function PrivacyPage() {
         <strong>Emails</strong>: if you delete your account, we also remove its
         email address from our email list, usually within minutes. If you only
         joined the waitlist or asked for Channel Health tips, we keep your
-        address until you ask us to remove it. Every marketing email has an
-        unsubscribe link. To be removed completely, email{" "}
+        address until you ask us to remove it. The name of a channel you checked
+        is deleted within 30 days. Every marketing email has an unsubscribe
+        link. To be removed completely, email{" "}
         <a
           href="mailto:support.creatoros@gmail.com"
           className="glow-text"
