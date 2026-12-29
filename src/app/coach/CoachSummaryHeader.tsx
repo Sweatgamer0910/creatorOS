@@ -4,6 +4,7 @@ import { HealthScore } from "@/lib/health-score";
 import { labelColors } from "@/app/analytics/HealthScoreCard";
 import Card from "@/components/ui/Card";
 import Sparkline from "@/components/Sparkline";
+import { SCORE_DISCLOSURE } from "@/lib/scoreDisclosure";
 
 // Replaces the old plain intro paragraph — something to look at
 // immediately (score + the real trend behind it) instead of a sentence to
@@ -58,6 +59,15 @@ export default function CoachSummaryHeader({
           >
             {healthScore.label}
           </span>
+        </div>
+        <div
+          style={{
+            fontSize: 12,
+            color: "var(--color-text-muted)",
+            marginTop: 6,
+          }}
+        >
+          {SCORE_DISCLOSURE}
         </div>
       </div>
       {trendData.length >= 2 && (

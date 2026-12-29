@@ -87,7 +87,9 @@ export default async function CoachPage() {
             }}
           >
             Every insight below is labeled by confidence, and never dressed up
-            as more certain than the data actually supports.
+            as more certain than the data actually supports. CreatorOS works
+            these out from your YouTube numbers; they don&apos;t come from
+            YouTube.
           </p>
 
           {coachResponse.insights.length === 0 ? (

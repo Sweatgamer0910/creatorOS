@@ -17,6 +17,7 @@ import InteractiveCard from "@/components/ui/InteractiveCard";
 import PageHeader from "@/components/ui/PageHeader";
 import { labelColors } from "@/app/analytics/HealthScoreCard";
 import type { HealthScore } from "@/lib/health-score";
+import { SCORE_DISCLOSURE } from "@/lib/scoreDisclosure";
 
 export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -85,6 +86,9 @@ export default async function DashboardPage() {
                 >
                   {healthScore.label}
                 </span>
+              </div>
+              <div className="mt-[6px] text-xs text-[var(--color-text-muted)]">
+                {SCORE_DISCLOSURE}
               </div>
               <div className="mt-[10px] text-[13px] font-medium text-[var(--color-accent)]">
                 View details →
