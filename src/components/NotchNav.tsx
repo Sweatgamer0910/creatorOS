@@ -180,6 +180,9 @@ export default function NotchNav() {
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
     pathname === "/channel-health" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
+    pathname === "/support" ||
     pathname === "/blog" ||
     pathname.startsWith("/blog/") ||
     pathname === "/"
