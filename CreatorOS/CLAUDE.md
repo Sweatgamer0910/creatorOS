@@ -16,7 +16,7 @@ Never trade quality for speed.
 
 ## Where the app is today
 
-A native SwiftUI app with five tabs (Home, Ideas, Scripts, Pipeline, Coach),
+A native SwiftUI app with five tabs (Home, Ideas, Scripts, Pipeline, Growth),
 a Video Room per video, filming tools and an AI team. Prompts 1 to 61 are
 built. "Ask About This" is in Labs, off by default. The website appears
 only for a few account pages.
