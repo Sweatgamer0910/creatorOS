@@ -27,7 +27,35 @@ import { easing } from "@/lib/design-tokens";
 // `key` change on an already-mounted AnimatePresence, so — same as
 // InsightList — this renders a static "loading" (held-hidden) pass
 // first, then flips to a "content" key one tick later via an effect.
-export default function Hero() {
+const primaryCta: React.CSSProperties = {
+  padding: "14px 26px",
+  background: "#F5A623",
+  color: "#030304",
+  fontWeight: 600,
+  fontSize: 15,
+  borderRadius: 10,
+  boxShadow:
+    "0 0 0 1px rgba(245,166,35,0.4), 0 8px 24px -8px rgba(245,166,35,0.55)",
+  textDecoration: "none",
+};
+
+const secondaryCta: React.CSSProperties = {
+  padding: "14px 26px",
+  background: "rgba(255,255,255,0.04)",
+  border: "1px solid rgba(245,243,238,0.08)",
+  color: "#F5F3EE",
+  fontWeight: 500,
+  fontSize: 15,
+  borderRadius: 10,
+  backdropFilter: "blur(8px)",
+  textDecoration: "none",
+};
+
+export default function Hero({
+  showHealthCheck,
+}: {
+  showHealthCheck: boolean;
+}) {
   const reducedMotion = usePrefersReducedMotion();
   const [revealed, setRevealed] = useState(false);
 
@@ -135,45 +163,34 @@ export default function Hero() {
           marginBottom: 40,
         }}
       >
-        CreatorOS unifies planning, production, publishing, and analytics
-        into a single premium workspace — so the next video is always
-        obvious, not overwhelming.
+        CreatorOS unifies planning, production, publishing, and analytics into a
+        single premium workspace — so the next video is always obvious, not
+        overwhelming.
       </motion.p>
 
       <motion.div
         variants={ctaReveal}
-        style={{ display: "flex", gap: 14, flexWrap: "wrap", justifyContent: "center" }}
+        style={{
+          display: "flex",
+          gap: 14,
+          flexWrap: "wrap",
+          justifyContent: "center",
+        }}
       >
-        <Link
-          href="/channel-health"
-          className="glow-interactive"
-          style={{
-            padding: "14px 26px",
-            background: "#F5A623",
-            color: "#030304",
-            fontWeight: 600,
-            fontSize: 15,
-            borderRadius: 10,
-            boxShadow: "0 0 0 1px rgba(245,166,35,0.4), 0 8px 24px -8px rgba(245,166,35,0.55)",
-            textDecoration: "none",
-          }}
-        >
-          Check your channel free
-        </Link>
+        {showHealthCheck && (
+          <Link
+            href="/channel-health"
+            className="glow-interactive"
+            style={primaryCta}
+          >
+            Check your channel free
+          </Link>
+        )}
         <Link
           href="/signup"
           className="glow-interactive"
-          style={{
-            padding: "14px 26px",
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(245,243,238,0.08)",
-            color: "#F5F3EE",
-            fontWeight: 500,
-            fontSize: 15,
-            borderRadius: 10,
-            backdropFilter: "blur(8px)",
-            textDecoration: "none",
-          }}
+          // The one main action while the free check is hidden.
+          style={showHealthCheck ? secondaryCta : primaryCta}
         >
           Sign up
         </Link>

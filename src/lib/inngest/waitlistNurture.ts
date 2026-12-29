@@ -10,6 +10,7 @@
 // instead and don't need both landing in their inbox.
 import { inngest } from "@/lib/inngest";
 import { prisma } from "@/lib/prisma";
+import { isHealthScorePublic } from "@/lib/health-score/visibility";
 import { sendMarketingEmail } from "@/lib/marketing-email";
 import {
   waitlistWelcomeEmail,
@@ -47,7 +48,8 @@ export const waitlistNurtureSequence = inngest.createFunction(
     const convertedAtDay5 = await step.run("check-converted-day-5", () =>
       shouldStop(email),
     );
-    if (!convertedAtDay5) {
+    // This email is about the score, so it waits until everyone can see it.
+    if (!convertedAtDay5 && isHealthScorePublic()) {
       await step.run("send-spotlight-health-score", async () => {
         const { subject, html } = spotlightHealthScoreEmail();
         await sendMarketingEmail({ to: email, subject, html });

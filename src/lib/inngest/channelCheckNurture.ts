@@ -11,6 +11,7 @@
 // every other nurture sequence here.
 import { inngest } from "@/lib/inngest";
 import { prisma } from "@/lib/prisma";
+import { isHealthScorePublic } from "@/lib/health-score/visibility";
 import { sendMarketingEmail } from "@/lib/marketing-email";
 import {
   checkFollowupScoreRecapEmail,
@@ -22,7 +23,9 @@ import {
 // True once they have an account, or once their row is gone, which happens
 // when they delete an account with the same address (deleteAccount in
 // src/lib/settings/actions.ts). Either way they get no more of these.
+// Also stops while the score is hidden, since every email here is about it.
 async function shouldStop(email: string): Promise<boolean> {
+  if (!isHealthScorePublic()) return true;
   const [user, lead] = await Promise.all([
     prisma.user.findUnique({ where: { email }, select: { id: true } }),
     prisma.channelCheckLead.findFirst({

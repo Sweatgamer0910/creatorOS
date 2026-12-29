@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getChannelAnalytics, isYouTubeConnected } from "@/lib/analytics";
 import { getHealthScore } from "@/lib/health-score";
+import { canSeeHealthScore } from "@/lib/health-score/visibility";
 import { getRecentWork } from "@/lib/dashboard/actions";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -34,7 +35,9 @@ export default async function DashboardPage() {
   if (connected) {
     try {
       const data = await getChannelAnalytics(session.user.id);
-      healthScore = data && (await getHealthScore(data));
+      if (data && canSeeHealthScore(session.user)) {
+        healthScore = await getHealthScore(data);
+      }
     } catch (e) {
       console.error("[dashboard] Failed to load channel analytics:", e);
       fetchFailed = true;
@@ -59,7 +62,7 @@ export default async function DashboardPage() {
           reads as "the same metric, smaller," not a different one. */}
       {!connected && (
         <ConnectYouTubePrompt
-          description="Connect your YouTube channel to see your Channel Health score and quick stats here."
+          description="Connect your YouTube channel to see your real analytics and coaching insights."
           callbackURL="/dashboard"
         />
       )}

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getChannelAnalytics, isYouTubeConnected } from "@/lib/analytics";
 import { getHealthScore, HealthScore } from "@/lib/health-score";
+import { canSeeHealthScore } from "@/lib/health-score/visibility";
 import { getCoachResponse, CoachResponse } from "@/lib/growth-coach";
 import InsightList from "./InsightList";
 import EmptyCoachInsights from "./EmptyCoachInsights";
@@ -26,7 +27,9 @@ export default async function CoachPage() {
       const data = await getChannelAnalytics(session.user.id);
       if (data) {
         channelTitle = data.channelTitle;
-        healthScore = await getHealthScore(data);
+        if (canSeeHealthScore(session.user)) {
+          healthScore = await getHealthScore(data);
+        }
         coachResponse = await getCoachResponse(data, healthScore);
         trendData = data.last30Days.map((d) => d.views);
       }
@@ -66,9 +69,14 @@ export default async function CoachPage() {
         {channelTitle ? `Insights for ${channelTitle}` : "Growth Coach"}
       </h1>
 
-      {healthScore && coachResponse && (
+      {coachResponse && (
         <>
-          <CoachSummaryHeader healthScore={healthScore} trendData={trendData} />
+          {healthScore && (
+            <CoachSummaryHeader
+              healthScore={healthScore}
+              trendData={trendData}
+            />
+          )}
           <p
             style={{
               color: "var(--color-text-muted)",
@@ -131,7 +139,7 @@ export default async function CoachPage() {
 
       {!connected && (
         <ConnectYouTubePrompt
-          description="Connect your YouTube channel to get insights based on your real analytics and Health Score."
+          description="Connect your YouTube channel to get insights based on your real analytics."
           callbackURL="/coach"
         />
       )}

@@ -34,7 +34,8 @@ const features = [
   },
   {
     title: "Script Studio",
-    description: "Hook, intro, body, outro — a four-section editor that autosaves as you write.",
+    description:
+      "Hook, intro, body, outro — a four-section editor that autosaves as you write.",
     path: "M4 6h16M4 12h16M4 18h10",
   },
   {
@@ -48,7 +49,14 @@ const features = [
 function FeatureIcon({ path }: { path: string }) {
   const parts = path.split("|");
   return (
-    <svg viewBox="0 0 24 24" fill="none" strokeWidth={1.6} stroke="#F5A623" width={18} height={18}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      strokeWidth={1.6}
+      stroke="#F5A623"
+      width={18}
+      height={18}
+    >
       {parts.map((part, i) => {
         if (part.startsWith("circle:")) {
           const [cx, cy, r] = part.slice(7).split(",").map(Number);
@@ -64,7 +72,15 @@ function FeatureIcon({ path }: { path: string }) {
   );
 }
 
-export default function FeatureGrid() {
+export default function FeatureGrid({
+  showHealthScore,
+}: {
+  showHealthScore: boolean;
+}) {
+  const shown = features.filter(
+    (f) => showHealthScore || f.title !== "Channel Health Score",
+  );
+
   return (
     <section id="features" style={{ padding: "100px 32px 140px" }}>
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
@@ -94,86 +110,89 @@ export default function FeatureGrid() {
             Working today. AI is next.
           </h2>
           <p style={{ color: "#9AA0AC", fontSize: 16, maxWidth: 520 }}>
-            These pieces already work end-to-end. The AI-written insights are the part still being built.
+            These pieces already work end-to-end. The AI-written insights are
+            the part still being built.
           </p>
         </ScrollReveal>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((f, i) => (
+          {shown.map((f, i) => (
             <ScrollReveal key={f.title} delay={(i % 3) * 0.08} y={16}>
-            <TiltCard>
-              <div
-                className="glow-interactive"
-                style={{
-                  // Darkened toward the page's OLED-black (#030304) rather
-                  // than the app's usual --color-surface (#171B22, too
-                  // light here and would read as blending into the page) —
-                  // kept distinct via the amber-tinted hairline border and
-                  // ambient shadow below instead of flat color contrast.
-                  // Exact hex is a judgment call within the requested
-                  // #0A0C10–#0D0F13 range, worth eyeballing against the
-                  // final page background in review.
-                  background: "#0C0E12",
-                  border: "1px solid rgba(245,166,35,0.12)",
-                  borderRadius: 18,
-                  boxShadow:
-                    "0 20px 50px -28px rgba(0,0,0,0.7), 0 0 40px -22px rgba(245,166,35,0.18)",
-                  padding: "32px 28px",
-                  height: "100%",
-                }}
-              >
+              <TiltCard>
                 <div
+                  className="glow-interactive"
                   style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 10,
-                    background: "rgba(245,166,35,0.14)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: 20,
+                    // Darkened toward the page's OLED-black (#030304) rather
+                    // than the app's usual --color-surface (#171B22, too
+                    // light here and would read as blending into the page) —
+                    // kept distinct via the amber-tinted hairline border and
+                    // ambient shadow below instead of flat color contrast.
+                    // Exact hex is a judgment call within the requested
+                    // #0A0C10–#0D0F13 range, worth eyeballing against the
+                    // final page background in review.
+                    background: "#0C0E12",
+                    border: "1px solid rgba(245,166,35,0.12)",
+                    borderRadius: 18,
+                    boxShadow:
+                      "0 20px 50px -28px rgba(0,0,0,0.7), 0 0 40px -22px rgba(245,166,35,0.18)",
+                    padding: "32px 28px",
+                    height: "100%",
                   }}
                 >
-                  <FeatureIcon path={f.path} />
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 10,
+                      background: "rgba(245,166,35,0.14)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginBottom: 20,
+                    }}
+                  >
+                    <FeatureIcon path={f.path} />
+                  </div>
+                  <h3
+                    style={{
+                      fontFamily: "var(--font-display)",
+                      fontSize: 17,
+                      fontWeight: 600,
+                      marginBottom: 8,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                      color: "#F5F3EE",
+                    }}
+                  >
+                    {f.title}
+                    {f.soonTag && (
+                      <span
+                        style={{
+                          fontFamily: "var(--font-mono)",
+                          fontSize: 9.5,
+                          fontWeight: 400,
+                          letterSpacing: "0.04em",
+                          color: "#F5A623",
+                          background: "rgba(245,166,35,0.14)",
+                          border: "1px solid rgba(245,166,35,0.3)",
+                          borderRadius: 100,
+                          padding: "3px 9px",
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {f.soonTag}
+                      </span>
+                    )}
+                  </h3>
+                  <p
+                    style={{ fontSize: 14, color: "#9AA0AC", lineHeight: 1.55 }}
+                  >
+                    {f.description}
+                  </p>
                 </div>
-                <h3
-                  style={{
-                    fontFamily: "var(--font-display)",
-                    fontSize: 17,
-                    fontWeight: 600,
-                    marginBottom: 8,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    flexWrap: "wrap",
-                    color: "#F5F3EE",
-                  }}
-                >
-                  {f.title}
-                  {f.soonTag && (
-                    <span
-                      style={{
-                        fontFamily: "var(--font-mono)",
-                        fontSize: 9.5,
-                        fontWeight: 400,
-                        letterSpacing: "0.04em",
-                        color: "#F5A623",
-                        background: "rgba(245,166,35,0.14)",
-                        border: "1px solid rgba(245,166,35,0.3)",
-                        borderRadius: 100,
-                        padding: "3px 9px",
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {f.soonTag}
-                    </span>
-                  )}
-                </h3>
-                <p style={{ fontSize: 14, color: "#9AA0AC", lineHeight: 1.55 }}>
-                  {f.description}
-                </p>
-              </div>
-            </TiltCard>
+              </TiltCard>
             </ScrollReveal>
           ))}
         </div>

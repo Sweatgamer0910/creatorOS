@@ -41,7 +41,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: '[data-tour="quick-access"]',
     placement: "top",
     title: "Quick access",
-    body: "Your channel health at a glance, plus one click into whichever tool you need next.",
+    body: "Pick up where you left off, or get one click into whichever tool you need next.",
   },
   {
     id: "ideas",

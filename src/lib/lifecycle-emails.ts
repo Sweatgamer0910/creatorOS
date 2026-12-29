@@ -47,8 +47,7 @@ export function welcomeEmail(name: string) {
       <p style="color: #444;">
         You're in. The single fastest way to see CreatorOS actually work is
         to connect your YouTube channel — that's what unlocks your real
-        Health Score, Growth Coach insights, and analytics instead of an
-        empty dashboard.
+        analytics and Growth Coach insights instead of an empty dashboard.
       </p>
       ${ctaButton(`${appUrl()}/dashboard`, "Connect YouTube")}
       ${signOff()}
@@ -76,11 +75,11 @@ export function day1NudgeEmail(name: string) {
 export function day3NudgeEmail(name: string) {
   const firstName = name.trim().split(" ")[0] || "there";
   return {
-    subject: "Your Health Score is live — want a script to go with it?",
+    subject: "Your channel insights are live — want a script to go with them?",
     html: shell(`
       <h2 style="color: #0e1116;">Nice, ${firstName} — you're connected</h2>
       <p style="color: #444;">
-        Your channel's Health Score and Growth Coach insights are live now.
+        Your channel's analytics and Growth Coach insights are live now.
         Next step most creators take: turn one of those insights into an
         actual idea in the Idea Lab, then a script.
       </p>
@@ -97,7 +96,7 @@ export function day7DigestEmail(name: string) {
     html: shell(`
       <h2 style="color: #0e1116;">One week in, ${firstName}</h2>
       <p style="color: #444;">
-        Beyond the Health Score, two features are worth a look if you
+        Beyond your analytics, two features are worth a look if you
         haven't yet: Growth Coach (rule-based insights on what's actually
         moving your channel) and the content Pipeline (a Kanban board for
         turning ideas into published videos).

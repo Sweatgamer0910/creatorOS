@@ -278,6 +278,23 @@ describe("channel routes", () => {
     expect(await coach.json()).toEqual([]);
   });
 
+  it("with the score hidden: a contract-shaped placeholder, and insights without it", async () => {
+    channel.loadChannel.mockResolvedValue({ analytics, healthScore: null });
+    const hs = await (
+      await import("./health-score/route")
+    ).GET(json("GET"), {});
+    expect(await hs.json()).toMatchObject({
+      score: 0,
+      label: "Insufficient Data",
+      type: "fact",
+      confidence: "high",
+    });
+    const coach = await (
+      await import("./coach/insights/route")
+    ).GET(json("GET"), {});
+    expect(JSON.stringify(await coach.json())).not.toContain("Health Score");
+  });
+
   it("with a channel: stored captures then today's, the labeled score, labeled insights", async () => {
     channel.loadChannel.mockResolvedValue({ analytics, healthScore });
     capture.listChannelSnapshots.mockResolvedValue([

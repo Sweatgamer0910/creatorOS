@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { canViewerSeeHealthScore } from "@/lib/health-score/visibility";
 import { redis } from "@/lib/redis";
 import {
   ChannelNotFoundError,
@@ -39,6 +40,10 @@ export async function previewChannelHealth(
     return { error: "Enter a YouTube channel handle or URL." };
   }
 
+  if (!(await canViewerSeeHealthScore())) {
+    return { error: "The Channel Health Check is paused right now." };
+  }
+
   if (await isRateLimited()) {
     return { error: "Too many checks in a row — try again in a bit." };
   }
@@ -58,7 +63,8 @@ export async function previewChannelHealth(
     }
     console.error("Channel Health preview failed:", err);
     return {
-      error: "Something went wrong looking that channel up. Try again in a moment.",
+      error:
+        "Something went wrong looking that channel up. Try again in a moment.",
     };
   }
 }

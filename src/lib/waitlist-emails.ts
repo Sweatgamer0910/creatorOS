@@ -46,8 +46,8 @@ export function waitlistWelcomeEmail() {
       <h2 style="color: #0e1116;">You're on the list</h2>
       <p style="color: #444;">
         CreatorOS is an operating system for YouTube creators — one place
-        for your channel's real Health Score, Growth Coach insights, idea
-        and script drafting, and a Kanban pipeline for turning ideas into
+        for your channel's real numbers, Growth Coach insights, idea and
+        script drafting, and a Kanban pipeline for turning ideas into
         published videos.
       </p>
       <p style="color: #444;">
@@ -63,7 +63,8 @@ export function waitlistWelcomeEmail() {
 
 export function spotlightHealthScoreEmail() {
   return {
-    subject: "Most analytics tools guess. This one tells you when it's guessing.",
+    subject:
+      "Most analytics tools guess. This one tells you when it's guessing.",
     html: shell(`
       <h2 style="color: #0e1116;">The Health Score, explained</h2>
       <p style="color: #444;">
@@ -92,7 +93,7 @@ export function spotlightGrowthCoachEmail() {
     html: shell(`
       <h2 style="color: #0e1116;">Growth Coach + Pipeline</h2>
       <p style="color: #444;">
-        Growth Coach turns your Health Score data into specific,
+        Growth Coach turns your channel data into specific,
         rule-based suggestions — what's actually moving your channel, not
         generic advice. Turn any insight straight into an idea, then a
         script, then track it through to published on the content
